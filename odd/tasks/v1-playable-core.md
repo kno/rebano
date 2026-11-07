@@ -37,14 +37,14 @@ Origen (L5): *"Crear un repo propio en games/"*.
 
 | ID | Tarea | Specs | Ruta | Commit |
 |----|-------|-------|------|--------|
-| T1 | Andamiaje: Vite, TypeScript estricto, PixiJS, vitest, estructura `core/ mechanics/ render/` | S8, S10 | inline | `chore: scaffold project` |
-| T2 | Núcleo de simulación: contrato `Mechanic`, RNG determinista, estado de nivel, eventos, progreso | S2, S9 | inline | `feat: simulation core contract` |
-| T3 | Shell de render: canvas Pixi escalado por DPR, layout lógico, input por puntero, bucle | S7, S9 | inline | `feat: render shell` |
-| T4 | Mecánica Blast Shooter: generador de niveles resoluble, resolución de disparo, vista, HUD | S3 | inline | `feat: blast shooter mechanic` |
-| T5 | Mecánica Loop Sort con cinta en bucle | S4 | inline | `feat: loop sort mechanic` |
-| T6 | Mecánica Sand Flow con caída por gravedad | S5 | inline | `feat: sand flow mechanic` |
-| T7 | Rotación y progresión: secuencia de niveles, transición, guardado local | S1, S6 | inline | `feat: level rotation and progression` |
-| T8 | Pulido y verificación: juice, chequeo en viewport móvil, documentación de ejecución | S7 | inline | `docs: run and port guide` |
+| T1 | Andamiaje: Vite, TypeScript estricto, PixiJS, vitest, estructura `core/ mechanics/ render/` | S8, S10 | inline | `5b2c3be` |
+| T2 | Núcleo de simulación: contrato `Mechanic`, RNG determinista, estado de nivel, eventos, progreso | S2, S9 | inline | `0d866ca` |
+| T3 | Shell de render: canvas Pixi escalado por DPR, layout lógico, input por puntero, bucle | S7, S9 | inline | `804c749` |
+| T4 | Mecánica Blast Shooter: generador de niveles resoluble, resolución de disparo, vista, HUD | S3 | inline | `f52adf4` |
+| T5 | Mecánica Loop Sort con cinta en bucle | S4 | inline | `318c16c` |
+| T6 | Mecánica Sand Flow con caída por gravedad | S5 | inline | `906d853` |
+| T7 | Rotación y progresión: secuencia de niveles, transición, guardado local | S1, S6 | inline | `906d853` |
+| T8 | Pulido y verificación: juice, chequeo en viewport móvil, documentación de ejecución | S7 | inline | este commit |
 
 ## Log
 
@@ -67,3 +67,19 @@ Origen (L5): *"Crear un repo propio en games/"*.
 Eje común detectado: acción atómica de un dedo → resolución en cadena → estructura que se llena o se vacía. Ese eje es el núcleo compartido de S2.
 
 **L9 (arquitectura acordada):** simulación pura (`src/core`, `src/mechanics`) → render como proyección (`src/render`) → datos de nivel declarativos. Regla: el render nunca decide, la simulación nunca dibuja. Motivo: permite test-first headless y hace de la rotación de mecánicas configuración en lugar de refactor.
+
+**L10 (decisión, Loop Sort):** un solo tipo de movimiento `tap-tube` con doble lectura decidida por el estado: si el punto de descarga está libre, tocar carga; si sostiene una capa, tocar suelta. Se descartó la alternativa de interpretar el toque como carga cuando la capa no encaja, porque permitiría cargar sin querer. El fin de partida se detecta como callejón sin salida (nada que cargar y nada que se pueda soltar), nunca por tiempo.
+
+**L11 (decisión, Sand Flow):** la mecánica no tiene estado de derrota. Toda la roca es excavable, así que un nivel siempre es resoluble; `status` solo devuelve `won` o `playing`. El arrastre se envía como un `dig` por celda y solo cuando la celda es roca, para no inundar la simulación de movimientos rechazados.
+
+**L12 (decisión, progresión):** la regla de avance salió del bucle de render a una función pura `advanceAfter()`, para que el salto de nivel y el desbloqueo queden fijados por tests sin necesidad de navegador.
+
+**L13 (verificación observada):**
+- `npx vitest run` → 4 archivos, 54 tests en verde (blast 21, loop sort 15, sand flow 13, progresión 5).
+- `npx tsc --noEmit` → sin salida (TypeScript estricto, `noUncheckedIndexedAccess`).
+- `npx vite build` → correcto.
+- Render verificado con capturas headless de Chrome sobre `vite preview` en los niveles 1, 2, 4 y 6: las tres mecánicas dibujan y la rotación cambia la mecánica y el HUD.
+- Incidencia corregida durante la verificación: el escalado se calculaba con el tamaño de canvas anterior al primer frame y desbordaba; ahora se recalcula por frame desde `canvas.clientWidth`.
+- Sin verificar por ejecución: el gesto completo de toque/arrastre con puntero real y la transición ganar → siguiente nivel. Ambas dependen de código tipado y corto, pero no hay captura de eventos de entrada en el arnés usado (el CDP del Chrome del sistema quedó descartado para no interferir con la sesión del navegador del usuario). Verificación manual pendiente: `npm run dev`.
+
+**L14 (unidad delegada):** el intento de delegar la mecánica Sand Flow a un escritor subordinado fue rechazado por el gate de autoridad Git de la sesión (el HEAD del repositorio se había movido con los commits previos). Se ejecutó inline y se reporta como fallback.
