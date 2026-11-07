@@ -19,7 +19,9 @@ El generador solo emite niveles que el auto-apuntado puede terminar, porque el j
 **S4 — Mecánica B: Loop Sort.** Basada en *Water Loop*. Tubos con capas de color apiladas. Una cinta transportadora en bucle se mueve sola; el jugador elige en qué momento liberar la capa superior de un tubo para que la cinta la deposite en un tubo compatible (vacío o de su mismo color en la cima).
 Victoria: cada tubo queda monocolor o vacío.
 
-**S5 — Mecánica C: Sand Flow.** Basada en *Sand Balls*. El jugador cava un camino con el dedo sobre una masa de arena; las bolas de color caen por la gravedad y se acumulan en el contenedor. El progreso se mide por colores completados.
+**S5 — Mecánica C: Sand Flow.** Basada en *Sand Balls*, con economía. La rejilla tiene roca excavable, **bedrock indestructible** y granos de color que caen una celda por paso hasta el colector. El jugador arrastra el dedo para excavar, y **cada excavación gasta una de un presupuesto limitado** (`digBudget`). El nivel exige una **cuota** de granos (`quota`); el progreso es granos recolectados sobre cuota.
+Victoria: alcanzar la cuota. Derrota: no queda excavación posible y nada puede seguir cayendo, sin haber alcanzado la cuota.
+Una columna queda libre solo si se quitan todas sus rocas, así que su coste es exacto y el generador puede garantizar, antes de emitir el nivel, que la cuota es pagable con el presupuesto concedido.
 
 **S6 — Progresión.** Secuencia de niveles ordenada, con mecánica asignada por nivel, indicador de nivel actual y avance al ganar. El progreso se guarda en almacenamiento local del navegador.
 
@@ -83,6 +85,11 @@ Eje común detectado: acción atómica de un dedo → resolución en cadena → 
 - Render verificado con capturas headless de Chrome sobre `vite preview` en los niveles 1, 2, 4 y 6: las tres mecánicas dibujan y la rotación cambia la mecánica y el HUD.
 - Incidencia corregida durante la verificación: el escalado se calculaba con el tamaño de canvas anterior al primer frame y desbordaba; ahora se recalcula por frame desde `canvas.clientWidth`.
 - Sin verificar por ejecución: el gesto completo de toque/arrastre con puntero real y la transición ganar → siguiente nivel. Ambas dependen de código tipado y corto, pero no hay captura de eventos de entrada en el arnés usado (el CDP del Chrome del sistema quedó descartado para no interferir con la sesión del navegador del usuario). Verificación manual pendiente: `npm run dev`.
+
+**L16 (cambio de requisito, verbatim):** *"en el sandbox no tiene sentido, siempre se pasa, no hay juego"*
+Diagnóstico aceptado: la versión anterior no tenía escasez ni riesgo (excavar era gratis, todo grano llegaba siempre al colector y no existía derrota), así que la estrategia óptima era arrastrar el dedo por toda la roca. Era un juguete, no un puzzle.
+Corrección ejecutada: presupuesto de excavaciones, bedrock indestructible que condena columnas enteras, cuota de granos y derrota real. El generador calcula el plan más barato que alcanza la cuota y concede ese coste más un margen, de modo que todo nivel emitido es pagable.
+Verificación: 77 tests en verde (13 de sand flow nuevos o reescritos), `tsc` limpio, build correcto, nivel 6 revisado en captura con bedrock marcado, colector por color y contador `DIGS 7 / 7`.
 
 **L15 (cambio de requisito, verbatim):** *"en el blash shooter cuando pinchas en uno de los bloques de abajo, debe lanzarse automáticamente para romper el superior disponible"*
 Decisión sobre el apuntado (elegida por el usuario): la columna donde el disparador rompe más fichas, con desempate por la más a la izquierda. Consecuencias aceptadas y ejecutadas: el paso "elegir columna" desaparece del gesto; un disparador sin objetivo ya no se consume; la derrota pasa a ser "ningún disparador puede limpiar nada", no "se agotó el rack"; y como el jugador ya no elige columna, el generador verifica por simulación que el orden del rack basta para terminar el nivel y resortea si no.

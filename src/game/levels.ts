@@ -34,7 +34,17 @@ export const LEVELS: readonly LevelSpec[] = [
   {
     mechanic: 'sand-flow',
     seed: 301,
-    options: { colors: ['coral', 'teal'], grainsPerColor: 5, columns: 6, rows: 8, rockRows: 2 },
+    // Forgiving: few columns, a thin rock band and plenty of spare digs.
+    options: {
+      colors: ['coral', 'teal'],
+      grainsPerColor: 5,
+      columns: 6,
+      rows: 8,
+      rockRows: 2,
+      bedrockRate: 0.15,
+      quotaShare: 0.8,
+      spareDigs: 4,
+    },
   },
   {
     mechanic: 'blast',
@@ -55,12 +65,16 @@ export const LEVELS: readonly LevelSpec[] = [
   {
     mechanic: 'sand-flow',
     seed: 503,
+    // Tight: more bedrock, a lower quota share and barely any slack.
     options: {
       colors: ['coral', 'teal', 'amber'],
       grainsPerColor: 6,
       columns: 7,
-      rows: 9,
+      rows: 10,
       rockRows: 3,
+      bedrockRate: 0.32,
+      quotaShare: 0.7,
+      spareDigs: 1,
     },
   },
   {

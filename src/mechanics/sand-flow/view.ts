@@ -20,6 +20,7 @@ export class SandFlowView implements MechanismView<SandFlowState> {
   private readonly gridGraphic = new Graphics();
   private readonly bursts = new BurstLayer();
   private readonly labels = new Map<string, Text>();
+  private readonly digsText: Text;
 
   private state: SandFlowState | null = null;
   private cellSize = 60;
@@ -29,7 +30,18 @@ export class SandFlowView implements MechanismView<SandFlowState> {
   private barRects = new Map<string, Rect>();
 
   constructor(private readonly host: ViewHost) {
-    this.container.addChild(this.bursts.container, this.gridGraphic, this.collectorGraphic);
+    this.digsText = new Text({
+      text: '',
+      style: { fontFamily: theme.font, fontSize: 32, fontWeight: '800', fill: theme.ink },
+    });
+    this.digsText.anchor.set(0.5, 0);
+
+    this.container.addChild(
+      this.bursts.container,
+      this.gridGraphic,
+      this.collectorGraphic,
+      this.digsText,
+    );
     for (const child of this.container.children) {
       child.eventMode = 'none';
     }
@@ -70,6 +82,11 @@ export class SandFlowView implements MechanismView<SandFlowState> {
       return;
     }
 
+    if (state.digsUsed >= state.digBudget) {
+      this.host.shake(6);
+      return;
+    }
+
     const column = Math.floor((point.x - this.gridOriginX) / this.cellSize);
     const row = Math.floor((point.y - this.gridOriginY) / this.cellSize);
     if (column < 0 || column >= state.columns || row < 0 || row >= state.rows) {
@@ -77,6 +94,7 @@ export class SandFlowView implements MechanismView<SandFlowState> {
     }
 
     const cell = state.grid[row]![column] ?? null;
+    // Bedrock is not diggable, so a drag over it must not even try.
     if (cell !== 'rock') {
       return;
     }
@@ -120,14 +138,32 @@ export class SandFlowView implements MechanismView<SandFlowState> {
         const y = this.gridOriginY + row * size + padding;
         const side = size - padding * 2;
 
-        if (cell === 'rock') {
+        if (cell === 'rock' || cell === 'bedrock') {
+          const solid = cell === 'bedrock';
           this.gridGraphic
             .roundRect(x, y + size * 0.06, side, side, side * 0.22)
             .fill({ color: shade(ROCK_COLOR, 0.6), alpha: 0.9 })
             .roundRect(x, y, side, side, side * 0.22)
-            .fill(ROCK_COLOR)
+            .fill(solid ? 0x565070 : ROCK_COLOR)
             .roundRect(x, y, side, side, side * 0.22)
-            .stroke({ width: 2, color: theme.panelEdge, alignment: 1 });
+            .stroke({
+              width: solid ? 3 : 2,
+              color: solid ? 0x7d76a0 : theme.panelEdge,
+              alignment: 1,
+            });
+          if (solid) {
+            // Bedrock cannot be dug: mark it so the player never wastes a dig.
+            this.gridGraphic
+              .moveTo(x + side * 0.3, y + side * 0.3)
+              .lineTo(x + side * 0.7, y + side * 0.7)
+              .moveTo(x + side * 0.7, y + side * 0.3)
+              .lineTo(x + side * 0.3, y + side * 0.7)
+              .stroke({ width: 3, color: 0x3a3450, alpha: 0.9 });
+          }
+          continue;
+        }
+
+        if (cell === null) {
           continue;
         }
 
@@ -144,6 +180,7 @@ export class SandFlowView implements MechanismView<SandFlowState> {
   private drawCollector(state: SandFlowState): void {
     const colors = Object.keys(state.targets);
     this.barRects = new Map();
+    this.drawDigs(state);
 
     if (colors.length === 0) {
       return;
@@ -186,6 +223,14 @@ export class SandFlowView implements MechanismView<SandFlowState> {
       label.text = `${done}/${target}`;
       label.position.set(rect.x + rect.width / 2, rect.y + rect.height / 2);
     });
+  }
+
+  /** The dig budget is the level's real currency, so it has to be on screen. */
+  private drawDigs(state: SandFlowState): void {
+    const left = state.digBudget - state.digsUsed;
+    this.digsText.text = `DIGS ${left} / ${state.digBudget}`;
+    this.digsText.style.fill = left <= 0 ? theme.danger : theme.ink;
+    this.digsText.position.set(LOGICAL_WIDTH / 2, this.collectorY + COLLECTOR_HEIGHT + 26);
   }
 
   private createLabel(color: string): Text {
