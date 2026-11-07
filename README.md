@@ -28,7 +28,7 @@ src/core/        the shared vocabulary: Colour, Mechanic, Move, GameEvent, RNG
   session.ts     one playthrough = a mechanic plus the state it owns
 src/mechanics/   one folder per mechanic: sim.ts (rules) + view.ts (pixels)
   blast/         "This is Blast": shooters, columns, charges
-  loop-sort/     "Water Loop": tubes, layers, a conveyor that moves itself
+  tube-sort/     colour sort: tap a tube, tap another, it pours
   sand-flow/     "Sand Balls": diggable rock, gravity, a collector
 src/render/      PixiJS stage, logical layout, juice, HUD, overlay
 src/game/        level rotation, progress, the loop that drives everything

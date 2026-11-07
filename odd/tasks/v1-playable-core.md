@@ -16,8 +16,9 @@ Si ninguna columna tiene su color en la base, el disparador no se consume y el t
 Victoria: tablero vacío. Derrota: ya no queda ningún disparador capaz de limpiar una columna.
 El generador solo emite niveles que el auto-apuntado puede terminar, porque el jugador nunca elige columna.
 
-**S4 — Mecánica B: Loop Sort.** Basada en *Water Loop*. Tubos con capas de color apiladas. Una cinta transportadora en bucle se mueve sola; el jugador elige en qué momento liberar la capa superior de un tubo para que la cinta la deposite en un tubo compatible (vacío o de su mismo color en la cima).
-Victoria: cada tubo queda monocolor o vacío.
+**S4 — Mecánica B: Tube Sort.** Basada en *Water Sort*, que es el puzzle de tubos que todo el mundo entiende sin tutorial. Tubos con capas de color apiladas. **Dos toques: uno para elegir el tubo origen y otro para elegir el destino**; se vierte toda la tirada de capas iguales de la cima que quepa en el destino. Un tubo solo acepta un color que ya muestre en la cima, o cualquiera si está vacío. Sin temporizador y sin cinta: nada que explicar.
+Victoria: cada tubo queda vacío o lleno de un solo color. Derrota: no queda ningún vertido legal.
+El generador prueba el nivel con un solver antes de emitirlo, así que ningún nivel es imposible.
 
 **S5 — Mecánica C: Sand Flow.** Basada en *Sand Balls*, con economía. La rejilla tiene roca excavable, **bedrock indestructible** y granos de color que caen una celda por paso hasta el colector. El jugador arrastra el dedo para excavar, y **cada excavación gasta una de un presupuesto limitado** (`digBudget`). El nivel exige una **cuota** de granos (`quota`); el progreso es granos recolectados sobre cuota.
 Victoria: alcanzar la cuota. Derrota: no queda excavación posible y nada puede seguir cayendo, sin haber alcanzado la cuota.
@@ -45,7 +46,7 @@ Origen (L5): *"Crear un repo propio en games/"*.
 | T2 | Núcleo de simulación: contrato `Mechanic`, RNG determinista, estado de nivel, eventos, progreso | S2, S9 | inline | `0d866ca` |
 | T3 | Shell de render: canvas Pixi escalado por DPR, layout lógico, input por puntero, bucle | S7, S9 | inline | `804c749` |
 | T4 | Mecánica Blast Shooter: generador de niveles resoluble, resolución de disparo, vista, HUD | S3 | inline | `f52adf4` |
-| T5 | Mecánica Loop Sort con cinta en bucle | S4 | inline | `318c16c` |
+| T5 | Mecánica Tube Sort (sustituye a Loop Sort en L17) | S4 | inline | `318c16c` → sustituida |
 | T6 | Mecánica Sand Flow con caída por gravedad | S5 | inline | `906d853` |
 | T7 | Rotación y progresión: secuencia de niveles, transición, guardado local | S1, S6 | inline | `906d853` |
 | T8 | Pulido y verificación: juice, chequeo en viewport móvil, documentación de ejecución | S7 | inline | este commit |
@@ -85,6 +86,11 @@ Eje común detectado: acción atómica de un dedo → resolución en cadena → 
 - Render verificado con capturas headless de Chrome sobre `vite preview` en los niveles 1, 2, 4 y 6: las tres mecánicas dibujan y la rotación cambia la mecánica y el HUD.
 - Incidencia corregida durante la verificación: el escalado se calculaba con el tamaño de canvas anterior al primer frame y desbordaba; ahora se recalcula por frame desde `canvas.clientWidth`.
 - Sin verificar por ejecución: el gesto completo de toque/arrastre con puntero real y la transición ganar → siguiente nivel. Ambas dependen de código tipado y corto, pero no hay captura de eventos de entrada en el arnés usado (el CDP del Chrome del sistema quedó descartado para no interferir con la sesión del navegador del usuario). Verificación manual pendiente: `npm run dev`.
+
+**L17 (cambio de requisito, verbatim):** *"loop no dios que entienda eso"*
+Decisión: eliminar Loop Sort. La cinta que inventé no se entendía, y su gesto de doble lectura (tocar a veces carga, a veces suelta) era un obstáculo, no una mecánica. Se sustituye por el water sort clásico (`src/mechanics/tube-sort/`), que es el estándar del género: dos toques, origen y destino, sin temporizador.
+Lo que se conserva del trabajo anterior: capas, reglas de aceptación y solidez del modelo de tubos. Lo que se añade: un solver de búsqueda en profundidad con estados canónicos que **prueba que el nivel se puede terminar antes de emitirlo**, y que el test usa para jugar la solución completa y verificar la victoria.
+Verificación: 79 tests en verde (13 de tube sort), `tsc` limpio, build correcto, nivel 5 revisado en captura: 3 tubos mezclados, 2 vacíos y la pista de dos toques.
 
 **L16 (cambio de requisito, verbatim):** *"en el sandbox no tiene sentido, siempre se pasa, no hay juego"*
 Diagnóstico aceptado: la versión anterior no tenía escasez ni riesgo (excavar era gratis, todo grano llegaba siempre al colector y no existía derrota), así que la estrategia óptima era arrastrar el dedo por toda la roca. Era un juguete, no un puzzle.

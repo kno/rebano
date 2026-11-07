@@ -1,5 +1,5 @@
 import type { BlastLevelOptions } from '../mechanics/blast/sim';
-import type { LoopSortConfig } from '../mechanics/loop-sort/sim';
+import type { TubeSortConfig } from '../mechanics/tube-sort/sim';
 import type { SandFlowConfig } from '../mechanics/sand-flow/sim';
 
 /**
@@ -10,9 +10,9 @@ import type { SandFlowConfig } from '../mechanics/sand-flow/sim';
 export type LevelSpec =
   | { readonly mechanic: 'blast'; readonly seed: number; readonly options: BlastLevelOptions }
   | {
-      readonly mechanic: 'loop-sort';
+      readonly mechanic: 'tube-sort';
       readonly seed: number;
-      readonly options: LoopSortConfig;
+      readonly options: TubeSortConfig;
     }
   | {
       readonly mechanic: 'sand-flow';
@@ -27,9 +27,9 @@ export const LEVELS: readonly LevelSpec[] = [
     options: { columns: 4, maxHeight: 2, split: 1, palette: ['coral', 'teal', 'amber'] },
   },
   {
-    mechanic: 'loop-sort',
+    mechanic: 'tube-sort',
     seed: 201,
-    options: { colors: ['coral', 'teal'], capacity: 3, emptyTubes: 2, slots: 3, stepMs: 1400 },
+    options: { colors: ['coral', 'teal'], capacity: 3, emptyTubes: 2 },
   },
   {
     mechanic: 'sand-flow',
@@ -52,14 +52,12 @@ export const LEVELS: readonly LevelSpec[] = [
     options: { columns: 5, maxHeight: 3, split: 1, palette: ['coral', 'teal', 'amber', 'violet'] },
   },
   {
-    mechanic: 'loop-sort',
+    mechanic: 'tube-sort',
     seed: 402,
     options: {
       colors: ['coral', 'teal', 'amber'],
-      capacity: 3,
+      capacity: 4,
       emptyTubes: 2,
-      slots: 4,
-      stepMs: 1200,
     },
   },
   {

@@ -4,8 +4,8 @@ import { LevelSession } from '../core/session';
 import type { LevelStatus, Mechanic, Move, Progress } from '../core/types';
 import { blastMechanic } from '../mechanics/blast/sim';
 import { BlastView } from '../mechanics/blast/view';
-import { loopSortMechanic } from '../mechanics/loop-sort/sim';
-import { LoopSortView } from '../mechanics/loop-sort/view';
+import { tubeSortMechanic } from '../mechanics/tube-sort/sim';
+import { TubeSortView } from '../mechanics/tube-sort/view';
 import { sandFlowMechanic } from '../mechanics/sand-flow/sim';
 import { SandFlowView } from '../mechanics/sand-flow/view';
 import { Hud } from '../render/hud';
@@ -104,11 +104,11 @@ function mountSpec(
         onChange,
         shake,
       );
-    case 'loop-sort':
+    case 'tube-sort':
       return mountLevel(
         parent,
-        loopSortMechanic,
-        (host) => new LoopSortView(host),
+        tubeSortMechanic,
+        (host) => new TubeSortView(host),
         spec.options,
         spec.seed,
         onChange,
