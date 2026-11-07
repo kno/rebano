@@ -1,0 +1,197 @@
+import { Container } from 'pixi.js';
+import { mulberry32 } from '../core/rng';
+import { LevelSession } from '../core/session';
+import type { LevelStatus, Mechanic, Move, Progress } from '../core/types';
+import { blastMechanic } from '../mechanics/blast/sim';
+import { BlastView } from '../mechanics/blast/view';
+import { Hud } from '../render/hud';
+import type { Point } from '../render/layout';
+import { StatusOverlay } from '../render/overlay';
+import type { Stage } from '../render/stage';
+import type { MechanismView, ViewHost } from '../render/types';
+import { LEVELS, type LevelSpec } from './levels';
+import { loadProgress, saveProgress } from './progress';
+
+/** A mounted level, stripped of its state type so the game loop stays generic. */
+interface RunningLevel {
+  play(move: Move): void;
+  tick(dtMs: number): void;
+  pointer(point: Point): void;
+  readonly status: LevelStatus;
+  readonly progress: Progress;
+  readonly title: string;
+  destroy(): void;
+}
+
+interface PointerView<S> extends MechanismView<S> {
+  handlePointer(point: Point): void;
+}
+
+function mountLevel<S>(
+  parent: Container,
+  mechanic: Mechanic<S>,
+  createView: (host: ViewHost) => PointerView<S>,
+  config: unknown,
+  seed: number,
+  onChange: () => void,
+  shake: (strength?: number) => void,
+): RunningLevel {
+  const session = LevelSession.start(mechanic, config, mulberry32(seed));
+
+  const host: ViewHost = {
+    play(move) {
+      const result = session.act(move);
+      if (!result.accepted) {
+        return;
+      }
+      view.sync(session.state, result.events);
+      onChange();
+    },
+    shake,
+  };
+
+  const view = createView(host);
+  parent.addChild(view.container);
+  view.sync(session.state, []);
+
+  return {
+    play: (move) => host.play(move),
+    tick(dtMs) {
+      view.tick(dtMs);
+      const events = session.tick(dtMs);
+      if (events.length > 0) {
+        view.sync(session.state, events);
+      }
+    },
+    pointer: (point) => view.handlePointer(point),
+    get status() {
+      return session.status;
+    },
+    get progress() {
+      return session.progress;
+    },
+    title: mechanic.title,
+    destroy() {
+      parent.removeChild(view.container);
+      view.destroy();
+    },
+  };
+}
+
+function mountSpec(
+  parent: Container,
+  spec: LevelSpec,
+  shake: (strength?: number) => void,
+  onChange: () => void,
+): RunningLevel {
+  switch (spec.mechanic) {
+    case 'blast':
+      return mountLevel(
+        parent,
+        blastMechanic,
+        (host) => new BlastView(host),
+        spec.options,
+        spec.seed,
+        onChange,
+        shake,
+      );
+    default:
+      throw new Error(`unknown mechanic: ${String(spec.mechanic)}`);
+  }
+}
+
+/**
+ * Drives the whole session: level rotation, HUD, end-of-level panel and saved
+ * progress. It knows nothing about any individual mechanic.
+ */
+export class Play {
+  private readonly levelLayer = new Container();
+  private readonly hud = new Hud();
+  private readonly overlay = new StatusOverlay();
+
+  private current: RunningLevel | null = null;
+  private levelIndex = 0;
+  private outcome: 'won' | 'lost' | null = null;
+  private lastProgressKey = '';
+
+  constructor(private readonly stage: Stage) {
+    stage.addLayer(this.levelLayer);
+    stage.addLayer(this.hud.container);
+    stage.addLayer(this.overlay.container);
+    stage.onPointer((point) => this.handlePointer(point));
+    stage.onTick((dtMs) => this.tick(dtMs));
+  }
+
+  start(index: number): void {
+    const bounded = Math.max(0, Math.min(index, LEVELS.length - 1));
+    const spec = LEVELS[bounded];
+    if (!spec) {
+      throw new Error('no levels configured');
+    }
+
+    this.current?.destroy();
+    this.current = null;
+    this.overlay.hide();
+    this.outcome = null;
+    this.levelIndex = bounded;
+    this.lastProgressKey = '';
+
+    this.current = mountSpec(
+      this.levelLayer,
+      spec,
+      (strength) => this.stage.shake(strength),
+      () => this.refreshHud(),
+    );
+    this.refreshHud();
+  }
+
+  private refreshHud(): void {
+    if (!this.current) {
+      return;
+    }
+    const progress = this.current.progress;
+    const key = `${this.levelIndex}:${progress.done}:${progress.total}`;
+    if (key === this.lastProgressKey) {
+      return;
+    }
+    this.lastProgressKey = key;
+    this.hud.update(this.levelIndex + 1, this.current.title, progress);
+  }
+
+  private tick(dtMs: number): void {
+    const current = this.current;
+    if (!current || this.overlay.isOpen) {
+      return;
+    }
+
+    current.tick(dtMs);
+    this.refreshHud();
+
+    const status = current.status;
+    if (status === 'playing') {
+      return;
+    }
+
+    this.outcome = status;
+    const progress = current.progress;
+    this.overlay.show(status, `${progress.done} / ${progress.total} tiles cleared`);
+  }
+
+  private handlePointer(point: Point): void {
+    if (this.overlay.isOpen) {
+      const advanced = this.outcome === 'won';
+      const nextIndex = Math.min(
+        advanced ? this.levelIndex + 1 : this.levelIndex,
+        LEVELS.length - 1,
+      );
+      if (advanced) {
+        saveProgress({ unlocked: nextIndex });
+      }
+      this.start(nextIndex);
+      return;
+    }
+
+    this.current?.pointer(point);
+    this.refreshHud();
+  }
+}
