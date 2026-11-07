@@ -83,10 +83,6 @@ export function isGrain(cell: SandCell): cell is TileColor {
   return cell !== null && cell !== 'rock' && cell !== 'bedrock';
 }
 
-export function isRock(cell: SandCell): boolean {
-  return cell === 'rock';
-}
-
 function isReachableFrom(grid: readonly (readonly SandCell[])[], row: number, column: number): boolean {
   for (let below = row + 1; below < grid.length; below += 1) {
     if (grid[below]?.[column] === 'bedrock') {
