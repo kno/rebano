@@ -11,7 +11,6 @@ import { theme } from './theme';
 
 type TickHandler = (dtMs: number) => void;
 type PointerHandler = (point: Point) => void;
-
 /**
  * Owns the PixiJS application, the scaled root and the pointer plumbing.
  *
@@ -20,6 +19,7 @@ type PointerHandler = (point: Point) => void;
  */
 export class Stage {
   private readonly pointers = new Set<PointerHandler>();
+  private readonly drags = new Set<PointerHandler>();
   private readonly ticks = new Set<TickHandler>();
   private shakeStrength = 0;
 
@@ -57,12 +57,28 @@ export class Stage {
 
     const stage = new Stage(app, root, world);
 
-    host.addEventListener('pointerdown', (event) => {
+    const toCanvasPoint = (event: PointerEvent): Point => {
       const rect = app.canvas.getBoundingClientRect();
-      const point = toLogical(stage.layout, event.clientX - rect.left, event.clientY - rect.top);
+      return toLogical(stage.layout, event.clientX - rect.left, event.clientY - rect.top);
+    };
+
+    host.addEventListener('pointerdown', (event) => {
+      const point = toCanvasPoint(event);
       event.preventDefault();
       for (const handler of stage.pointers) {
         handler(point);
+      }
+    });
+
+    host.addEventListener('pointermove', (event) => {
+      if (stage.drags.size === 0 || event.pressure === 0) {
+        return;
+      }
+      if (event.buttons === 0 && event.pointerType === 'mouse') {
+        return;
+      }
+      for (const handler of stage.drags) {
+        handler(toCanvasPoint(event));
       }
     });
     app.ticker.add((ticker) => {
@@ -121,6 +137,12 @@ export class Stage {
   onTick(handler: TickHandler): () => void {
     this.ticks.add(handler);
     return () => this.ticks.delete(handler);
+  }
+
+  /** Fires while a pointer is held down and moving: needed by paint-like mechanics. */
+  onDrag(handler: PointerHandler): () => void {
+    this.drags.add(handler);
+    return () => this.drags.delete(handler);
   }
 
   shake(strength = 6): void {

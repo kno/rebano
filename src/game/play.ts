@@ -6,12 +6,15 @@ import { blastMechanic } from '../mechanics/blast/sim';
 import { BlastView } from '../mechanics/blast/view';
 import { loopSortMechanic } from '../mechanics/loop-sort/sim';
 import { LoopSortView } from '../mechanics/loop-sort/view';
+import { sandFlowMechanic } from '../mechanics/sand-flow/sim';
+import { SandFlowView } from '../mechanics/sand-flow/view';
 import { Hud } from '../render/hud';
 import type { Point } from '../render/layout';
 import { StatusOverlay } from '../render/overlay';
 import type { Stage } from '../render/stage';
 import type { MechanismView, ViewHost } from '../render/types';
 import { LEVELS, type LevelSpec } from './levels';
+import { advanceAfter } from './progression';
 import { saveProgress } from './progress';
 
 /** A mounted level, stripped of its state type so the game loop stays generic. */
@@ -19,6 +22,7 @@ interface RunningLevel {
   play(move: Move): void;
   tick(dtMs: number): void;
   pointer(point: Point): void;
+  drag(point: Point): void;
   readonly status: LevelStatus;
   readonly progress: Progress;
   readonly title: string;
@@ -27,6 +31,8 @@ interface RunningLevel {
 
 interface PointerView<S> extends MechanismView<S> {
   handlePointer(point: Point): void;
+  /** Paint-like mechanics need the pointer while it is held down and moving. */
+  handleDrag?(point: Point): void;
 }
 
 function mountLevel<S>(
@@ -66,6 +72,7 @@ function mountLevel<S>(
       }
     },
     pointer: (point) => view.handlePointer(point),
+    drag: (point) => view.handleDrag?.(point),
     get status() {
       return session.status;
     },
@@ -107,6 +114,16 @@ function mountSpec(
         onChange,
         shake,
       );
+    case 'sand-flow':
+      return mountLevel(
+        parent,
+        sandFlowMechanic,
+        (host) => new SandFlowView(host),
+        spec.options,
+        spec.seed,
+        onChange,
+        shake,
+      );
     default: {
       const unreachable: never = spec;
       throw new Error(`unknown mechanic: ${JSON.stringify(unreachable)}`);
@@ -133,6 +150,11 @@ export class Play {
     stage.addLayer(this.hud.container);
     stage.addLayer(this.overlay.container);
     stage.onPointer((point) => this.handlePointer(point));
+    stage.onDrag((point) => {
+      if (!this.overlay.isOpen) {
+        this.current?.drag(point);
+      }
+    });
     stage.onTick((dtMs) => this.tick(dtMs));
   }
 
@@ -193,15 +215,9 @@ export class Play {
 
   private handlePointer(point: Point): void {
     if (this.overlay.isOpen) {
-      const advanced = this.outcome === 'won';
-      const nextIndex = Math.min(
-        advanced ? this.levelIndex + 1 : this.levelIndex,
-        LEVELS.length - 1,
-      );
-      if (advanced) {
-        saveProgress({ unlocked: nextIndex });
-      }
-      this.start(nextIndex);
+      const advance = advanceAfter(this.levelIndex, this.outcome ?? 'lost', LEVELS.length);
+      saveProgress({ unlocked: advance.unlocked });
+      this.start(advance.nextIndex);
       return;
     }
 

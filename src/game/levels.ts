@@ -1,5 +1,6 @@
 import type { BlastLevelOptions } from '../mechanics/blast/sim';
 import type { LoopSortConfig } from '../mechanics/loop-sort/sim';
+import type { SandFlowConfig } from '../mechanics/sand-flow/sim';
 
 /**
  * The level rotation (S1). Each entry names exactly one mechanic, so adding a
@@ -12,6 +13,11 @@ export type LevelSpec =
       readonly mechanic: 'loop-sort';
       readonly seed: number;
       readonly options: LoopSortConfig;
+    }
+  | {
+      readonly mechanic: 'sand-flow';
+      readonly seed: number;
+      readonly options: SandFlowConfig;
     };
 
 export const LEVELS: readonly LevelSpec[] = [
@@ -24,6 +30,11 @@ export const LEVELS: readonly LevelSpec[] = [
     mechanic: 'loop-sort',
     seed: 201,
     options: { colors: ['coral', 'teal'], capacity: 3, emptyTubes: 2, slots: 3, stepMs: 1400 },
+  },
+  {
+    mechanic: 'sand-flow',
+    seed: 301,
+    options: { colors: ['coral', 'teal'], grainsPerColor: 5, columns: 6, rows: 8, rockRows: 2 },
   },
   {
     mechanic: 'blast',
@@ -39,6 +50,17 @@ export const LEVELS: readonly LevelSpec[] = [
       emptyTubes: 2,
       slots: 4,
       stepMs: 1200,
+    },
+  },
+  {
+    mechanic: 'sand-flow',
+    seed: 503,
+    options: {
+      colors: ['coral', 'teal', 'amber'],
+      grainsPerColor: 6,
+      columns: 7,
+      rows: 9,
+      rockRows: 3,
     },
   },
   {
