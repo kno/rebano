@@ -4,13 +4,15 @@ import { LevelSession } from '../core/session';
 import type { LevelStatus, Mechanic, Move, Progress } from '../core/types';
 import { blastMechanic } from '../mechanics/blast/sim';
 import { BlastView } from '../mechanics/blast/view';
+import { loopSortMechanic } from '../mechanics/loop-sort/sim';
+import { LoopSortView } from '../mechanics/loop-sort/view';
 import { Hud } from '../render/hud';
 import type { Point } from '../render/layout';
 import { StatusOverlay } from '../render/overlay';
 import type { Stage } from '../render/stage';
 import type { MechanismView, ViewHost } from '../render/types';
 import { LEVELS, type LevelSpec } from './levels';
-import { loadProgress, saveProgress } from './progress';
+import { saveProgress } from './progress';
 
 /** A mounted level, stripped of its state type so the game loop stays generic. */
 interface RunningLevel {
@@ -95,8 +97,20 @@ function mountSpec(
         onChange,
         shake,
       );
-    default:
-      throw new Error(`unknown mechanic: ${String(spec.mechanic)}`);
+    case 'loop-sort':
+      return mountLevel(
+        parent,
+        loopSortMechanic,
+        (host) => new LoopSortView(host),
+        spec.options,
+        spec.seed,
+        onChange,
+        shake,
+      );
+    default: {
+      const unreachable: never = spec;
+      throw new Error(`unknown mechanic: ${JSON.stringify(unreachable)}`);
+    }
   }
 }
 

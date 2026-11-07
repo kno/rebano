@@ -24,4 +24,11 @@ window.addEventListener('unhandledrejection', (event) =>
 
 const stage = await Stage.create(host);
 const play = new Play(stage);
-play.start(loadProgress().unlocked);
+
+// ?level=3 jumps straight to a level. Useful for testing a mechanic in
+// isolation and for sharing a specific level.
+const requested = Number(new URLSearchParams(window.location.search).get('level'));
+const startIndex =
+  Number.isInteger(requested) && requested > 0 ? requested - 1 : loadProgress().unlocked;
+
+play.start(startIndex);
