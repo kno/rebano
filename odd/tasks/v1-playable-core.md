@@ -11,8 +11,10 @@ Origen (L1): *"vamos a ir alternando entre las distintas mecánicas que tienen l
 **S2 — Núcleo compartido.** Toda mecánica modela fichas con color que se acumulan y se resuelven contra una estructura (columnas, tubos, contenedor). El núcleo aporta estado de nivel, estado `playing | won | lost`, progreso y registro de eventos; la mecánica aporta solo su acción atómica y su resolución.
 Origen (L1): *"consisten en seleccionar fichas de colores y van agregándose a distintas estructuras"*.
 
-**S3 — Mecánica A: Blast Shooter.** Basada en *This is Blast*. Tablero de 5 columnas con fichas apiladas. Rack de disparadores `{color, cargas}`. El jugador elige un disparador y una columna; el disparador dispara hacia arriba desde la base de esa columna y elimina hasta `cargas` fichas consecutivas del mismo color, empezando por la ficha más baja; se detiene en el primer color distinto. El disparador se consume aunque no elimine nada.
-Victoria: tablero vacío. Derrota: rack vacío con fichas restantes.
+**S3 — Mecánica A: Blast Shooter.** Basada en *This is Blast*. Tablero de 5 columnas con fichas apiladas. Rack de disparadores `{color, cargas}`, donde `cargas` es cuántas fichas puede romper ese disparador. **Un solo toque sobre un disparador lo lanza**: se apunta solo a la columna donde rompe más fichas (empate: la columna más a la izquierda), dispara desde la base de esa columna y elimina hasta `cargas` fichas consecutivas del mismo color, empezando por la ficha más baja y deteniéndose en el primer color distinto.
+Si ninguna columna tiene su color en la base, el disparador no se consume y el toque no hace nada.
+Victoria: tablero vacío. Derrota: ya no queda ningún disparador capaz de limpiar una columna.
+El generador solo emite niveles que el auto-apuntado puede terminar, porque el jugador nunca elige columna.
 
 **S4 — Mecánica B: Loop Sort.** Basada en *Water Loop*. Tubos con capas de color apiladas. Una cinta transportadora en bucle se mueve sola; el jugador elige en qué momento liberar la capa superior de un tubo para que la cinta la deposite en un tubo compatible (vacío o de su mismo color en la cima).
 Victoria: cada tubo queda monocolor o vacío.
@@ -81,5 +83,9 @@ Eje común detectado: acción atómica de un dedo → resolución en cadena → 
 - Render verificado con capturas headless de Chrome sobre `vite preview` en los niveles 1, 2, 4 y 6: las tres mecánicas dibujan y la rotación cambia la mecánica y el HUD.
 - Incidencia corregida durante la verificación: el escalado se calculaba con el tamaño de canvas anterior al primer frame y desbordaba; ahora se recalcula por frame desde `canvas.clientWidth`.
 - Sin verificar por ejecución: el gesto completo de toque/arrastre con puntero real y la transición ganar → siguiente nivel. Ambas dependen de código tipado y corto, pero no hay captura de eventos de entrada en el arnés usado (el CDP del Chrome del sistema quedó descartado para no interferir con la sesión del navegador del usuario). Verificación manual pendiente: `npm run dev`.
+
+**L15 (cambio de requisito, verbatim):** *"en el blash shooter cuando pinchas en uno de los bloques de abajo, debe lanzarse automáticamente para romper el superior disponible"*
+Decisión sobre el apuntado (elegida por el usuario): la columna donde el disparador rompe más fichas, con desempate por la más a la izquierda. Consecuencias aceptadas y ejecutadas: el paso "elegir columna" desaparece del gesto; un disparador sin objetivo ya no se consume; la derrota pasa a ser "ningún disparador puede limpiar nada", no "se agotó el rack"; y como el jugador ya no elige columna, el generador verifica por simulación que el orden del rack basta para terminar el nivel y resortea si no.
+Verificación: 66 tests en verde (11 nuevos o ajustados sobre blast), `tsc` limpio, build correcto, render de nivel 1 revisado en captura. El gesto real sigue sin verificarse por ejecución de eventos de entrada.
 
 **L14 (unidad delegada):** el intento de delegar la mecánica Sand Flow a un escritor subordinado fue rechazado por el gate de autoridad Git de la sesión (el HEAD del repositorio se había movido con los commits previos). Se ejecutó inline y se reporta como fallback.

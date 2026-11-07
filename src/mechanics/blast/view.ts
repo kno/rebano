@@ -6,6 +6,7 @@ import { LOGICAL_WIDTH } from '../../render/layout';
 import { shade, theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
 import type { BlastState } from './sim';
+import { findLaunchTarget } from './sim';
 
 const BOARD_TOP = 220;
 const DOCK_Y = 768;
@@ -17,7 +18,6 @@ const RACK_GAP = 12;
 const TILE_GAP = 10;
 
 interface HitTarget {
-  readonly kind: 'shooter' | 'pad';
   readonly index: number;
   readonly rect: Rect;
 }
@@ -33,7 +33,6 @@ export class BlastView implements MechanismView<BlastState> {
   private readonly chargeTexts = new Map<number, Text>();
 
   private state: BlastState | null = null;
-  private selected: number | null = null;
   private hits: HitTarget[] = [];
   /** Top of the column tracks, fixed from the level's opening stack height. */
   private trackTop = BOARD_TOP;
@@ -87,25 +86,26 @@ export class BlastView implements MechanismView<BlastState> {
   }
 
   handlePointer(point: Point): void {
+    const state = this.state;
+    if (!state) {
+      return;
+    }
+
     for (const target of this.hits) {
       if (!contains(target.rect, point)) {
         continue;
       }
 
-      if (target.kind === 'shooter') {
-        if (!this.state?.shooters[target.index]) {
-          return;
-        }
-        this.selected = this.selected === target.index ? null : target.index;
-        this.redraw();
+      // One tap is the whole move: the shooter aims itself at the column where
+      // it breaks the most tiles. A shooter with no target is not spent, and
+      // the shake tells the player why nothing happened.
+      if (findLaunchTarget(state, target.index) === null) {
+        this.host.shake(6);
         return;
       }
 
-      if (this.selected !== null) {
-        const move: Move = { kind: 'fire', shooterIndex: this.selected, column: target.index };
-        this.selected = null;
-        this.host.play(move);
-      }
+      const move: Move = { kind: 'launch', shooterIndex: target.index };
+      this.host.play(move);
       return;
     }
   }
@@ -160,18 +160,12 @@ export class BlastView implements MechanismView<BlastState> {
   private drawDock(state: BlastState): void {
     const columnWidth = LOGICAL_WIDTH / state.columns;
     const padWidth = columnWidth - 36;
-    const armed = this.selected !== null;
 
     for (let column = 0; column < state.columns; column += 1) {
       const centerX = columnWidth * column + columnWidth / 2;
-      const rect: Rect = { x: centerX - padWidth / 2, y: DOCK_Y, width: padWidth, height: 20 };
-
-      this.dockGraphic.roundRect(rect.x, rect.y, rect.width, rect.height, 10).fill({
-        color: armed ? theme.accent : theme.panelEdge,
-        alpha: armed ? 0.95 : 0.8,
-      });
-
-      this.hits.push({ kind: 'pad', index: column, rect });
+      this.dockGraphic
+        .roundRect(centerX - padWidth / 2, DOCK_Y, padWidth, 20, 10)
+        .fill({ color: theme.panelEdge, alpha: 0.8 });
     }
   }
 
@@ -200,7 +194,6 @@ export class BlastView implements MechanismView<BlastState> {
       }
 
       const fill = tileColor[shooter.color];
-      const selected = this.selected === index;
 
       this.rackGraphic
         .roundRect(x, y + 5, size, size, 18)
@@ -208,19 +201,12 @@ export class BlastView implements MechanismView<BlastState> {
         .roundRect(x, y, size, size, 18)
         .fill(fill);
 
-      if (selected) {
-        this.rackGraphic
-          .roundRect(x - 5, y - 5, size + 10, size + 10, 22)
-          .stroke({ width: 4, color: 0xffffff, alignment: 1 });
-      }
-
       label.visible = true;
       label.text = String(shooter.charges);
       label.position.set(x + size / 2, y + size / 2);
       label.scale.set(size / RACK_TILE);
 
       this.hits.push({
-        kind: 'shooter',
         index,
         rect: { x, y, width: size, height: size },
       });

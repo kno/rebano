@@ -3,6 +3,7 @@ import type { Move } from '../../src/core/types';
 import {
   blastMechanic,
   createBlastState,
+  findLaunchTarget,
   generateBlastLevel,
   type BlastShooter,
   type BlastState,
@@ -130,34 +131,127 @@ describe('blast shooter: level outcome', () => {
     expect(blastMechanic.progress(state)).toEqual({ done: 1, total: 1 });
   });
 
-  it('reports lost when no shooters remain and tiles are still on the board', () => {
+  it('reports lost immediately when no shooter can reach any column', () => {
+    // The only shooter is coral but both columns are bottomed by another colour,
+    // so nothing can ever be cleared: the level is dead on arrival.
     const state = createBlastState({
       columnTiles: [['teal', 'coral']],
       shooters: [shooter('coral', 2)],
     });
 
-    expect(blastMechanic.status(state)).toBe('playing');
-    blastMechanic.act(state, { kind: 'fire', shooterIndex: 0, column: 0 });
     expect(blastMechanic.status(state)).toBe('lost');
   });
 
-  it('lists every remaining shooter and column as a legal move', () => {
+  it('reports lost once the last usable shooter is spent with tiles left', () => {
+    const state = createBlastState({
+      columnTiles: [['coral'], ['teal']],
+      shooters: [shooter('coral', 1)],
+    });
+
+    expect(blastMechanic.status(state)).toBe('playing');
+    blastMechanic.act(state, { kind: 'launch', shooterIndex: 0 });
+    expect(blastMechanic.status(state)).toBe('lost');
+  });
+
+  it('offers one automatic launch per shooter that has a target', () => {
     const state = createBlastState({
       columns: 2,
       columnTiles: [
         ['coral'],
         ['teal'],
       ],
-      shooters: [shooter('coral', 1), shooter('teal', 1)],
+      shooters: [shooter('coral', 1), shooter('teal', 1), shooter('amber', 1)],
     });
 
     const moves = blastMechanic.legalMoves(state);
 
-    expect(moves).toHaveLength(4);
+    // The amber shooter has no column it could clear, so it offers nothing.
+    expect(moves.map((move) => move.shooterIndex)).toEqual([0, 1]);
     for (const move of moves) {
-      expect(state.shooters[move.shooterIndex as number]).not.toBeNull();
-      expect(move.column).toBeLessThan(2);
+      expect(move.kind).toBe('launch');
+      expect(findLaunchTarget(state, move.shooterIndex as number)).not.toBeNull();
     }
+  });
+});
+
+describe('blast shooter: automatic launch', () => {
+  it('fires into the column where it clears the most tiles', () => {
+    const state = createBlastState({
+      columnTiles: [['coral'], ['coral', 'coral'], ['teal']],
+      shooters: [shooter('coral', 3)],
+    });
+
+    const result = blastMechanic.act(state, { kind: 'launch', shooterIndex: 0 });
+
+    expect(result.accepted).toBe(true);
+    expect(result.events[0]?.type).toBe('tiles-cleared');
+    expect(result.events[0]?.column).toBe(1);
+    expect(column(state, 0)).toEqual(['coral']);
+    expect(column(state, 1)).toEqual([]);
+    expect(state.cleared).toBe(2);
+  });
+
+  it('breaks a tie by choosing the leftmost column', () => {
+    const state = createBlastState({
+      columnTiles: [['coral'], ['coral'], ['coral']],
+      shooters: [shooter('coral', 1)],
+    });
+
+    blastMechanic.act(state, { kind: 'launch', shooterIndex: 0 });
+
+    expect(column(state, 0)).toEqual([]);
+    expect(column(state, 1)).toEqual(['coral']);
+    expect(column(state, 2)).toEqual(['coral']);
+  });
+
+  it('counts tiles capped by its charges when comparing columns', () => {
+    const state = createBlastState({
+      columnTiles: [['coral', 'coral', 'coral'], ['coral', 'coral']],
+      shooters: [shooter('coral', 2)],
+    });
+
+    blastMechanic.act(state, { kind: 'launch', shooterIndex: 0 });
+
+    // Both columns offer 2 hits, so the leftmost wins and keeps one tile.
+    expect(column(state, 0)).toEqual(['coral']);
+    expect(column(state, 1)).toEqual(['coral', 'coral']);
+  });
+
+  it('never aims at a column whose bottom tile is another colour', () => {
+    const state = createBlastState({
+      columnTiles: [['teal', 'coral'], ['coral']],
+      shooters: [shooter('coral', 2)],
+    });
+
+    blastMechanic.act(state, { kind: 'launch', shooterIndex: 0 });
+
+    expect(column(state, 0)).toEqual(['teal', 'coral']);
+    expect(column(state, 1)).toEqual([]);
+  });
+
+  it('refuses the launch and keeps the shooter when no column matches', () => {
+    const state = createBlastState({
+      columnTiles: [['teal']],
+      shooters: [shooter('coral', 3)],
+    });
+    const before = blastMechanic.snapshot(state);
+
+    const result = blastMechanic.act(state, { kind: 'launch', shooterIndex: 0 });
+
+    expect(result.accepted).toBe(false);
+    expect(typeof result.reason).toBe('string');
+    expect(blastMechanic.snapshot(state)).toEqual(before);
+    expect(state.shooters[0]).not.toBeNull();
+  });
+
+  it('reports lost when shooters remain but none of them has a target', () => {
+    const state = createBlastState({
+      columnTiles: [['teal']],
+      shooters: [shooter('coral', 1)],
+    });
+
+    expect(blastMechanic.status(state)).toBe('lost');
+    expect(blastMechanic.legalMoves(state)).toEqual([]);
   });
 });
 
@@ -191,6 +285,28 @@ describe('blast shooter: generated levels', () => {
       }
 
       expect(state.cleared).toBe(expectedTiles);
+      expect(blastMechanic.status(state)).toBe('won');
+    });
+  }
+
+  for (const seed of [1, 7, 42, 99, 1234]) {
+    it(`is completable using only automatic launches for seed ${seed}`, () => {
+      const { state, solution } = generateBlastLevel(seed, {
+        columns: 5,
+        maxHeight: 4,
+        split: 2,
+      });
+
+      // The player never picks a column, so the shipped rack order alone has to
+      // be enough to finish the level.
+      for (const step of solution) {
+        const result = blastMechanic.act(state, {
+          kind: 'launch',
+          shooterIndex: step.shooterIndex,
+        });
+        expect(result.accepted).toBe(true);
+      }
+
       expect(blastMechanic.status(state)).toBe('won');
     });
   }

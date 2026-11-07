@@ -81,6 +81,40 @@ export function createBlastState(init: BlastInit): BlastState {
   };
 }
 
+/** How many tiles a shot of this colour would clear from the base of a column. */
+function countHits(tiles: readonly TileColor[], color: TileColor, charges: number): number {
+  let hits = 0;
+  while (hits < charges && hits < tiles.length && tiles[hits] === color) {
+    hits += 1;
+  }
+  return hits;
+}
+
+/**
+ * Where a shooter fires when the player just taps it: the column where it
+ * clears the most tiles, ties broken by the leftmost column. Aiming only at a
+ * column whose base tile matches is what makes a tap enough.
+ */
+export function findLaunchTarget(state: BlastState, shooterIndex: number): number | null {
+  const shooter = state.shooters[shooterIndex];
+  if (!shooter) {
+    return null;
+  }
+
+  let target: number | null = null;
+  let bestHits = 0;
+
+  for (let column = 0; column < state.columns; column += 1) {
+    const hits = countHits(state.columnTiles[column]!, shooter.color, shooter.charges);
+    if (hits > bestHits) {
+      bestHits = hits;
+      target = column;
+    }
+  }
+
+  return target;
+}
+
 function pickDifferentColor(
   palette: readonly TileColor[],
   previous: TileColor | null,
@@ -106,7 +140,7 @@ function splitSegment(length: number, maxPieces: number, rng: Rng): number[] {
   return sizes;
 }
 
-export function generateBlastState(rng: Rng, options: BlastLevelOptions = {}): BlastLevel {
+function buildBlastCandidate(rng: Rng, options: BlastLevelOptions = {}): BlastLevel {
   const columns = Math.max(1, options.columns ?? 5);
   const maxHeight = Math.max(1, options.maxHeight ?? 4);
   const split = Math.max(1, options.split ?? 2);
@@ -161,6 +195,42 @@ export function generateBlastState(rng: Rng, options: BlastLevelOptions = {}): B
   return { state: createBlastState({ columns, columnTiles, shooters }), solution };
 }
 
+function cloneState(state: BlastState): BlastState {
+  return createBlastState({
+    columns: state.columns,
+    columnTiles: state.columnTiles,
+    shooters: state.shooters,
+  });
+}
+
+function completesWithAutoLaunch({ state, solution }: BlastLevel): boolean {
+  const probe = cloneState(state);
+  for (const step of solution) {
+    if (!actBlast(probe, { kind: 'launch', shooterIndex: step.shooterIndex }).accepted) {
+      return false;
+    }
+  }
+  return probe.cleared >= probe.totalTiles;
+}
+
+/**
+ * Only ships levels that the automatic launch rule can actually finish: the
+ * player never chooses a column, so a rack order that cannot clear the board is
+ * an unplayable level, not a hard one.
+ */
+export function generateBlastState(rng: Rng, options: BlastLevelOptions = {}): BlastLevel {
+  let candidate = buildBlastCandidate(rng, options);
+
+  for (let attempt = 0; attempt < 64; attempt += 1) {
+    if (completesWithAutoLaunch(candidate)) {
+      return candidate;
+    }
+    candidate = buildBlastCandidate(rng, options);
+  }
+
+  return candidate;
+}
+
 export function generateBlastLevel(seed: number, options: BlastLevelOptions = {}): BlastLevel {
   return generateBlastState(mulberry32(seed), options);
 }
@@ -175,18 +245,13 @@ function reject(reason: string): MoveResult {
 }
 
 function actBlast(state: BlastState, move: Move): MoveResult {
-  if (move.kind !== 'fire') {
+  if (move.kind !== 'fire' && move.kind !== 'launch') {
     return reject(`unsupported move: ${String(move.kind)}`);
   }
 
   const shooterIndex = readInteger(move, 'shooterIndex');
-  const column = readInteger(move, 'column');
-
   if (shooterIndex === null || shooterIndex < 0 || shooterIndex >= state.shooters.length) {
     return reject('shooter index out of range');
-  }
-  if (column === null || column < 0 || column >= state.columns) {
-    return reject('column out of range');
   }
 
   const shooter = state.shooters[shooterIndex];
@@ -194,11 +259,23 @@ function actBlast(state: BlastState, move: Move): MoveResult {
     return reject('shooter already fired');
   }
 
-  const tiles = state.columnTiles[column]!;
-  let hits = 0;
-  while (hits < shooter.charges && hits < tiles.length && tiles[hits] === shooter.color) {
-    hits += 1;
+  let column: number;
+  if (move.kind === 'launch') {
+    const target = findLaunchTarget(state, shooterIndex);
+    if (target === null) {
+      return reject('this shooter has no column it can clear');
+    }
+    column = target;
+  } else {
+    const requested = readInteger(move, 'column');
+    if (requested === null || requested < 0 || requested >= state.columns) {
+      return reject('column out of range');
+    }
+    column = requested;
   }
+
+  const tiles = state.columnTiles[column]!;
+  const hits = countHits(tiles, shooter.color, shooter.charges);
 
   tiles.splice(0, hits);
   state.shooters[shooterIndex] = null;
@@ -221,7 +298,13 @@ function statusOf(state: BlastState): LevelStatus {
   if (state.cleared >= state.totalTiles) {
     return 'won';
   }
-  return state.shooters.every((shooter) => shooter === null) ? 'lost' : 'playing';
+
+  // A launch that cannot clear anything leaves the board stuck, so a rack with
+  // no usable shooter is a loss even if tiles are left in hand.
+  const canStillFire = state.shooters.some(
+    (_, index) => findLaunchTarget(state, index) !== null,
+  );
+  return canStillFire ? 'playing' : 'lost';
 }
 
 export const blastMechanic: Mechanic<BlastState> = {
@@ -246,12 +329,9 @@ export const blastMechanic: Mechanic<BlastState> = {
 
   legalMoves(state) {
     const moves: Move[] = [];
-    state.shooters.forEach((shooter, shooterIndex) => {
-      if (!shooter) {
-        return;
-      }
-      for (let column = 0; column < state.columns; column += 1) {
-        moves.push({ kind: 'fire', shooterIndex, column });
+    state.shooters.forEach((_, shooterIndex) => {
+      if (findLaunchTarget(state, shooterIndex) !== null) {
+        moves.push({ kind: 'launch', shooterIndex });
       }
     });
     return moves;
