@@ -29,7 +29,7 @@ src/core/        the shared vocabulary: Colour, Mechanic, Move, GameEvent, RNG
 src/mechanics/   one folder per mechanic: sim.ts (rules) + view.ts (pixels)
   blast/         "This is Blast": shooters, columns, charges
   tube-sort/     colour sort: tap a tube, tap another, it pours
-  sand-flow/     "Sand Balls": diggable rock, gravity, a collector
+  ants/          ant colony: a pixel picture, four boxes, one hole
 src/render/      PixiJS stage, logical layout, backdrop, skin, HUD, menu, overlay
 src/game/        level rotation, progress, the loop that drives everything
 test/            one suite per mechanic, plus the core contract

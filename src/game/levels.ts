@@ -1,6 +1,6 @@
+import type { AntsConfig } from '../mechanics/ants/sim';
 import type { BlastLevelOptions } from '../mechanics/blast/sim';
 import type { TubeSortConfig } from '../mechanics/tube-sort/sim';
-import type { SandFlowConfig } from '../mechanics/sand-flow/sim';
 
 /**
  * The level rotation (S1). Each entry names exactly one mechanic, so adding a
@@ -15,21 +15,22 @@ export type LevelSpec =
       readonly options: TubeSortConfig;
     }
   | {
-      readonly mechanic: 'sand-flow';
+      readonly mechanic: 'ants';
       readonly seed: number;
-      readonly options: SandFlowConfig;
+      readonly options: AntsConfig;
     };
 
 export const LEVELS: readonly LevelSpec[] = [
   {
     mechanic: 'blast',
     seed: 101,
-    // Not a four-tap tutorial: five columns and real stacks from level one.
+    // Tall board and a fed rack: nine shots minimum, not a four-tap tutorial.
     options: {
       columns: 5,
-      maxHeight: 3,
+      maxHeight: 4,
       split: 1,
       palette: ['coral', 'teal', 'amber', 'violet'],
+      rackSlots: 8,
     },
   },
   {
@@ -38,24 +39,28 @@ export const LEVELS: readonly LevelSpec[] = [
     options: { colors: ['coral', 'teal'], capacity: 3, emptyTubes: 2 },
   },
   {
-    mechanic: 'sand-flow',
+    mechanic: 'ants',
     seed: 301,
-    // Forgiving: few columns, a thin rock band and plenty of spare digs.
+    // A smaller picture and generous ants: the first colony level.
     options: {
-      colors: ['coral', 'teal'],
-      grainsPerColor: 5,
-      columns: 6,
-      rows: 8,
-      rockRows: 2,
-      bedrockRate: 0.15,
-      quotaShare: 0.8,
-      spareDigs: 4,
+      columns: 12,
+      rows: 14,
+      reach: 4,
+      antsPerBox: 52,
+      maxOpenBoxes: 2,
+      quotaShare: 0.7,
     },
   },
   {
     mechanic: 'blast',
     seed: 202,
-    options: { columns: 5, maxHeight: 3, split: 1, palette: ['coral', 'teal', 'amber', 'violet'] },
+    options: {
+      columns: 5,
+      maxHeight: 6,
+      split: 2,
+      palette: ['coral', 'teal', 'amber', 'violet', 'lime'],
+      rackSlots: 8,
+    },
   },
   {
     mechanic: 'tube-sort',
@@ -67,18 +72,16 @@ export const LEVELS: readonly LevelSpec[] = [
     },
   },
   {
-    mechanic: 'sand-flow',
+    mechanic: 'ants',
     seed: 503,
-    // Tight: more bedrock, a lower quota share and barely any slack.
+    // High resolution and a tight quota: the colony has to be spent well.
     options: {
-      colors: ['coral', 'teal', 'amber'],
-      grainsPerColor: 6,
-      columns: 7,
-      rows: 10,
-      rockRows: 3,
-      bedrockRate: 0.32,
-      quotaShare: 0.7,
-      spareDigs: 1,
+      columns: 15,
+      rows: 18,
+      reach: 5,
+      antsPerBox: 70,
+      maxOpenBoxes: 2,
+      quotaShare: 0.78,
     },
   },
   {
@@ -86,9 +89,10 @@ export const LEVELS: readonly LevelSpec[] = [
     seed: 303,
     options: {
       columns: 5,
-      maxHeight: 4,
+      maxHeight: 8,
       split: 2,
-      palette: ['coral', 'teal', 'amber', 'violet', 'lime'],
+      palette: ['coral', 'teal', 'amber', 'violet', 'lime', 'sky'],
+      rackSlots: 10,
     },
   },
 ];

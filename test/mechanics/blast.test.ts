@@ -55,7 +55,7 @@ describe('blast shooter: firing resolution', () => {
     const result = blastMechanic.act(state, { kind: 'fire', shooterIndex: 0, column: 0 });
 
     expect(result.accepted).toBe(true);
-    expect(result.events.map((event) => event.type)).toEqual(['shot-wasted']);
+    expect(result.events[0]?.type).toBe('shot-wasted');
     expect(column(state, 0)).toEqual(['teal', 'coral']);
     expect(state.cleared).toBe(0);
     expect(state.shooters[0]).toBeNull();
@@ -257,31 +257,33 @@ describe('blast shooter: automatic launch', () => {
 
 describe('blast shooter: generated levels', () => {
   it('is deterministic for a given seed', () => {
-    const first = generateBlastLevel(1234);
-    const second = generateBlastLevel(1234);
-
-    expect(first.state).toEqual(second.state);
-    expect(first.solution).toEqual(second.solution);
+    expect(generateBlastLevel(1234)).toEqual(generateBlastLevel(1234));
   });
 
   it('produces a different level for a different seed', () => {
-    expect(generateBlastLevel(1).state).not.toEqual(generateBlastLevel(2).state);
+    expect(generateBlastLevel(1)).not.toEqual(generateBlastLevel(2));
   });
 
   for (const seed of [1, 7, 42, 99, 1234]) {
-    it(`generates a solvable level for seed ${seed}`, () => {
-      const { state, solution } = generateBlastLevel(seed, { columns: 5, maxHeight: 4, split: 2 });
+    it(`is completable by working through the fed rack for seed ${seed}`, () => {
+      const state = generateBlastLevel(seed, { columns: 5, maxHeight: 4, split: 2 });
       const expectedTiles = state.totalTiles;
-
       expect(expectedTiles).toBeGreaterThan(0);
 
-      for (const step of solution) {
-        const result = blastMechanic.act(state, {
-          kind: 'fire',
-          shooterIndex: step.shooterIndex,
-          column: step.column,
-        });
+      // The queue is a cover in solving order, so spending slots in order with
+      // the automatic launch has to clear the board.
+      let slot = 0;
+      let guard = 0;
+      while (blastMechanic.status(state) === 'playing' && guard < 500) {
+        guard += 1;
+        if (!state.shooters[slot]) {
+          const fallback = state.shooters.findIndex((entry) => entry !== null);
+          expect(fallback).toBeGreaterThanOrEqual(0);
+          slot = fallback;
+        }
+        const result = blastMechanic.act(state, { kind: 'launch', shooterIndex: slot });
         expect(result.accepted).toBe(true);
+        slot = (slot + 1) % state.rackSlots;
       }
 
       expect(state.cleared).toBe(expectedTiles);
@@ -289,42 +291,56 @@ describe('blast shooter: generated levels', () => {
     });
   }
 
-  for (const seed of [1, 7, 42, 99, 1234]) {
-    it(`is completable using only automatic launches for seed ${seed}`, () => {
-      const { state, solution } = generateBlastLevel(seed, {
-        columns: 5,
-        maxHeight: 4,
-        split: 2,
-      });
-
-      // The player never picks a column, so the shipped rack order alone has to
-      // be enough to finish the level.
-      for (const step of solution) {
-        const result = blastMechanic.act(state, {
-          kind: 'launch',
-          shooterIndex: step.shooterIndex,
-        });
-        expect(result.accepted).toBe(true);
-      }
-
-      expect(blastMechanic.status(state)).toBe('won');
+  it('feeds the next queued shooter into the slot it just spent', () => {
+    const state = generateBlastLevel(42, {
+      columns: 5,
+      maxHeight: 6,
+      split: 2,
+      rackSlots: 4,
     });
-  }
+    const queued = state.queue[0];
+    expect(queued).toBeDefined();
+
+    const result = blastMechanic.act(state, { kind: 'launch', shooterIndex: 0 });
+
+    expect(result.accepted).toBe(true);
+    expect(result.events.map((event) => event.type)).toContain('shooter-fed');
+    expect(state.shooters[0]).toEqual(queued);
+  });
+
+  it('empties the slot instead of feeding when the queue runs out', () => {
+    const state = createBlastState({
+      columnTiles: [['coral']],
+      shooters: [shooter('coral', 1)],
+    });
+
+    const result = blastMechanic.act(state, { kind: 'launch', shooterIndex: 0 });
+
+    expect(result.events.map((event) => event.type)).toContain('rack-slot-empty');
+    expect(state.shooters[0]).toBeNull();
+  });
 
   it('keeps every column within the requested height budget and accounts for every tile', () => {
-    const { state, solution } = generateBlastLevel(2026, { columns: 5, maxHeight: 4, split: 2 });
+    const state = generateBlastLevel(2026, { columns: 5, maxHeight: 6, split: 2 });
     const columnsWithTiles = state.columnTiles.filter((tiles) => tiles.length > 0);
 
     expect(state.columnTiles).toHaveLength(5);
     expect(columnsWithTiles).toHaveLength(5);
     for (const tiles of state.columnTiles) {
       expect(tiles.length).toBeGreaterThanOrEqual(1);
-      expect(tiles.length).toBeLessThanOrEqual(4);
+      expect(tiles.length).toBeLessThanOrEqual(6);
     }
     expect(state.totalTiles).toBe(
       state.columnTiles.reduce((sum, tiles) => sum + tiles.length, 0),
     );
-    expect(state.shooters).toHaveLength(solution.length);
-    expect(state.shooters.every((entry) => entry !== null)).toBe(true);
+    expect(state.shooters).toHaveLength(state.rackSlots);
+    expect(state.shooters.filter((entry) => entry !== null).length).toBeGreaterThan(0);
+  });
+
+  it('makes a taller board last longer than a short one', () => {
+    const short = generateBlastLevel(11, { columns: 5, maxHeight: 2, split: 1 });
+    const tall = generateBlastLevel(11, { columns: 5, maxHeight: 8, split: 2 });
+
+    expect(tall.totalTiles).toBeGreaterThan(short.totalTiles);
   });
 });

@@ -120,32 +120,43 @@ export class MenuScreen {
         height: CHIP,
       };
       const open = index <= unlocked;
+      const centreX = rect.x + CHIP / 2;
+      const centreY = rect.y + CHIP / 2;
       this.chips.push({ rect, index, unlocked: open });
 
       if (open) {
-        drawToken(this.art, rect, 24, tint, { gloss: index === nextLevel ? 1 : 0.55 });
-      } else {
-        drawPlate(this.art, rect, 24, { fill: 0x221e33, alpha: 0.9, shadow: 0.6 });
+        // Inset a little so the bevel never spills onto the neighbouring chip.
+        drawToken(
+          this.art,
+          { x: rect.x + 3, y: rect.y + 3, width: CHIP - 6, height: CHIP - 6 },
+          22,
+          tint,
+          { gloss: index === nextLevel ? 1 : 0.55 },
+        );
+
+        const digits = String(index + 1).length;
+        const number = this.label(String(index + 1), digits > 1 ? 32 : 38, 0x1a1428, '900');
+        number.position.set(centreX, centreY);
+        this.container.addChild(number);
+        return;
       }
 
-      const number = this.label(String(index + 1), 40, open ? 0x1a1428 : 0x5b5478, '900');
-      number.position.set(rect.x + CHIP / 2, rect.y + CHIP / 2);
-      this.container.addChild(number);
+      drawPlate(this.art, rect, 24, { fill: 0x221e33, alpha: 0.9, shadow: 0.6 });
 
-      if (!open) {
-        // A simple padlock reads faster than grey text.
-        this.art
-          .roundRect(rect.x + CHIP / 2 - 12, rect.y + CHIP / 2 - 4, 24, 20, 5)
-          .fill(0x5b5478)
-          .moveTo(rect.x + CHIP / 2 - 8, rect.y + CHIP / 2 - 4)
-          .lineTo(rect.x + CHIP / 2 - 8, rect.y + CHIP / 2 - 14)
-          .lineTo(rect.x + CHIP / 2 + 8, rect.y + CHIP / 2 - 14)
-          .lineTo(rect.x + CHIP / 2 + 8, rect.y + CHIP / 2 - 4)
-          .stroke({ width: 4, color: 0x5b5478 });
-      }
+      // A padlock alone: a number underneath would just clutter it.
+      this.art.roundRect(centreX - 13, centreY - 3, 26, 22, 6).fill(0x6b6488);
+      // moveTo starts a fresh subpath: without it the arc joins the previous
+      // shape and draws a long line across the screen.
+      this.art
+        .moveTo(centreX - 9, centreY - 3)
+        .arc(centreX, centreY - 3, 9, Math.PI, 0)
+        .stroke({ width: 4, color: 0x6b6488 });
+      this.art
+        .circle(centreX, centreY + 8, 3)
+        .fill(0x2a2440);
     });
 
-    const footer = this.label('Tap any level you have unlocked', 22, theme.inkMuted, '600');
+    const footer = this.label('Tap an unlocked level', 22, theme.inkMuted, '600');
     footer.position.set(LOGICAL_WIDTH / 2, originY + rows * (CHIP + CHIP_GAP) + 26);
     this.container.addChild(footer);
   }

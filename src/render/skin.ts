@@ -28,16 +28,16 @@ export function drawShadow(
   strength = 1,
 ): void {
   for (let layer = 3; layer >= 1; layer -= 1) {
-    const spread = layer * 3;
+    const spread = layer * 2;
     graphics
       .roundRect(
         rect.x - spread,
-        rect.y - spread + 8 * strength,
+        rect.y - spread + 5 * strength,
         rect.width + spread * 2,
         rect.height + spread * 2,
         radius + spread,
       )
-      .fill({ color: 0x04030a, alpha: 0.055 * strength * (4 - layer) });
+      .fill({ color: 0x04030a, alpha: 0.045 * strength * (4 - layer) });
   }
 }
 
@@ -85,9 +85,18 @@ export function drawToken(
       .fill({ color: 0xffffff, alpha: 0.16 * gloss });
   }
 
+  // The bevel is drawn inside the rect: a stroke outside would grow past the
+  // token and overlap whatever sits next to it.
+  const edge = Math.max(2, rect.width * 0.045);
   graphics
-    .roundRect(rect.x, rect.y, rect.width, rect.height, radius)
-    .stroke({ width: Math.max(2, rect.width * 0.045), color: shade(color, 1.32), alignment: 1 });
+    .roundRect(
+      rect.x + edge / 2,
+      rect.y + edge / 2,
+      rect.width - edge,
+      rect.height - edge,
+      Math.max(2, radius - edge / 2),
+    )
+    .stroke({ width: edge, color: shade(color, 1.32), alignment: 0 });
 }
 
 export interface PlateOptions {

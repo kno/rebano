@@ -6,8 +6,8 @@ import { blastMechanic } from '../mechanics/blast/sim';
 import { BlastView } from '../mechanics/blast/view';
 import { tubeSortMechanic } from '../mechanics/tube-sort/sim';
 import { TubeSortView } from '../mechanics/tube-sort/view';
-import { sandFlowMechanic } from '../mechanics/sand-flow/sim';
-import { SandFlowView } from '../mechanics/sand-flow/view';
+import { antsMechanic } from '../mechanics/ants/sim';
+import { AntsView } from '../mechanics/ants/view';
 import { createBackdrop } from '../render/backdrop';
 import { Hud } from '../render/hud';
 import type { Point } from '../render/layout';
@@ -35,7 +35,7 @@ interface RunningLevel {
 const TINTS: Record<LevelSpec['mechanic'], number> = {
   blast: 0xff6b6b,
   'tube-sort': 0x2ec4b6,
-  'sand-flow': 0xffb703,
+  ants: 0xffb703,
 };
 
 interface PointerView<S> extends MechanismView<S> {
@@ -123,11 +123,11 @@ function mountSpec(
         onChange,
         shake,
       );
-    case 'sand-flow':
+    case 'ants':
       return mountLevel(
         parent,
-        sandFlowMechanic,
-        (host) => new SandFlowView(host),
+        antsMechanic,
+        (host) => new AntsView(host),
         spec.options,
         spec.seed,
         onChange,

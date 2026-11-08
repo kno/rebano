@@ -20,7 +20,12 @@ El generador solo emite niveles que el auto-apuntado puede terminar, porque el j
 Victoria: cada tubo queda vacío o lleno de un solo color. Derrota: no queda ningún vertido legal.
 El generador prueba el nivel con un solver antes de emitirlo, así que ningún nivel es imposible.
 
-**S5 — Mecánica C: Sand Flow.** Basada en *Sand Balls*, con economía. La rejilla tiene roca excavable, **bedrock indestructible** y granos de color que caen una celda por paso hasta el colector. El jugador arrastra el dedo para excavar, y **cada excavación gasta una de un presupuesto limitado** (`digBudget`). El nivel exige una **cuota** de granos (`quota`); el progreso es granos recolectados sobre cuota.
+**S5 — Mecánica C: Ant Colony.** Basada en *Ants*. Arriba hay una imagen de píxeles de arena de color: si quitas los de abajo, los de encima caen. Abajo hay cuatro cajas de hormigas, una por color, y un agujero en la pared lateral. Abrir una caja es la única acción: sus hormigas salen, cogen el píxel de su color más cercano al agujero y lo llevan dentro.
+Tres reglas la convierten en juego: **una hormiga lleva un solo píxel y no vuelve** (las cajas son presupuesto, no bomba); **las hormigas solo ven las últimas `reach` filas**, así que la gravedad es la que baja la imagen a su alcance; y **solo se pueden abrir algunas cajas**, así que hay que leer la imagen y elegir colores.
+Victoria: alcanzar la cuota de píxeles. Derrota: no queda caja que abrir y ninguna hormiga tiene trabajo, sin llegar a la cuota. El generador prueba todas las parejas de cajas abribles y fija una cuota que alguna de ellas pueda entregar.
+~~Antigua versión: Sand Flow~~ (sustituida en L19).
+
+**S5b — Mecánica C anterior: Sand Flow.** Basada en *Sand Balls*, con economía. La rejilla tiene roca excavable, **bedrock indestructible** y granos de color que caen una celda por paso hasta el colector. El jugador arrastra el dedo para excavar, y **cada excavación gasta una de un presupuesto limitado** (`digBudget`). El nivel exige una **cuota** de granos (`quota`); el progreso es granos recolectados sobre cuota.
 Victoria: alcanzar la cuota. Derrota: no queda excavación posible y nada puede seguir cayendo, sin haber alcanzado la cuota.
 Una columna queda libre solo si se quitan todas sus rocas, así que su coste es exacto y el generador puede garantizar, antes de emitir el nivel, que la cuota es pagable con el presupuesto concedido.
 
@@ -50,7 +55,7 @@ Origen (L5): *"Crear un repo propio en games/"*.
 | T3 | Shell de render: canvas Pixi escalado por DPR, layout lógico, input por puntero, bucle | S7, S9 | inline | `804c749` |
 | T4 | Mecánica Blast Shooter: generador de niveles resoluble, resolución de disparo, vista, HUD | S3 | inline | `f52adf4` |
 | T5 | Mecánica Tube Sort (sustituye a Loop Sort en L17) | S4 | inline | `318c16c` → sustituida |
-| T6 | Mecánica Sand Flow con caída por gravedad | S5 | inline | `906d853` |
+| T6 | Mecánica Ant Colony (sustituye a Sand Flow en L19) | S5 | inline | `906d853` → sustituida |
 | T7 | Rotación y progresión: secuencia de niveles, transición, guardado local | S1, S6 | inline | `906d853` |
 | T8 | Pulido y verificación: juice, chequeo en viewport móvil, documentación de ejecución | S7 | inline | este commit |
 
@@ -89,6 +94,12 @@ Eje común detectado: acción atómica de un dedo → resolución en cadena → 
 - Render verificado con capturas headless de Chrome sobre `vite preview` en los niveles 1, 2, 4 y 6: las tres mecánicas dibujan y la rotación cambia la mecánica y el HUD.
 - Incidencia corregida durante la verificación: el escalado se calculaba con el tamaño de canvas anterior al primer frame y desbordaba; ahora se recalcula por frame desde `canvas.clientWidth`.
 - Sin verificar por ejecución: el gesto completo de toque/arrastre con puntero real y la transición ganar → siguiente nivel. Ambas dependen de código tipado y corto, pero no hay captura de eventos de entrada en el arnés usado (el CDP del Chrome del sistema quedó descartado para no interferir con la sesión del navegador del usuario). Verificación manual pendiente: `npm run dev`.
+
+**L19 (cambio de requisito, verbatim):** *"el sand flow no tiene sentido, no hay juego, solo tienes que eliminar las fichas que hay disponible"* + diseño de la mecánica de hormigas descrito por el usuario: imagen de píxeles arriba con gravedad, 4 filas de cajas de hormigas de colores abajo, las hormigas recogen los píxeles más cercanos y los llevan a un agujero lateral, imagen de alta resolución y decenas de hormigas por caja.
+Ejecutado: se elimina `src/mechanics/sand-flow/` entero y se crea `src/mechanics/ants/`. La decisión de diseño que convierte la descripción en juego es la escasez: una hormiga lleva un píxel y no vuelve, las hormigas solo alcanzan las últimas filas (la gravedad es imprescindible) y solo se abren 2 de las 4 cajas. Con eso hay decisión real y derrota posible.
+Incidencia corregida: la cuota salía en 7 sobre 108 píxeles porque la simulación del generador cortaba en el primer paso sin retirada (el cooldown hace que uno de cada dos pasos no retire). Ahora comprueba si queda trabajo pendiente y la cuota quedó en 58/108 y 101/108.
+Verificación: 71 tests en verde, `tsc` limpio, build correcto, capturas de nivel 3 y 6 revisadas.
+También se corrigieron cuatro defectos del menú reportados por el usuario: número y candado superpuestos en los niveles bloqueados, candado dibujado sin arco (el `arc` continuaba el path anterior y trazaba líneas por toda la pantalla), bevel de los chips pintado por fuera del rect y texto del pie demasiado largo.
 
 **L18 (cambio de requisito, verbatim):** *"Los juegos se ven de aficionados, no hay texturas, no hay escenario, no hay menú, son demasiado triviales loop sort no tiene sentido"*
 Diagnóstico aceptado: lo entregado era un motor de reglas con rectángulos planos. Faltaba la capa que convierte un prototipo en un producto: puerta de entrada, presencia visual y dificultad.

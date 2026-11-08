@@ -1,4 +1,4 @@
-import { mulberry32, randInt, shuffle } from '../../core/rng';
+import { mulberry32, randInt } from '../../core/rng';
 import { TILE_COLORS } from '../../core/types';
 import type {
   GameEvent,
@@ -15,15 +15,18 @@ import type {
 /**
  * BLAST SHOOTER — the "This is Blast" mechanic.
  *
- * The board is a set of columns of colour tiles. Below it sits a rack of
- * shooters, each carrying a colour and a number of charges. The player picks a
- * shooter and a column: the shooter fires from the base of that column and
- * clears up to `charges` consecutive tiles of its own colour, bottom up. The
- * first tile of another colour stops the shot, and a shot fired into a column
- * whose bottom tile does not match is simply wasted.
+ * The board is a set of columns of colour tiles. Below it a rack shows a few
+ * shooters at a time; each carries a colour and a number of charges, drawn as a
+ * stack of one, two or three pieces rather than a number. Firing clears up to
+ * `charges` consecutive tiles of the shooter's colour from the base of a column.
  *
- * A level is solvable by construction: the board is built out of shooting
- * segments, and the rack is a shuffled cover of those segments.
+ * The player never picks a column: a tap launches the shooter at the column
+ * where it clears the most tiles. The rack is fed from a queue, so spending a
+ * shooter brings the next one in and a level has real length.
+ *
+ * A level is solvable by construction: the board is grown out of shooting
+ * segments and the queue is a cover of those segments in solving order, which
+ * the generator verifies by simulation before it ships the level.
  */
 
 export interface BlastShooter {
@@ -35,8 +38,11 @@ export interface BlastState {
   readonly columns: number;
   /** columnTiles[column] is ordered bottom -> top. */
   readonly columnTiles: TileColor[][];
-  /** null means that shooter has already been fired. */
+  /** The visible rack. A null slot is one that ran dry. */
   readonly shooters: (BlastShooter | null)[];
+  /** Shooters waiting to be fed into the rack, in order. */
+  readonly queue: BlastShooter[];
+  readonly rackSlots: number;
   cleared: number;
   readonly totalTiles: number;
 }
@@ -45,6 +51,8 @@ export interface BlastInit {
   readonly columns?: number;
   readonly columnTiles: readonly (readonly TileColor[])[];
   readonly shooters: readonly (BlastShooter | null)[];
+  readonly queue?: readonly BlastShooter[];
+  readonly rackSlots?: number;
 }
 
 export interface BlastLevelOptions {
@@ -53,17 +61,11 @@ export interface BlastLevelOptions {
   /** Maximum number of shooters a single colour segment may be split into. */
   readonly split?: number;
   readonly palette?: readonly TileColor[];
+  /** How many shooters are visible at once. */
+  readonly rackSlots?: number;
 }
 
-export interface BlastSolutionStep {
-  readonly shooterIndex: number;
-  readonly column: number;
-}
-
-export interface BlastLevel {
-  readonly state: BlastState;
-  readonly solution: readonly BlastSolutionStep[];
-}
+const DEFAULT_RACK_SLOTS = 8;
 
 export function createBlastState(init: BlastInit): BlastState {
   const columns = Math.max(1, init.columns ?? init.columnTiles.length);
@@ -72,10 +74,13 @@ export function createBlastState(init: BlastInit): BlastState {
     columnTiles.push([...(init.columnTiles[column] ?? [])]);
   }
 
+  const shooters = [...init.shooters];
   return {
     columns,
     columnTiles,
-    shooters: [...init.shooters],
+    shooters,
+    queue: [...(init.queue ?? [])],
+    rackSlots: Math.max(1, init.rackSlots ?? shooters.length),
     cleared: 0,
     totalTiles: columnTiles.reduce((sum, tiles) => sum + tiles.length, 0),
   };
@@ -140,7 +145,7 @@ function splitSegment(length: number, maxPieces: number, rng: Rng): number[] {
   return sizes;
 }
 
-function buildBlastCandidate(rng: Rng, options: BlastLevelOptions = {}): BlastLevel {
+function buildBlastCandidate(rng: Rng, options: BlastLevelOptions = {}): BlastState {
   const columns = Math.max(1, options.columns ?? 5);
   const maxHeight = Math.max(1, options.maxHeight ?? 4);
   const split = Math.max(1, options.split ?? 2);
@@ -148,7 +153,7 @@ function buildBlastCandidate(rng: Rng, options: BlastLevelOptions = {}): BlastLe
     options.palette && options.palette.length > 0 ? options.palette : TILE_COLORS.slice(0, 4);
 
   const columnTiles: TileColor[][] = [];
-  const plan: { shooter: BlastShooter; column: number }[] = [];
+  const deck: BlastShooter[] = [];
 
   for (let column = 0; column < columns; column += 1) {
     const height = randInt(rng, 1, maxHeight);
@@ -165,7 +170,7 @@ function buildBlastCandidate(rng: Rng, options: BlastLevelOptions = {}): BlastLe
       }
 
       for (const charges of splitSegment(length, split, rng)) {
-        plan.push({ shooter: { color, charges }, column });
+        deck.push({ color, charges });
       }
 
       remaining -= length;
@@ -175,24 +180,14 @@ function buildBlastCandidate(rng: Rng, options: BlastLevelOptions = {}): BlastLe
     columnTiles.push(tiles);
   }
 
-  const rackOrder = shuffle(
-    Array.from(plan, (_, index) => index),
-    rng,
-  );
-  const shooters = new Array<BlastShooter | null>(plan.length).fill(null);
-  const slotOfPlanStep = new Map<number, number>();
-
-  rackOrder.forEach((planIndex, slot) => {
-    shooters[slot] = plan[planIndex]!.shooter;
-    slotOfPlanStep.set(planIndex, slot);
+  const rackSlots = Math.max(1, Math.min(options.rackSlots ?? DEFAULT_RACK_SLOTS, deck.length));
+  return createBlastState({
+    columns,
+    columnTiles,
+    shooters: deck.slice(0, rackSlots),
+    queue: deck.slice(rackSlots),
+    rackSlots,
   });
-
-  const solution = plan.map((step, planIndex) => ({
-    shooterIndex: slotOfPlanStep.get(planIndex)!,
-    column: step.column,
-  }));
-
-  return { state: createBlastState({ columns, columnTiles, shooters }), solution };
 }
 
 function cloneState(state: BlastState): BlastState {
@@ -200,29 +195,51 @@ function cloneState(state: BlastState): BlastState {
     columns: state.columns,
     columnTiles: state.columnTiles,
     shooters: state.shooters,
+    queue: state.queue,
+    rackSlots: state.rackSlots,
   });
 }
 
-function completesWithAutoLaunch({ state, solution }: BlastLevel): boolean {
+/**
+ * Replay the queue in solving order, one rack slot after the next, and let the
+ * automatic launch aim. The deck is a cover in solving order, so this proves the
+ * level can be finished by a player who makes the right choices.
+ */
+function completesWithQueue(state: BlastState): boolean {
   const probe = cloneState(state);
-  for (const step of solution) {
-    if (!actBlast(probe, { kind: 'launch', shooterIndex: step.shooterIndex }).accepted) {
+  let slot = 0;
+  const limit = probe.shooters.length + probe.totalTiles + 8;
+
+  for (let step = 0; step <= limit; step += 1) {
+    if (probe.cleared >= probe.totalTiles) {
+      return true;
+    }
+    if (!probe.shooters[slot]) {
+      const fallback = probe.shooters.findIndex((shooter) => shooter !== null);
+      if (fallback < 0) {
+        return false;
+      }
+      slot = fallback;
+    }
+    if (!actBlast(probe, { kind: 'launch', shooterIndex: slot }).accepted) {
       return false;
     }
+    slot = (slot + 1) % probe.rackSlots;
   }
+
   return probe.cleared >= probe.totalTiles;
 }
 
 /**
- * Only ships levels that the automatic launch rule can actually finish: the
- * player never chooses a column, so a rack order that cannot clear the board is
- * an unplayable level, not a hard one.
+ * Only ships levels that the automatic launch can finish, because the player
+ * never chooses a column: a queue order that cannot clear the board is an
+ * unplayable level, not a hard one.
  */
-export function generateBlastState(rng: Rng, options: BlastLevelOptions = {}): BlastLevel {
+export function generateBlastState(rng: Rng, options: BlastLevelOptions = {}): BlastState {
   let candidate = buildBlastCandidate(rng, options);
 
   for (let attempt = 0; attempt < 64; attempt += 1) {
-    if (completesWithAutoLaunch(candidate)) {
+    if (completesWithQueue(candidate)) {
       return candidate;
     }
     candidate = buildBlastCandidate(rng, options);
@@ -231,7 +248,10 @@ export function generateBlastState(rng: Rng, options: BlastLevelOptions = {}): B
   return candidate;
 }
 
-export function generateBlastLevel(seed: number, options: BlastLevelOptions = {}): BlastLevel {
+export function generateBlastLevel(
+  seed: number,
+  options: BlastLevelOptions = {},
+): BlastState {
   return generateBlastState(mulberry32(seed), options);
 }
 
@@ -278,20 +298,25 @@ function actBlast(state: BlastState, move: Move): MoveResult {
   const hits = countHits(tiles, shooter.color, shooter.charges);
 
   tiles.splice(0, hits);
-  state.shooters[shooterIndex] = null;
   state.cleared += hits;
 
-  if (hits === 0) {
-    return { accepted: true, events: [{ type: 'shot-wasted', column, color: shooter.color }] };
+  // Spending a shooter feeds the next one from the queue into that same slot.
+  const next = state.queue.shift() ?? null;
+  state.shooters[shooterIndex] = next;
+
+  const events: GameEvent[] = [];
+  if (hits > 0) {
+    events.push({ type: 'tiles-cleared', column, color: shooter.color, count: hits });
+  } else {
+    events.push({ type: 'shot-wasted', column, color: shooter.color });
+  }
+  if (next) {
+    events.push({ type: 'shooter-fed', slot: shooterIndex, color: next.color, charges: next.charges });
+  } else {
+    events.push({ type: 'rack-slot-empty', slot: shooterIndex });
   }
 
-  const event: GameEvent = {
-    type: 'tiles-cleared',
-    column,
-    color: shooter.color,
-    count: hits,
-  };
-  return { accepted: true, events: [event] };
+  return { accepted: true, events };
 }
 
 function statusOf(state: BlastState): LevelStatus {
@@ -312,7 +337,7 @@ export const blastMechanic: Mechanic<BlastState> = {
   title: 'Blast Shooter',
 
   create(config, rng) {
-    return generateBlastState(rng, (config ?? {}) as BlastLevelOptions).state;
+    return generateBlastState(rng, (config ?? {}) as BlastLevelOptions);
   },
 
   snapshot(state): Snapshot {
@@ -322,6 +347,8 @@ export const blastMechanic: Mechanic<BlastState> = {
       shooters: state.shooters.map((shooter) =>
         shooter ? { color: shooter.color, charges: shooter.charges } : null,
       ),
+      queue: state.queue.map((shooter) => ({ color: shooter.color, charges: shooter.charges })),
+      rackSlots: state.rackSlots,
       cleared: state.cleared,
       totalTiles: state.totalTiles,
     };
