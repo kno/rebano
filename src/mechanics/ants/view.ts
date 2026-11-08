@@ -5,24 +5,27 @@ import { contains, LOGICAL_WIDTH, type Point, type Rect } from '../../render/lay
 import { drawPlate } from '../../render/skin';
 import { shade, theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
-import { antsInReserve, usableBoxes, type AntsState } from './sim';
+import { antsInBoxes, antsOfColor, usableStacks, type AntsState } from './sim';
 
 const HUD_BOTTOM = 200;
 const BOARD_MAX_WIDTH = 680;
-const BOARD_MAX_HEIGHT = 600;
-const BOX_HEIGHT = 78;
-const BOX_STACK = 18;
-const BOX_GAP = 12;
-const WALK_MS = 760;
+const BOARD_MAX_HEIGHT = 540;
+const BOX_HEIGHT = 62;
+const BOX_GAP = 8;
+const BOX_STEP = BOX_HEIGHT + BOX_GAP;
+const VISIBLE_BOXES = 4;
+
+interface Cell {
+  readonly row: number;
+  readonly column: number;
+}
 
 interface Walker {
-  fromX: number;
-  fromY: number;
-  toX: number;
-  toY: number;
+  /** Screen-space waypoints: out of the box, to the pixel, then to the hole. */
+  readonly points: { x: number; y: number }[];
   elapsed: number;
-  color: number;
-  carrying: boolean;
+  readonly duration: number;
+  readonly color: number;
 }
 
 /** Screen projection of an ant colony level. */
@@ -34,36 +37,35 @@ export class AntsView implements MechanismView<AntsState> {
   private readonly antGraphic = new Graphics();
   private readonly bursts = new BurstLayer();
   private readonly boxLabels = new Map<number, Text>();
-  private readonly pendingLabels = new Map<number, Text>();
-  private readonly nestLabel: Text;
+  private readonly workerLabels = new Map<number, Text>();
+  private readonly footer: Text;
   private readonly walkers: Walker[] = [];
 
   private state: AntsState | null = null;
-  private cellSize = 16;
+  private cellSize = 15;
   private gridLeft = 0;
   private gridTop = HUD_BOTTOM;
-  private boxRects: Rect[] = [];
-  private elapsedMs = 0;
+  private stackRects: Rect[] = [];
 
   constructor(private readonly host: ViewHost) {
-    this.nestLabel = new Text({
+    this.footer = new Text({
       text: '',
       style: {
         fontFamily: theme.font,
-        fontSize: 22,
+        fontSize: 20,
         fontWeight: '800',
         fill: theme.inkMuted,
         padding: theme.textPadding,
       },
     });
-    this.nestLabel.anchor.set(0.5, 0);
+    this.footer.anchor.set(0.5, 0);
 
     this.container.addChild(
       this.bursts.container,
       this.boardGraphic,
       this.boxGraphic,
       this.antGraphic,
-      this.nestLabel,
+      this.footer,
     );
     for (const child of this.container.children) {
       child.eventMode = 'none';
@@ -75,13 +77,13 @@ export class AntsView implements MechanismView<AntsState> {
     this.state = state;
     this.computeGeometry(state);
     if (first) {
-      this.nestLabel.position.set(LOGICAL_WIDTH / 2, this.boxRects[0]!.y + BOX_HEIGHT + 96);
+      this.footer.position.set(LOGICAL_WIDTH / 2, this.stackRects[0]!.y + VISIBLE_BOXES * BOX_STEP + 18);
     }
     this.redraw();
 
     for (const event of events) {
       if (event.type === 'box-opened') {
-        this.spawnFromBox(Number(event.box), Number(event.count));
+        this.spawnFromBox(Number(event.stack), String(event.color), Number(event.ants));
       }
       if (event.type === 'pixel-carried') {
         this.spawnCarry(Number(event.row), Number(event.column), String(event.color));
@@ -91,12 +93,11 @@ export class AntsView implements MechanismView<AntsState> {
 
   tick(dtMs: number): void {
     this.bursts.update(dtMs);
-    this.elapsedMs += dtMs;
 
     for (let index = this.walkers.length - 1; index >= 0; index -= 1) {
       const walker = this.walkers[index]!;
       walker.elapsed += dtMs;
-      if (walker.elapsed >= WALK_MS) {
+      if (walker.elapsed >= walker.duration) {
         this.walkers.splice(index, 1);
       }
     }
@@ -109,67 +110,159 @@ export class AntsView implements MechanismView<AntsState> {
       return;
     }
 
-    for (let index = 0; index < this.boxRects.length; index += 1) {
-      if (!contains(this.boxRects[index]!, point)) {
+    for (let index = 0; index < this.stackRects.length; index += 1) {
+      if (!contains(this.stackRects[index]!, point)) {
         continue;
       }
-      if (!usableBoxes(state).includes(index)) {
+      if (!usableStacks(state).includes(index)) {
         this.host.shake(5);
         return;
       }
-      const move: Move = { kind: 'open-box', box: index };
+      const move: Move = { kind: 'open-box', stack: index };
       this.host.play(move);
       return;
     }
   }
 
-  /** Ants pouring out of the box towards the picture. */
-  private spawnFromBox(boxIndex: number, count: number): void {
-    const rect = this.boxRects[boxIndex];
+  /** Ants pouring out of a freshly opened box, walking to the picture. */
+  private spawnFromBox(stackIndex: number, colorName: string, count: number): void {
     const state = this.state;
-    if (!rect || !state) {
+    const rect = this.stackRects[stackIndex];
+    if (!state || !rect) {
       return;
     }
 
-    const box = state.boxes[boxIndex];
-    const color = tileColor[box?.color ?? 'sky'] ?? theme.ink;
-    const ants = Math.min(14, Math.max(4, Math.round(count / 3)));
+    const color = tileColor[colorName as keyof typeof tileColor] ?? theme.ink;
+    const mouthX = rect.x + rect.width / 2;
+    const mouthY = rect.y + BOX_HEIGHT / 2;
+    const shown = Math.min(10, Math.max(3, count));
 
-    for (let index = 0; index < ants; index += 1) {
-      const spread = (index / Math.max(1, ants - 1) - 0.5) * rect.width * 0.7;
+    for (let index = 0; index < shown; index += 1) {
+      const targetRow = state.rows - 1 - (index % 3);
+      const targetColumn = Math.floor(((index + 0.5) / shown) * state.columns);
+      const path = this.walk(
+        { row: state.rows - 1, column: Math.round(((mouthX - this.gridLeft) / this.cellSize)) },
+        { row: Math.max(0, targetRow), column: Math.min(state.columns - 1, targetColumn) },
+      );
+
       this.walkers.push({
-        fromX: rect.x + rect.width / 2 + spread,
-        fromY: rect.y + 8,
-        toX: this.gridLeft + Math.random() * state.columns * this.cellSize,
-        toY: this.gridTop + Math.random() * 0.5 * state.rows * this.cellSize,
-        elapsed: Math.random() * 220,
+        points: [{ x: mouthX, y: mouthY }, ...path],
+        elapsed: -index * 40,
+        duration: 380 + path.length * 14,
         color,
-        carrying: false,
       });
     }
   }
 
-  /** Ants carrying a pixel from the picture to the hole. */
+  /** An ant carrying a pixel from the picture to the hole. */
   private spawnCarry(row: number, column: number, colorName: string): void {
     const state = this.state;
     if (!state) {
       return;
     }
 
-    const startX = this.gridLeft + column * this.cellSize + this.cellSize / 2;
-    const startY = this.gridTop + row * this.cellSize + this.cellSize / 2;
     const color = tileColor[colorName as keyof typeof tileColor] ?? theme.ink;
+    const hole: Cell = { row: state.rows - 1, column: 0 };
+    const path = this.walk({ row, column }, hole);
+    const start = this.cellCentre({ row, column });
 
     this.walkers.push({
-      fromX: startX,
-      fromY: startY,
-      toX: this.gridLeft - 18,
-      toY: this.gridTop + state.rows * this.cellSize - this.cellSize / 2,
-      elapsed: 0,
+      points: [start, ...path],
+      elapsed: -120,
+      duration: 320 + path.length * 16,
       color,
-      carrying: true,
     });
-    this.bursts.spawn(this.gridLeft - 18, startY, color, 3);
+    this.bursts.spawn(this.cellCentre(hole).x - 18, this.cellCentre(hole).y, color, 4);
+  }
+
+  private cellCentre(cell: Cell): { x: number; y: number } {
+    return {
+      x: this.gridLeft + cell.column * this.cellSize + this.cellSize / 2,
+      y: this.gridTop + cell.row * this.cellSize + this.cellSize / 2,
+    };
+  }
+
+  /**
+   * Breadth-first walk over free cells: ants cannot go through pixels, so the
+   * route has to go around the picture instead of straight through it.
+   */
+  private walk(from: Cell, to: Cell): { x: number; y: number }[] {
+    const state = this.state;
+    if (!state) {
+      return [];
+    }
+
+    const key = (cell: Cell): number => cell.row * state.columns + cell.column;
+    const blocked = (row: number, column: number): boolean => {
+      if (row < 0 || row >= state.rows || column < 0 || column >= state.columns) {
+        return true;
+      }
+      return (state.grid[row]![column] ?? null) !== null;
+    };
+
+    // The pixel itself is occupied, so aim for a free neighbour of it.
+    const goals = new Set<number>();
+    for (const [row, column] of [
+      [to.row - 1, to.column],
+      [to.row + 1, to.column],
+      [to.row, to.column - 1],
+      [to.row, to.column + 1],
+    ] as const) {
+      if (!blocked(row, column)) {
+        goals.add(row * state.columns + column);
+      }
+    }
+
+    const start: Cell = blocked(from.row, from.column)
+      ? { row: Math.min(state.rows - 1, from.row + 1), column: from.column }
+      : from;
+
+    const previous = new Map<number, number>();
+    const queue: Cell[] = [start];
+    previous.set(key(start), -1);
+    let found: number | null = goals.has(key(start)) ? key(start) : null;
+
+    while (queue.length > 0 && found === null) {
+      const current = queue.shift()!;
+      for (const [row, column] of [
+        [current.row - 1, current.column],
+        [current.row + 1, current.column],
+        [current.row, current.column - 1],
+        [current.row, current.column + 1],
+      ] as const) {
+        if (blocked(row, column)) {
+          continue;
+        }
+        const next = row * state.columns + column;
+        if (previous.has(next)) {
+          continue;
+        }
+        previous.set(next, key(current));
+        if (goals.has(next)) {
+          found = next;
+          break;
+        }
+        queue.push({ row, column });
+      }
+    }
+
+    if (found === null) {
+      return [this.cellCentre(start), this.cellCentre(to)];
+    }
+
+    const route: { x: number; y: number }[] = [];
+    let cursor = found;
+    while (cursor >= 0) {
+      route.push(this.cellCentre({ row: Math.floor(cursor / state.columns), column: cursor % state.columns }));
+      const parent = previous.get(cursor);
+      if (parent === undefined || parent < 0) {
+        break;
+      }
+      cursor = parent;
+    }
+    route.reverse();
+    route.push(this.cellCentre(to));
+    return route;
   }
 
   private computeGeometry(state: AntsState): void {
@@ -177,15 +270,16 @@ export class AntsView implements MechanismView<AntsState> {
     this.gridLeft = (LOGICAL_WIDTH - state.columns * this.cellSize) / 2;
     this.gridTop = HUD_BOTTOM + (BOARD_MAX_HEIGHT - state.rows * this.cellSize) / 2;
 
-    const totalWidth = LOGICAL_WIDTH - 72;
-    const boxWidth = (totalWidth - BOX_GAP * (state.boxes.length - 1)) / state.boxes.length;
+    const count = Math.max(1, state.stacks.length);
+    const totalWidth = Math.min(600, LOGICAL_WIDTH - 120);
+    const stackWidth = (totalWidth - BOX_GAP * (count - 1) * 4) / count;
     const originX = (LOGICAL_WIDTH - totalWidth) / 2;
-    const originY = this.gridTop + state.rows * this.cellSize + 64;
+    const originY = this.gridTop + state.rows * this.cellSize + 36;
 
-    this.boxRects = state.boxes.map((_, index) => ({
-      x: originX + index * (boxWidth + BOX_GAP),
+    this.stackRects = state.stacks.map((_, index) => ({
+      x: originX + index * (stackWidth + BOX_GAP * 4),
       y: originY,
-      width: boxWidth,
+      width: stackWidth,
       height: BOX_HEIGHT,
     }));
   }
@@ -201,7 +295,7 @@ export class AntsView implements MechanismView<AntsState> {
 
     this.drawPicture(state);
     this.drawHole(state);
-    this.drawBoxStacks(state);
+    this.drawStacks(state);
   }
 
   private drawPicture(state: AntsState): void {
@@ -213,9 +307,13 @@ export class AntsView implements MechanismView<AntsState> {
         if (cell === null || cell === undefined) {
           continue;
         }
-
         this.boardGraphic
-          .rect(this.gridLeft + column * size, this.gridTop + row * size, Math.ceil(size), Math.ceil(size))
+          .rect(
+            this.gridLeft + column * size,
+            this.gridTop + row * size,
+            Math.ceil(size),
+            Math.ceil(size),
+          )
           .fill(tileColor[cell]);
       }
     }
@@ -226,101 +324,103 @@ export class AntsView implements MechanismView<AntsState> {
     const y = this.gridTop + (state.rows - 1) * size;
 
     this.boardGraphic
-      .roundRect(this.gridLeft - 26, y - size * 0.6, 22, size * 1.6, 8)
+      .roundRect(this.gridLeft - 24, y - size * 0.6, 20, size * 1.6, 8)
       .fill({ color: 0x05040a, alpha: 0.95 })
-      .moveTo(this.gridLeft - 34, y + size * 0.2 - 8)
+      .moveTo(this.gridLeft - 32, y + size * 0.2 - 7)
       .lineTo(this.gridLeft - 18, y + size * 0.2)
-      .lineTo(this.gridLeft - 34, y + size * 0.2 + 8)
+      .lineTo(this.gridLeft - 32, y + size * 0.2 + 7)
       .fill(theme.accent);
   }
 
   /**
-   * Stacks of boxes: only the top one of each colour is usable, and the ones
-   * below show underneath it, waiting to be pushed up.
+   * Vertical stacks: each box sits on top of the next in real space, never
+   * behind it. Opening one makes it disappear and the rest climb up.
    */
-  private drawBoxStacks(state: AntsState): void {
-    const usable = usableBoxes(state);
+  private drawStacks(state: AntsState): void {
+    const usable = usableStacks(state);
 
-    state.boxes.forEach((box, index) => {
-      const rect = this.boxRects[index]!;
-      const color = tileColor[box.color];
-      const top = box.pending[0] ?? 0;
-      const open = usable.includes(index) && top > 0;
+    state.stacks.forEach((stack, stackIndex) => {
+      const rect = this.stackRects[stackIndex]!;
+      const visible = Math.min(VISIBLE_BOXES, stack.boxes.length);
+      const open = usable.includes(stackIndex);
 
-      // The boxes below the top one only show their backs: no numbers, because
-      // they cannot be used yet and a second figure would just be noise.
-      const visible = Math.min(3, box.pending.length);
-      for (let depth = visible - 1; depth >= 1; depth -= 1) {
-        const y = rect.y + depth * BOX_STACK;
+      for (let depth = visible - 1; depth >= 0; depth -= 1) {
+        const box = stack.boxes[depth]!;
+        const color = tileColor[box.color];
+        const isOpen = depth === 0;
+        const y = rect.y + depth * BOX_STEP;
+
         drawPlate(
           this.boxGraphic,
-          { x: rect.x + depth * 3, y, width: rect.width - depth * 6, height: BOX_HEIGHT },
-          16,
-          { fill: theme.panel, alpha: 0.9, edge: theme.panelEdge, shadow: 0.3 },
+          { x: rect.x, y, width: rect.width, height: BOX_HEIGHT },
+          14,
+          {
+            fill: isOpen ? shade(color, 0.42) : theme.panel,
+            alpha: isOpen ? 0.98 : 0.8,
+            edge: isOpen ? shade(color, 1.15) : theme.panelEdge,
+            shadow: isOpen ? 0.7 : 0.2,
+          },
         );
+
         this.boxGraphic
-          .roundRect(rect.x + 8 + depth * 3, y + 8, rect.width - 16 - depth * 6, 8, 4)
-          .fill(shade(color, 0.5));
+          .roundRect(rect.x + 7, y + 7, rect.width - 14, 10, 5)
+          .fill(isOpen ? color : shade(color, 0.5));
+
+        const label = this.boxLabel(stackIndex * 10 + depth);
+        label.text = String(box.ants);
+        label.style.fill = isOpen ? theme.ink : theme.inkMuted;
+        label.alpha = isOpen ? 1 : 0.75;
+        label.position.set(rect.x + rect.width / 2, y + 22);
+        label.visible = true;
       }
-
-      drawPlate(
-        this.boxGraphic,
-        { x: rect.x, y: rect.y, width: rect.width, height: BOX_HEIGHT },
-        16,
-        {
-          fill: shade(color, 0.42),
-          alpha: 0.98,
-          edge: shade(color, 1.15),
-          shadow: 0.8,
-        },
-      );
-      this.boxGraphic
-        .roundRect(rect.x + 8, rect.y + 8, rect.width - 16, 12, 6)
-        .fill(color);
-
-      const label = this.boxLabel(index);
-      label.text = String(top);
-      label.style.fill = theme.ink;
-      label.alpha = 1;
-      label.position.set(rect.x + rect.width / 2, rect.y + 24);
-      label.visible = true;
-
-      const working = this.boxLabel(index + 200);
-      working.text = box.ants > 0 ? `🐜${box.ants}` : '';
-      working.alpha = 0.9;
-      working.position.set(rect.x + rect.width / 2, rect.y + 62);
-      working.visible = box.ants > 0;
 
       if (!open) {
         this.boxGraphic
-          .roundRect(rect.x, rect.y, rect.width, BOX_HEIGHT, 16)
-          .fill({ color: theme.background, alpha: 0.45 });
+          .roundRect(rect.x, rect.y, rect.width, BOX_HEIGHT, 14)
+          .fill({ color: theme.background, alpha: 0.5 });
       }
+
+      const working = this.workerLabel(stackIndex);
+      const top = stack.boxes[0];
+      const ants = top ? antsOfColor(state, top.color) : 0;
+      working.text = ants > 0 ? `ants ${ants}` : '';
+      working.position.set(rect.x + rect.width / 2, rect.y + VISIBLE_BOXES * BOX_STEP + 2);
+      working.visible = ants > 0;
     });
 
-    this.nestLabel.text = `ANTS IN BOXES · ${antsInReserve(state)}`;
-    this.nestLabel.position.set(LOGICAL_WIDTH / 2, this.boxRects[0]!.y + BOX_HEIGHT + 96);
+    this.footer.text = `ANTS IN BOXES · ${antsInBoxes(state)}`;
+    this.footer.position.set(
+      LOGICAL_WIDTH / 2,
+      this.stackRects[0]!.y + VISIBLE_BOXES * BOX_STEP + 30,
+    );
   }
 
   private drawWalkers(): void {
     this.antGraphic.clear();
-    const state = this.state;
-    if (!state) {
-      return;
-    }
 
     for (const walker of this.walkers) {
-      const t = Math.min(1, walker.elapsed / WALK_MS);
-      const eased = t * t * (3 - 2 * t);
-      const x = walker.fromX + (walker.toX - walker.fromX) * eased;
-      const baseY = walker.fromY + (walker.toY - walker.fromY) * eased;
-      const y = baseY + Math.sin(t * Math.PI * 7) * 2.4;
-      const fade = walker.carrying ? 1 : 1 - t * 0.55;
+      if (walker.elapsed < 0) {
+        continue;
+      }
+      const t = Math.min(1, walker.elapsed / walker.duration);
+      const points = walker.points;
+      if (points.length === 0) {
+        continue;
+      }
 
-      this.antGraphic.circle(x, y, 3.6).fill({ color: 0x120e1c, alpha: 0.95 * fade });
-      this.antGraphic.circle(x + 3.8, y, 2.4).fill({ color: 0x120e1c, alpha: 0.85 * fade });
-      this.antGraphic.circle(x - 3.8, y, 2.4).fill({ color: 0x120e1c, alpha: 0.85 * fade });
-      this.antGraphic.circle(x + 4.2, y - 2.6, 1.8).fill({ color: walker.color, alpha: fade });
+      const legs = points.length - 1;
+      const travelled = t * legs;
+      const leg = Math.min(legs - 1, Math.floor(travelled));
+      const within = travelled - leg;
+      const from = points[leg]!;
+      const to = points[leg + 1]!;
+      const x = from.x + (to.x - from.x) * within;
+      const y = from.y + (to.y - from.y) * within + Math.sin(t * Math.PI * 8) * 2.2;
+
+      this.antGraphic.circle(x, y, 3.4).fill({ color: 0x120e1c, alpha: 0.95 });
+      this.antGraphic.circle(x + 3.6, y, 2.3).fill({ color: 0x120e1c, alpha: 0.85 });
+      this.antGraphic.circle(x - 3.6, y, 2.3).fill({ color: 0x120e1c, alpha: 0.85 });
+      this.antGraphic.circle(x + 4, y - 2.4, 1.7).fill({ color: walker.color, alpha: 0.95 });
     }
   }
 
@@ -334,7 +434,7 @@ export class AntsView implements MechanismView<AntsState> {
       text: '',
       style: {
         fontFamily: theme.font,
-        fontSize: 24,
+        fontSize: 22,
         fontWeight: '800',
         fill: theme.ink,
         padding: theme.textPadding,
@@ -343,13 +443,34 @@ export class AntsView implements MechanismView<AntsState> {
     label.anchor.set(0.5, 0);
     this.boxLabels.set(key, label);
     this.container.addChild(label);
-    this.pendingLabels.set(key, label);
+    return label;
+  }
+
+  private workerLabel(key: number): Text {
+    const existing = this.workerLabels.get(key);
+    if (existing) {
+      return existing;
+    }
+
+    const label = new Text({
+      text: '',
+      style: {
+        fontFamily: theme.font,
+        fontSize: 18,
+        fontWeight: '700',
+        fill: theme.inkMuted,
+        padding: theme.textPadding,
+      },
+    });
+    label.anchor.set(0.5, 0);
+    this.workerLabels.set(key, label);
+    this.container.addChild(label);
     return label;
   }
 
   destroy(): void {
     this.boxLabels.clear();
-    this.pendingLabels.clear();
+    this.workerLabels.clear();
     this.walkers.length = 0;
     this.bursts.destroy();
     this.container.destroy({ children: true });

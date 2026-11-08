@@ -1,4 +1,4 @@
-import { mulberry32 } from '../../core/rng';
+import { mulberry32, randInt, shuffle } from '../../core/rng';
 import type {
   GameEvent,
   LevelStatus,
@@ -14,29 +14,35 @@ import type {
 /**
  * ANTS — the colony mechanic.
  *
- * The top of the screen is a pixel-art picture. Under it, one column of stacked
- * boxes per colour, and a hole in the side wall.
+ * The top of the screen is a pixel-art picture. Below it stand a few vertical
+ * stacks of boxes, each box of one colour holding a handful of ants, and a hole
+ * in the side wall.
  *
- * Rules that make it a game:
- * - only a pixel with a free side is reachable: the picture has to be peeled
- *   from the outside in, and the inside only opens up as the outside goes;
- * - a box is spent whole: tapping the top box of a colour sends all the ants it
- *   holds, and the box below is pushed up to take its place;
- * - every ant carries exactly one pixel and never comes back, so the stack of
- *   boxes is the level's budget;
- * - ants whose colour is not reachable wait instead of wasting themselves, so
- *   the order in which the stacks are opened matters.
+ * - Only the box on top of a stack is available; opening it makes it disappear
+ *   and the box below climbs into its place.
+ * - A box holds only a few ants, so clearing a picture takes many boxes.
+ * - No colour is available at all times: the stacks are mixed.
+ * - Every ant carries exactly one pixel and never comes back, and a pixel can
+ *   only be taken when one of its sides is free, so the picture is peeled from
+ *   the outside in.
+ * - Ants whose colour is not exposed wait instead of spending themselves.
  */
 
 export type AntCell = TileColor | null;
 
-export interface AntBox {
+export interface AntStackBox {
   readonly color: TileColor;
-  /** Stacked box sizes; `pending[0]` is the box in the top row. */
-  pending: number[];
-  /** Ants of this colour working right now. */
+  readonly ants: number;
+}
+
+export interface AntStack {
+  /** boxes[0] is the one in the open position; the rest are stacked below. */
+  boxes: AntStackBox[];
+}
+
+export interface AntWorker {
+  readonly color: TileColor;
   ants: number;
-  /** Milliseconds banked towards the next ant carrying a pixel. */
   cooldown: number;
 }
 
@@ -44,13 +50,14 @@ export interface AntsConfig {
   readonly colors?: readonly TileColor[];
   readonly columns?: number;
   readonly rows?: number;
-  /** How many boxes are stacked per colour. */
-  readonly boxesPerColor?: number;
-  /** Ants in each box, smallest to largest spread. */
+  /** How many vertical stacks of boxes stand at the bottom. */
+  readonly stacks?: number;
+  /** Boxes waiting in each stack. */
+  readonly boxesPerStack?: number;
+  /** Ants held by a single box. */
   readonly antsPerBox?: number;
   /** Share of the picture the player must clear, 0..1. */
   readonly quotaShare?: number;
-  /** Milliseconds between two ants of the same colour carrying a pixel. */
   readonly antMs?: number;
   readonly stepMs?: number;
 }
@@ -58,7 +65,8 @@ export interface AntsConfig {
 export interface AntsState {
   readonly columns: number;
   readonly rows: number;
-  readonly boxes: AntBox[];
+  readonly stacks: AntStack[];
+  readonly workers: AntWorker[];
   readonly quota: number;
   readonly antMs: number;
   readonly stepMs: number;
@@ -71,14 +79,14 @@ export interface AntsState {
 
 export interface AntsInit {
   readonly grid: readonly (readonly AntCell[])[];
-  readonly boxes: readonly { color: TileColor; pending?: readonly number[] }[];
+  readonly stacks: readonly { boxes: readonly { color: TileColor; ants: number }[] }[];
+  readonly workers?: readonly TileColor[];
   readonly quota?: number;
   readonly antMs?: number;
   readonly stepMs?: number;
 }
 
-// Ordered to match the sprite: outline, body, beak, wings. A bright body on a
-// dark outline is what makes the picture read as a drawing.
+// Ordered to match the sprite: outline, body, beak, wings.
 const DEFAULT_COLORS: readonly TileColor[] = ['violet', 'sky', 'amber', 'teal'];
 
 export function createAntsState(init: AntsInit): AntsState {
@@ -100,17 +108,27 @@ export function createAntsState(init: AntsInit): AntsState {
     grid.push(copy);
   }
 
-  const boxes: AntBox[] = init.boxes.map((box) => ({
-    color: box.color,
-    pending: [...(box.pending ?? [])],
-    ants: 0,
-    cooldown: 0,
+  const stacks: AntStack[] = init.stacks.map((stack) => ({
+    boxes: stack.boxes.map((box) => ({ color: box.color, ants: Math.max(0, box.ants) })),
   }));
+
+  const colors = new Set<TileColor>();
+  for (const stack of stacks) {
+    for (const box of stack.boxes) {
+      colors.add(box.color);
+    }
+  }
+  for (const color of init.workers ?? []) {
+    colors.add(color);
+  }
+
+  const workers: AntWorker[] = [...colors].map((color) => ({ color, ants: 0, cooldown: 0 }));
 
   return {
     columns,
     rows,
-    boxes,
+    stacks,
+    workers,
     quota: Math.max(1, Math.min(totalPixels, init.quota ?? totalPixels)),
     antMs: Math.max(20, init.antMs ?? 45),
     stepMs: Math.max(16, init.stepMs ?? 50),
@@ -173,23 +191,28 @@ export function findAntTarget(
   return best;
 }
 
-/** Colours whose top box can still be spent. */
-export function usableBoxes(state: AntsState): number[] {
+/** Stacks whose top box can still be opened. */
+export function usableStacks(state: AntsState): number[] {
   const usable: number[] = [];
-  for (let index = 0; index < state.boxes.length; index += 1) {
-    if ((state.boxes[index]!.pending[0] ?? 0) > 0) {
+  for (let index = 0; index < state.stacks.length; index += 1) {
+    if ((state.stacks[index]!.boxes.length ?? 0) > 0) {
       usable.push(index);
     }
   }
   return usable;
 }
 
-/** Total ants still stacked in the boxes, for the HUD. */
-export function antsInReserve(state: AntsState): number {
-  return state.boxes.reduce(
-    (sum, box) => sum + box.pending.reduce((total, amount) => total + amount, 0),
+/** Ants still waiting inside the boxes, for the HUD. */
+export function antsInBoxes(state: AntsState): number {
+  return state.stacks.reduce(
+    (sum, stack) => sum + stack.boxes.reduce((total, box) => total + box.ants, 0),
     0,
   );
+}
+
+/** Ants of a colour currently working the picture. */
+export function antsOfColor(state: AntsState, color: TileColor): number {
+  return state.workers.find((worker) => worker.color === color)?.ants ?? 0;
 }
 
 function gravityPass(state: AntsState): void {
@@ -221,11 +244,11 @@ function anythingCanFall(state: AntsState): boolean {
 }
 
 function canStillProgress(state: AntsState): boolean {
-  if (usableBoxes(state).length > 0) {
+  if (usableStacks(state).length > 0) {
     return true;
   }
-  for (const box of state.boxes) {
-    if (box.ants > 0 && findAntTarget(state, box.color) !== null) {
+  for (const worker of state.workers) {
+    if (worker.ants > 0 && findAntTarget(state, worker.color) !== null) {
       return true;
     }
   }
@@ -241,35 +264,40 @@ function actAnts(state: AntsState, move: Move): MoveResult {
     return reject(`unsupported move: ${String(move.kind)}`);
   }
 
-  const index = move.box;
+  const index = move.stack;
   if (typeof index !== 'number' || !Number.isInteger(index)) {
-    return reject('box index must be an integer');
+    return reject('stack index must be an integer');
   }
-  if (index < 0 || index >= state.boxes.length) {
-    return reject('box index out of range');
-  }
-
-  const box = state.boxes[index]!;
-  const amount = box.pending[0] ?? 0;
-  if (amount <= 0) {
-    return reject('no boxes left for this colour');
+  if (index < 0 || index >= state.stacks.length) {
+    return reject('stack index out of range');
   }
 
-  // The whole box is spent at once and the box below is pushed up into the top
-  // row, which is the only row the player can reach.
-  box.pending.shift();
-  box.ants += amount;
+  const stack = state.stacks[index]!;
+  const box = stack.boxes[0];
+  if (!box) {
+    return reject('this stack has no boxes left');
+  }
+
+  // The box disappears and the one below climbs into the open position.
+  stack.boxes.shift();
+
+  let worker = state.workers.find((entry) => entry.color === box.color);
+  if (!worker) {
+    worker = { color: box.color, ants: 0, cooldown: 0 };
+    state.workers.push(worker);
+  }
+  worker.ants += box.ants;
 
   return {
     accepted: true,
     events: [
       {
         type: 'box-opened',
-        box: index,
+        stack: index,
         color: box.color,
-        count: amount,
         ants: box.ants,
-        nextBox: box.pending[0] ?? 0,
+        working: worker.ants,
+        next: stack.boxes[0]?.color ?? null,
       },
     ],
   };
@@ -287,35 +315,33 @@ function tickAnts(state: AntsState, dtMs: number): readonly GameEvent[] {
     state.elapsedMs -= state.stepMs;
     gravityPass(state);
 
-    for (let index = 0; index < state.boxes.length; index += 1) {
-      const box = state.boxes[index]!;
-      if (box.ants <= 0) {
+    for (const worker of state.workers) {
+      if (worker.ants <= 0) {
         continue;
       }
 
-      box.cooldown += state.stepMs;
-      if (box.cooldown < state.antMs) {
+      worker.cooldown += state.stepMs;
+      if (worker.cooldown < state.antMs) {
         continue;
       }
 
-      const target = findAntTarget(state, box.color);
+      const target = findAntTarget(state, worker.color);
       if (!target) {
         // Nothing of this colour is exposed: the ants wait instead of wasting.
-        box.cooldown = 0;
+        worker.cooldown = 0;
         continue;
       }
 
-      box.cooldown -= state.antMs;
+      worker.cooldown -= state.antMs;
       state.grid[target.row]![target.column] = null;
-      box.ants -= 1;
+      worker.ants -= 1;
       state.removed += 1;
       events.push({
         type: 'pixel-carried',
-        box: index,
-        color: box.color,
+        color: worker.color,
         row: target.row,
         column: target.column,
-        antsLeft: box.ants,
+        antsLeft: worker.ants,
       });
     }
   }
@@ -357,7 +383,6 @@ const PICTURE = [
   '.....OOOO....OOOO.....',
 ] as const;
 
-/** Each sprite symbol takes one of the level's colours, in box order. */
 const PICTURE_SYMBOLS: Record<string, number> = { K: 0, W: 1, O: 2, T: 3 };
 
 function paintPicture(
@@ -397,41 +422,29 @@ function paintPicture(
   return grid;
 }
 
-function countColor(grid: readonly (readonly AntCell[])[], color: TileColor): number {
-  let count = 0;
-  for (const row of grid) {
-    for (const cell of row) {
-      if (cell === color) {
-        count += 1;
-      }
-    }
-  }
-  return count;
-}
-
-/** Run a clone with every box spent and report how much the colony clears. */
+/** Run a clone with every box opened and report how much the colony clears. */
 function simulateAllBoxes(state: AntsState): number {
   const probe = createAntsState({
     grid: state.grid,
-    boxes: state.boxes.map((box) => ({ color: box.color, pending: box.pending })),
+    stacks: state.stacks.map((stack) => ({ boxes: stack.boxes })),
     quota: state.totalPixels,
     antMs: state.antMs,
     stepMs: state.stepMs,
   });
 
-  for (let index = 0; index < probe.boxes.length; index += 1) {
-    while ((probe.boxes[index]!.pending[0] ?? 0) > 0) {
-      if (!actAnts(probe, { kind: 'open-box', box: index }).accepted) {
+  for (let index = 0; index < probe.stacks.length; index += 1) {
+    while (probe.stacks[index]!.boxes.length > 0) {
+      if (!actAnts(probe, { kind: 'open-box', stack: index }).accepted) {
         break;
       }
     }
   }
 
   let guard = 0;
-  while (guard < 80000) {
+  while (guard < 100000) {
     guard += 1;
-    const pending = probe.boxes.some(
-      (box) => box.ants > 0 && findAntTarget(probe, box.color) !== null,
+    const pending = probe.workers.some(
+      (worker) => worker.ants > 0 && findAntTarget(probe, worker.color) !== null,
     );
     if (!pending && !anythingCanFall(probe)) {
       break;
@@ -446,41 +459,46 @@ export function generateAntsState(rng: Rng, config: AntsConfig = {}): AntsState 
   const colors = config.colors && config.colors.length > 0 ? config.colors : DEFAULT_COLORS;
   const columns = Math.max(12, config.columns ?? 34);
   const rows = Math.max(12, config.rows ?? 38);
-  const boxesPerColor = Math.max(1, config.boxesPerColor ?? 3);
-  const antsPerBox = Math.max(4, config.antsPerBox ?? 30);
+  const stackCount = Math.max(1, config.stacks ?? 3);
+  const boxesPerStack = Math.max(2, config.boxesPerStack ?? 12);
+  const antsPerBox = Math.max(2, config.antsPerBox ?? 7);
   const antMs = Math.max(24, config.antMs ?? 45);
   const stepMs = Math.max(16, config.stepMs ?? 50);
 
   const grid = paintPicture(rng, columns, rows, colors);
 
-  // Box sizes vary a little per colour, so the columns do not all feel the same.
-  const boxes = colors.map((color, index) => {
-    const pending: number[] = [];
-    for (let box = 0; box < boxesPerColor; box += 1) {
-      const wobble = ((index + box) % 3) * 4;
-      pending.push(Math.max(6, antsPerBox + wobble));
-    }
-    return { color, pending };
-  });
+  // Mixed stacks: no colour is available all the time, and no two stacks open
+  // on the same colour, so the player has to choose which one to reach for.
+  const stacks: AntStack[] = [];
+  for (let stack = 0; stack < stackCount; stack += 1) {
+    const boxes: AntStackBox[] = [];
+    const deck = shuffle(
+      Array.from({ length: boxesPerStack }, (_, index) => colors[(stack + index) % colors.length]!),
+      rng,
+    );
+    deck.forEach((color, index) => {
+      if (index === 0 && stack > 0) {
+        const previous = stacks[stack - 1]!.boxes[0]?.color;
+        if (color === previous && deck.length > 1) {
+          const swap = deck.findIndex((entry) => entry !== previous);
+          if (swap > 0) {
+            deck[swap] = color;
+            deck[0] = colors[(stack + swap) % colors.length]!;
+          }
+        }
+      }
+      boxes.push({ color: deck[index]!, ants: randInt(rng, antsPerBox, antsPerBox + 3) });
+    });
+    stacks.push({ boxes });
+  }
 
-  const draft = createAntsState({
-    grid,
-    boxes,
-    quota: 1,
-    antMs,
-    stepMs,
-  });
-
+  const draft = createAntsState({ grid, stacks, quota: 1, antMs, stepMs });
   const reachable = simulateAllBoxes(draft);
   const share = Math.min(1, Math.max(0.2, config.quotaShare ?? 0.7));
   const wanted = Math.max(1, Math.ceil(draft.totalPixels * share));
   const quota = Math.max(1, Math.min(wanted, reachable));
 
-  // A level whose picture cannot be peeled far enough is not worth shipping.
-  const filled = countColor(grid, colors[0]!);
-  void filled;
-
-  return createAntsState({ grid, boxes, quota, antMs, stepMs });
+  return createAntsState({ grid, stacks, quota, antMs, stepMs });
 }
 
 export function generateAntsLevel(seed: number, config: AntsConfig = {}): AntsState {
@@ -500,11 +518,13 @@ export const antsMechanic: Mechanic<AntsState> = {
       columns: state.columns,
       rows: state.rows,
       grid: state.grid.map((row) => [...row]),
-      boxes: state.boxes.map((box) => ({
-        color: box.color,
-        pending: [...box.pending],
-        ants: box.ants,
-        cooldown: box.cooldown,
+      stacks: state.stacks.map((stack) => ({
+        boxes: stack.boxes.map((box) => ({ color: box.color, ants: box.ants })),
+      })),
+      workers: state.workers.map((worker) => ({
+        color: worker.color,
+        ants: worker.ants,
+        cooldown: worker.cooldown,
       })),
       quota: state.quota,
       antMs: state.antMs,
@@ -515,7 +535,7 @@ export const antsMechanic: Mechanic<AntsState> = {
   },
 
   legalMoves(state) {
-    return usableBoxes(state).map((box) => ({ kind: 'open-box', box }));
+    return usableStacks(state).map((stack) => ({ kind: 'open-box', stack }));
   },
 
   act: actAnts,

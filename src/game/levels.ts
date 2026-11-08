@@ -45,8 +45,9 @@ export const LEVELS: readonly LevelSpec[] = [
     options: {
       columns: 26,
       rows: 30,
-      boxesPerColor: 3,
-      antsPerBox: 24,
+      stacks: 3,
+      boxesPerStack: 12,
+      antsPerBox: 7,
       quotaShare: 0.7,
     },
   },
@@ -77,8 +78,9 @@ export const LEVELS: readonly LevelSpec[] = [
     options: {
       columns: 34,
       rows: 38,
-      boxesPerColor: 3,
-      antsPerBox: 30,
+      stacks: 3,
+      boxesPerStack: 14,
+      antsPerBox: 7,
       quotaShare: 0.72,
     },
   },

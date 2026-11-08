@@ -1,27 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { Move } from '../../src/core/types';
 import {
-  antsInReserve,
+  antsInBoxes,
   antsMechanic,
+  antsOfColor,
   createAntsState,
   findAntTarget,
   generateAntsLevel,
   isReachable,
-  usableBoxes,
+  usableStacks,
   type AntsState,
 } from '../../src/mechanics/ants/sim';
 
-const open = (box: number): Move => ({ kind: 'open-box', box });
+const open = (stack: number): Move => ({ kind: 'open-box', stack });
 
 function settle(state: AntsState): void {
   let guard = 0;
-  while (guard < 40000) {
+  while (guard < 60000) {
     guard += 1;
     const canFall = state.grid.some((row, index) =>
       row.some((cell, column) => cell !== null && state.grid[index + 1]?.[column] === null),
     );
-    const pending = state.boxes.some(
-      (box) => box.ants > 0 && findAntTarget(state, box.color) !== null,
+    const pending = state.workers.some(
+      (worker) => worker.ants > 0 && findAntTarget(state, worker.color) !== null,
     );
     if (!pending && !canFall) {
       return;
@@ -38,13 +39,11 @@ describe('ants: what can be reached', () => {
         ['coral', 'coral', 'coral'],
         ['coral', 'coral', 'coral'],
       ],
-      boxes: [{ color: 'coral', pending: [5] }],
+      stacks: [{ boxes: [{ color: 'coral', ants: 5 }] }],
       quota: 9,
     });
 
-    // The middle pixel is walled in on all four sides.
     expect(isReachable(state, 1, 1)).toBe(false);
-    // The centre of an edge has a free side.
     expect(isReachable(state, 0, 1)).toBe(true);
     expect(isReachable(state, 2, 1)).toBe(true);
   });
@@ -56,7 +55,7 @@ describe('ants: what can be reached', () => {
         ['teal', 'coral', 'teal'],
         ['coral', 'teal', 'coral'],
       ],
-      boxes: [{ color: 'coral', pending: [5] }],
+      stacks: [{ boxes: [{ color: 'coral', ants: 5 }] }],
       quota: 5,
     });
 
@@ -64,7 +63,6 @@ describe('ants: what can be reached', () => {
 
     expect(target).not.toBeNull();
     expect(isReachable(state, target!.row, target!.column)).toBe(true);
-    // Bottom row first, then leftmost.
     expect(target).toEqual({ row: 2, column: 0 });
   });
 
@@ -75,7 +73,12 @@ describe('ants: what can be reached', () => {
         ['coral', 'coral', 'coral'],
         ['coral', 'coral', 'coral'],
       ],
-      boxes: [{ color: 'coral', pending: [9] }],
+      stacks: [
+        { boxes: [
+          { color: 'coral', ants: 5 },
+          { color: 'coral', ants: 4 },
+        ] },
+      ],
       quota: 9,
       antMs: 10,
       stepMs: 10,
@@ -85,45 +88,67 @@ describe('ants: what can be reached', () => {
 
     antsMechanic.act(state, open(0));
     settle(state);
+    antsMechanic.act(state, open(0));
+    settle(state);
 
     expect(state.removed).toBe(9);
     expect(state.grid.flat().filter((cell) => cell !== null)).toHaveLength(0);
   });
 });
 
-describe('ants: the box stack', () => {
-  it('spends the top box whole and pushes the next one up', () => {
+describe('ants: the box stacks', () => {
+  it('opens the top box, removes it and lets the next one climb up', () => {
     const state = createAntsState({
       grid: [['coral']],
-      boxes: [{ color: 'coral', pending: [12, 30] }],
+      stacks: [
+        { boxes: [
+          { color: 'coral', ants: 6 },
+          { color: 'teal', ants: 5 },
+        ] },
+      ],
       quota: 1,
     });
 
     const result = antsMechanic.act(state, open(0));
 
     expect(result.accepted).toBe(true);
-    expect(result.events[0]).toMatchObject({ type: 'box-opened', count: 12, nextBox: 30 });
-    expect(state.boxes[0]?.ants).toBe(12);
-    expect(state.boxes[0]?.pending).toEqual([30]);
-    expect(antsInReserve(state)).toBe(30);
+    expect(result.events[0]).toMatchObject({ type: 'box-opened', ants: 6, next: 'teal' });
+    expect(state.stacks[0]?.boxes).toHaveLength(1);
+    expect(state.stacks[0]?.boxes[0]?.color).toBe('teal');
+    expect(antsOfColor(state, 'coral')).toBe(6);
+    expect(antsInBoxes(state)).toBe(5);
   });
 
-  it('refuses a colour with no boxes left and leaves the state untouched', () => {
+  it('gives each colour its own workers', () => {
     const state = createAntsState({
       grid: [['coral', 'teal']],
-      boxes: [
-        { color: 'coral', pending: [] },
-        { color: 'teal', pending: [9] },
+      stacks: [
+        { boxes: [{ color: 'coral', ants: 4 }] },
+        { boxes: [{ color: 'teal', ants: 7 }] },
       ],
+      quota: 2,
+    });
+
+    antsMechanic.act(state, open(0));
+    antsMechanic.act(state, open(1));
+
+    expect(antsOfColor(state, 'coral')).toBe(4);
+    expect(antsOfColor(state, 'teal')).toBe(7);
+  });
+
+  it('refuses an empty stack and leaves the state untouched', () => {
+    const state = createAntsState({
+      grid: [['coral']],
+      stacks: [{ boxes: [] }],
       quota: 1,
     });
     const before = antsMechanic.snapshot(state);
 
     expect(antsMechanic.act(state, open(0)).accepted).toBe(false);
-    expect(antsMechanic.act(state, { kind: 'open-box', box: 9 }).accepted).toBe(false);
-    expect(antsMechanic.act(state, { kind: 'poke', box: 1 }).accepted).toBe(false);
+    expect(antsMechanic.act(state, { kind: 'open-box', stack: 9 }).accepted).toBe(false);
+    expect(antsMechanic.act(state, { kind: 'poke', stack: 0 }).accepted).toBe(false);
     expect(antsMechanic.snapshot(state)).toEqual(before);
-    expect(usableBoxes(state)).toEqual([1]);
+    expect(usableStacks(state)).toEqual([]);
   });
 });
 
@@ -134,7 +159,7 @@ describe('ants: carrying pixels', () => {
         ['coral', 'coral', 'coral'],
         [null, null, null],
       ],
-      boxes: [{ color: 'coral', pending: [2] }],
+      stacks: [{ boxes: [{ color: 'coral', ants: 2 }] }],
       quota: 3,
       antMs: 100,
       stepMs: 100,
@@ -144,14 +169,14 @@ describe('ants: carrying pixels', () => {
     settle(state);
 
     expect(state.removed).toBe(2);
-    expect(state.boxes[0]?.ants).toBe(0);
+    expect(antsOfColor(state, 'coral')).toBe(0);
     expect(antsMechanic.status(state)).toBe('lost');
   });
 
   it('only carries its own colour', () => {
     const state = createAntsState({
       grid: [['teal', 'coral']],
-      boxes: [{ color: 'coral', pending: [3] }],
+      stacks: [{ boxes: [{ color: 'coral', ants: 3 }] }],
       quota: 2,
       antMs: 100,
       stepMs: 100,
@@ -167,7 +192,7 @@ describe('ants: carrying pixels', () => {
   it('makes pixels above fall once the ones below are gone', () => {
     const state = createAntsState({
       grid: [['coral'], ['coral'], ['coral']],
-      boxes: [{ color: 'coral', pending: [1] }],
+      stacks: [{ boxes: [{ color: 'coral', ants: 1 }] }],
       quota: 3,
       antMs: 100,
       stepMs: 100,
@@ -187,7 +212,7 @@ describe('ants: outcome', () => {
   it('wins on reaching the quota', () => {
     const state = createAntsState({
       grid: [['coral', 'coral']],
-      boxes: [{ color: 'coral', pending: [5] }],
+      stacks: [{ boxes: [{ color: 'coral', ants: 5 }] }],
       quota: 1,
       antMs: 100,
       stepMs: 100,
@@ -201,13 +226,13 @@ describe('ants: outcome', () => {
     expect(antsMechanic.progress(state)).toEqual({ done: 1, total: 1 });
   });
 
-  it('loses when the boxes and the working ants are spent short of the quota', () => {
+  it('loses when every stack is empty and the workers are spent short of the quota', () => {
     const state = createAntsState({
       grid: [
         ['teal'],
         ['teal'],
       ],
-      boxes: [{ color: 'coral', pending: [] }],
+      stacks: [{ boxes: [] }],
       quota: 2,
     });
 
@@ -217,28 +242,36 @@ describe('ants: outcome', () => {
 
 describe('ants: generated levels', () => {
   it('is deterministic for a given seed', () => {
-    expect(generateAntsLevel(7, { columns: 20, rows: 24, antsPerBox: 12 })).toEqual(
-      generateAntsLevel(7, { columns: 20, rows: 24, antsPerBox: 12 }),
+    expect(generateAntsLevel(7, { columns: 20, rows: 24, antsPerBox: 5 })).toEqual(
+      generateAntsLevel(7, { columns: 20, rows: 24, antsPerBox: 5 }),
     );
   });
 
-  it('stacks several boxes per colour and never starts already solved', () => {
+  it('builds several vertical stacks of small boxes, never one per colour', () => {
     const state = generateAntsLevel(7, {
       columns: 26,
       rows: 30,
-      boxesPerColor: 3,
-      antsPerBox: 24,
+      stacks: 3,
+      boxesPerStack: 12,
+      antsPerBox: 7,
       quotaShare: 0.7,
     });
 
     expect(state.totalPixels).toBeGreaterThan(200);
-    expect(state.boxes).toHaveLength(4);
-    for (const box of state.boxes) {
-      expect(box.pending).toHaveLength(3);
-      expect(box.pending[0]).toBeGreaterThan(4);
+    expect(state.stacks).toHaveLength(3);
+    for (const stack of state.stacks) {
+      expect(stack.boxes).toHaveLength(12);
+      for (const box of stack.boxes) {
+        expect(box.ants).toBeLessThanOrEqual(10);
+      }
     }
-    expect(state.quota).toBeGreaterThan(0);
-    expect(antsMechanic.status(state)).toBe('playing');
+    // A single box is nowhere near enough for the whole picture.
+    const firstBox = state.stacks[0]!.boxes[0]!;
+    expect(firstBox.ants).toBeLessThan(state.totalPixels);
+
+    // Not every stack opens on the same colour.
+    const opening = state.stacks.map((stack) => stack.boxes[0]!.color);
+    expect(new Set(opening).size).toBeGreaterThan(1);
   });
 
   for (const seed of [3, 7, 21]) {
@@ -246,21 +279,22 @@ describe('ants: generated levels', () => {
       const state = generateAntsLevel(seed, {
         columns: 26,
         rows: 30,
-        boxesPerColor: 3,
-        antsPerBox: 24,
+        stacks: 3,
+        boxesPerStack: 12,
+        antsPerBox: 7,
         quotaShare: 0.7,
       });
 
       const probe = createAntsState({
         grid: state.grid,
-        boxes: state.boxes.map((box) => ({ color: box.color, pending: box.pending })),
+        stacks: state.stacks.map((stack) => ({ boxes: stack.boxes })),
         quota: state.totalPixels,
         antMs: state.antMs,
         stepMs: state.stepMs,
       });
 
-      for (let index = 0; index < probe.boxes.length; index += 1) {
-        while ((probe.boxes[index]!.pending[0] ?? 0) > 0) {
+      for (let index = 0; index < probe.stacks.length; index += 1) {
+        while (probe.stacks[index]!.boxes.length > 0) {
           if (!antsMechanic.act(probe, open(index)).accepted) {
             break;
           }
