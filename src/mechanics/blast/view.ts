@@ -3,7 +3,8 @@ import type { GameEvent, Move } from '../../core/types';
 import { BurstLayer } from '../../render/juice';
 import { contains, type Point, type Rect } from '../../render/layout';
 import { LOGICAL_WIDTH } from '../../render/layout';
-import { shade, theme, tileColor } from '../../render/theme';
+import { drawPlate, drawToken } from '../../render/skin';
+import { theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
 import type { BlastState } from './sim';
 import { findLaunchTarget } from './sim';
@@ -145,14 +146,12 @@ export class BlastView implements MechanismView<BlastState> {
 
       tiles.forEach((color, stackIndex) => {
         const y = BOARD_BOTTOM - size - stackIndex * this.volumeWidth;
-        const fill = tileColor[color];
-        this.boardGraphic
-          .roundRect(centerX - size / 2, y + 6, size, size, 22)
-          .fill({ color: shade(fill, 0.55), alpha: 0.9 })
-          .roundRect(centerX - size / 2, y, size, size, 22)
-          .fill(fill)
-          .roundRect(centerX - size / 2 + 10, y + 9, size - 20, size * 0.26, 12)
-          .fill({ color: 0xffffff, alpha: 0.22 });
+        drawToken(
+          this.boardGraphic,
+          { x: centerX - size / 2, y, width: size, height: size },
+          22,
+          tileColor[color],
+        );
       });
     }
   }
@@ -163,9 +162,12 @@ export class BlastView implements MechanismView<BlastState> {
 
     for (let column = 0; column < state.columns; column += 1) {
       const centerX = columnWidth * column + columnWidth / 2;
-      this.dockGraphic
-        .roundRect(centerX - padWidth / 2, DOCK_Y, padWidth, 20, 10)
-        .fill({ color: theme.panelEdge, alpha: 0.8 });
+      drawPlate(
+        this.dockGraphic,
+        { x: centerX - padWidth / 2, y: DOCK_Y, width: padWidth, height: 18 },
+        9,
+        { fill: theme.panelEdge, alpha: 0.85, shadow: 0 },
+      );
     }
   }
 
@@ -175,8 +177,6 @@ export class BlastView implements MechanismView<BlastState> {
     const rackBottom = 1230;
     const rowHeight = Math.min(RACK_TILE + RACK_GAP, (rackBottom - RACK_TOP) / rows);
     const size = Math.max(44, rowHeight - RACK_GAP);
-    const rackWidth = RACK_COLUMNS * size + (RACK_COLUMNS - 1) * RACK_GAP;
-    const originX = (LOGICAL_WIDTH - rackWidth) / 2;
     // Anchored to the bottom so a short rack never floats mid-screen.
     const originY = rackBottom - rows * rowHeight;
 
@@ -184,7 +184,10 @@ export class BlastView implements MechanismView<BlastState> {
       const shooter = state.shooters[index];
       const column = index % RACK_COLUMNS;
       const row = Math.floor(index / RACK_COLUMNS);
-      const x = originX + column * (size + RACK_GAP);
+      // Centre each row on its own, so a short last row does not hang left.
+      const inRow = Math.min(RACK_COLUMNS, total - row * RACK_COLUMNS);
+      const rowWidth = inRow * size + (inRow - 1) * RACK_GAP;
+      const x = (LOGICAL_WIDTH - rowWidth) / 2 + column * (size + RACK_GAP);
       const y = originY + row * rowHeight;
       const label = this.chargeTexts.get(index) ?? this.createChargeText(index, size);
 
@@ -193,13 +196,12 @@ export class BlastView implements MechanismView<BlastState> {
         continue;
       }
 
-      const fill = tileColor[shooter.color];
-
-      this.rackGraphic
-        .roundRect(x, y + 5, size, size, 18)
-        .fill({ color: shade(fill, 0.5), alpha: 0.85 })
-        .roundRect(x, y, size, size, 18)
-        .fill(fill);
+      drawToken(
+        this.rackGraphic,
+        { x, y, width: size, height: size },
+        18,
+        tileColor[shooter.color],
+      );
 
       label.visible = true;
       label.text = String(shooter.charges);

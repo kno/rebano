@@ -8,14 +8,16 @@ import { tubeSortMechanic } from '../mechanics/tube-sort/sim';
 import { TubeSortView } from '../mechanics/tube-sort/view';
 import { sandFlowMechanic } from '../mechanics/sand-flow/sim';
 import { SandFlowView } from '../mechanics/sand-flow/view';
+import { createBackdrop } from '../render/backdrop';
 import { Hud } from '../render/hud';
 import type { Point } from '../render/layout';
+import { MenuScreen } from '../render/menu';
 import { StatusOverlay } from '../render/overlay';
 import type { Stage } from '../render/stage';
 import type { MechanismView, ViewHost } from '../render/types';
 import { LEVELS, type LevelSpec } from './levels';
 import { advanceAfter } from './progression';
-import { saveProgress } from './progress';
+import { loadProgress, saveProgress } from './progress';
 
 /** A mounted level, stripped of its state type so the game loop stays generic. */
 interface RunningLevel {
@@ -28,6 +30,13 @@ interface RunningLevel {
   readonly title: string;
   destroy(): void;
 }
+
+/** One colour per mechanic, so a level chip says which game you are opening. */
+const TINTS: Record<LevelSpec['mechanic'], number> = {
+  blast: 0xff6b6b,
+  'tube-sort': 0x2ec4b6,
+  'sand-flow': 0xffb703,
+};
 
 interface PointerView<S> extends MechanismView<S> {
   handlePointer(point: Point): void;
@@ -139,6 +148,8 @@ export class Play {
   private readonly levelLayer = new Container();
   private readonly hud = new Hud();
   private readonly overlay = new StatusOverlay();
+  private readonly menu = new MenuScreen((index) => this.start(index));
+  private readonly tints = LEVELS.map((spec) => TINTS[spec.mechanic]);
 
   private current: RunningLevel | null = null;
   private levelIndex = 0;
@@ -146,9 +157,12 @@ export class Play {
   private lastProgressKey = '';
 
   constructor(private readonly stage: Stage) {
+    stage.setBackground(createBackdrop());
     stage.addLayer(this.levelLayer);
     stage.addLayer(this.hud.container);
     stage.addLayer(this.overlay.container);
+    stage.addLayer(this.menu.container);
+    this.hud.container.visible = false;
     stage.onPointer((point) => this.handlePointer(point));
     stage.onDrag((point) => {
       if (!this.overlay.isOpen) {
@@ -158,6 +172,16 @@ export class Play {
     stage.onTick((dtMs) => this.tick(dtMs));
   }
 
+  /** The title screen: the game needs a door, not just a level. */
+  showMenu(): void {
+    this.current?.destroy();
+    this.current = null;
+    this.overlay.hide();
+    this.outcome = null;
+    this.hud.container.visible = false;
+    this.menu.show(loadProgress().unlocked, this.tints);
+  }
+
   start(index: number): void {
     const bounded = Math.max(0, Math.min(index, LEVELS.length - 1));
     const spec = LEVELS[bounded];
@@ -165,12 +189,14 @@ export class Play {
       throw new Error('no levels configured');
     }
 
+    this.menu.hide();
     this.current?.destroy();
     this.current = null;
     this.overlay.hide();
     this.outcome = null;
     this.levelIndex = bounded;
     this.lastProgressKey = '';
+    this.hud.container.visible = true;
 
     this.current = mountSpec(
       this.levelLayer,
@@ -196,7 +222,7 @@ export class Play {
 
   private tick(dtMs: number): void {
     const current = this.current;
-    if (!current || this.overlay.isOpen) {
+    if (!current || this.overlay.isOpen || this.menu.isOpen) {
       return;
     }
 
@@ -214,10 +240,27 @@ export class Play {
   }
 
   private handlePointer(point: Point): void {
+    if (this.menu.isOpen) {
+      this.menu.handlePointer(point);
+      return;
+    }
+
+    if (this.hud.hitMenu(point)) {
+      this.showMenu();
+      return;
+    }
+
     if (this.overlay.isOpen) {
-      const advance = advanceAfter(this.levelIndex, this.outcome ?? 'lost', LEVELS.length);
-      saveProgress({ unlocked: advance.unlocked });
-      this.start(advance.nextIndex);
+      const action = this.overlay.handlePointer(point);
+      if (action === 'menu') {
+        this.showMenu();
+        return;
+      }
+      if (action === 'next') {
+        const advance = advanceAfter(this.levelIndex, this.outcome ?? 'lost', LEVELS.length);
+        saveProgress({ unlocked: advance.unlocked });
+        this.start(advance.nextIndex);
+      }
       return;
     }
 

@@ -1,16 +1,19 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Progress } from '../core/types';
-import { LOGICAL_WIDTH } from './layout';
+import { LOGICAL_WIDTH, contains, type Point, type Rect } from './layout';
+import { drawPlate } from './skin';
 import { theme } from './theme';
 
 const BAR_WIDTH = 520;
 const BAR_HEIGHT = 14;
+const MENU_BUTTON: Rect = { x: 628, y: 40, width: 52, height: 52 };
 
-/** Level number, active mechanic and cleared-tile progress. */
+/** Level number, active mechanic, cleared progress and a way back to the menu. */
 export class Hud {
   readonly container = new Container();
 
   private readonly bar = new Graphics();
+  private readonly menuArt = new Graphics();
   private readonly levelLabel: Text;
   private readonly mechanicLabel: Text;
   private readonly progressLabel: Text;
@@ -30,10 +33,13 @@ export class Hud {
 
     this.container.addChild(
       this.bar,
+      this.menuArt,
       this.levelLabel,
       this.mechanicLabel,
       this.progressLabel,
     );
+
+    this.drawMenuButton();
   }
 
   private makeText(size: number, fill: number, weight: '600' | '700' | '800' | '900'): Text {
@@ -41,6 +47,20 @@ export class Hud {
       text: '',
       style: { fontFamily: theme.font, fontSize: size, fontWeight: weight, fill },
     });
+  }
+
+  private drawMenuButton(): void {
+    drawPlate(this.menuArt, MENU_BUTTON, 14, { fill: theme.panel, alpha: 0.85, shadow: 0.5 });
+    for (let line = 0; line < 3; line += 1) {
+      const y = MENU_BUTTON.y + 16 + line * 10;
+      this.menuArt
+        .roundRect(MENU_BUTTON.x + 14, y, 24, 4, 2)
+        .fill({ color: theme.inkMuted, alpha: 0.95 });
+    }
+  }
+
+  hitMenu(point: Point): boolean {
+    return contains(MENU_BUTTON, point);
   }
 
   update(levelNumber: number, mechanicTitle: string, progress: Progress): void {

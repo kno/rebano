@@ -1,0 +1,142 @@
+import type { Graphics } from 'pixi.js';
+import type { Rect } from './layout';
+import { shade, theme } from './theme';
+
+/**
+ * The visual vocabulary of the game: one place that knows how a piece, a panel
+ * and a button are built, so every mechanic looks like it belongs to the same
+ * toy set.
+ *
+ * Depth without filters: a stacked drop shadow underneath, a vertical ramp of
+ * flat bands inside the shape, and a rounded stroke on top to close the corners
+ * and give the edge a bevel.
+ */
+
+export function mix(from: number, to: number, amount: number): number {
+  const t = Math.max(0, Math.min(1, amount));
+  const red = Math.round(((from >> 16) & 0xff) * (1 - t) + ((to >> 16) & 0xff) * t);
+  const green = Math.round(((from >> 8) & 0xff) * (1 - t) + ((to >> 8) & 0xff) * t);
+  const blue = Math.round((from & 0xff) * (1 - t) + (to & 0xff) * t);
+  return (red << 16) | (green << 8) | blue;
+}
+
+/** Soft shadow built from a few offset rounded rects; no filter passes needed. */
+export function drawShadow(
+  graphics: Graphics,
+  rect: Rect,
+  radius: number,
+  strength = 1,
+): void {
+  for (let layer = 3; layer >= 1; layer -= 1) {
+    const spread = layer * 3;
+    graphics
+      .roundRect(
+        rect.x - spread,
+        rect.y - spread + 8 * strength,
+        rect.width + spread * 2,
+        rect.height + spread * 2,
+        radius + spread,
+      )
+      .fill({ color: 0x04030a, alpha: 0.055 * strength * (4 - layer) });
+  }
+}
+
+export interface TokenOptions {
+  /** 0..1: how much light sits on the top face. */
+  readonly gloss?: number;
+  readonly shadow?: boolean;
+}
+
+/** A game piece: rounded body, vertical light ramp, bevel and a soft shadow. */
+export function drawToken(
+  graphics: Graphics,
+  rect: Rect,
+  radius: number,
+  color: number,
+  options: TokenOptions = {},
+): void {
+  const gloss = options.gloss ?? 1;
+
+  if (options.shadow !== false) {
+    drawShadow(graphics, rect, radius, 1);
+  }
+
+  const inset = Math.max(3, rect.width * 0.06);
+  const inner: Rect = {
+    x: rect.x + inset,
+    y: rect.y + inset,
+    width: rect.width - inset * 2,
+    height: rect.height - inset * 2,
+  };
+
+  graphics.roundRect(rect.x, rect.y, rect.width, rect.height, radius).fill(shade(color, 0.82));
+
+  const bands = 4;
+  for (let band = 0; band < bands; band += 1) {
+    const amount = band / (bands - 1);
+    graphics
+      .rect(inner.x, inner.y + (inner.height / bands) * band, inner.width, inner.height / bands + 1)
+      .fill(mix(shade(color, 1.16), shade(color, 0.86), amount));
+  }
+
+  if (gloss > 0) {
+    graphics
+      .roundRect(inner.x, inner.y, inner.width, inner.height * 0.3, radius * 0.6)
+      .fill({ color: 0xffffff, alpha: 0.16 * gloss });
+  }
+
+  graphics
+    .roundRect(rect.x, rect.y, rect.width, rect.height, radius)
+    .stroke({ width: Math.max(2, rect.width * 0.045), color: shade(color, 1.32), alignment: 1 });
+}
+
+export interface PlateOptions {
+  readonly fill?: number;
+  readonly alpha?: number;
+  readonly edge?: number;
+  readonly shadow?: number;
+}
+
+/** A surface: board, tray or card. Quieter than a token, still lifted off the page. */
+export function drawPlate(
+  graphics: Graphics,
+  rect: Rect,
+  radius: number,
+  options: PlateOptions = {},
+): void {
+  const fill = options.fill ?? theme.panel;
+  const alpha = options.alpha ?? 0.92;
+  const strength = options.shadow ?? 1;
+
+  if (strength > 0) {
+    drawShadow(graphics, rect, radius, strength);
+  }
+
+  graphics.roundRect(rect.x, rect.y, rect.width, rect.height, radius).fill({ color: fill, alpha });
+  graphics
+    .roundRect(rect.x, rect.y, rect.width, rect.height, radius)
+    .fill({ color: 0xffffff, alpha: 0.03 });
+  graphics
+    .roundRect(rect.x, rect.y, rect.width, rect.height, radius)
+    .stroke({ width: 2, color: options.edge ?? theme.panelEdge, alignment: 1 });
+}
+
+/** A large tappable surface with a raised face. */
+export function drawButton(
+  graphics: Graphics,
+  rect: Rect,
+  radius: number,
+  color: number,
+): void {
+  drawShadow(graphics, rect, radius, 1.6);
+  graphics
+    .roundRect(rect.x, rect.y + 6, rect.width, rect.height, radius)
+    .fill(shade(color, 0.55));
+  graphics.roundRect(rect.x, rect.y, rect.width, rect.height, radius).fill(color);
+  graphics
+    .roundRect(rect.x + 6, rect.y + 6, rect.width - 12, rect.height * 0.42, radius * 0.7)
+    .fill({ color: 0xffffff, alpha: 0.2 });
+  graphics
+    .roundRect(rect.x, rect.y, rect.width, rect.height, radius)
+    .stroke({ width: 3, color: shade(color, 1.35), alignment: 1 });
+}

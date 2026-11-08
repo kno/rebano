@@ -1,4 +1,4 @@
-import { Application, Container } from 'pixi.js';
+import { Application, Container, Sprite } from 'pixi.js';
 import {
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
@@ -18,6 +18,8 @@ type PointerHandler = (point: Point) => void;
  * need to know the real screen size or the device pixel ratio (S7).
  */
 export class Stage {
+  private background: Sprite | null = null;
+
   private readonly pointers = new Set<PointerHandler>();
   private readonly drags = new Set<PointerHandler>();
   private readonly ticks = new Set<TickHandler>();
@@ -86,6 +88,7 @@ export class Stage {
       // the URL bar collapses, and at init time the measured size can still be
       // the stale drawing-buffer size.
       stage.applyLayout();
+      stage.fitBackground();
       stage.updateShake(ticker.deltaMS);
       for (const handler of stage.ticks) {
         handler(ticker.deltaMS);
@@ -118,6 +121,22 @@ export class Stage {
     }
     this.viewLayout = next;
     this.root.scale.set(next.scale);
+  }
+
+  /** Painted behind everything and stretched to the real screen, so no letterbox shows. */
+  setBackground(sprite: Sprite): void {
+    this.background?.destroy();
+    this.background = sprite;
+    this.app.stage.addChildAt(sprite, 0);
+    this.fitBackground();
+  }
+
+  private fitBackground(): void {
+    if (!this.background) {
+      return;
+    }
+    this.background.width = this.app.screen.width;
+    this.background.height = this.app.screen.height;
   }
 
   addLayer(layer: Container): void {

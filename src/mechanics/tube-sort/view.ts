@@ -2,7 +2,8 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { GameEvent, Move } from '../../core/types';
 import { BurstLayer } from '../../render/juice';
 import { contains, LOGICAL_WIDTH, type Point, type Rect } from '../../render/layout';
-import { shade, theme, tileColor } from '../../render/theme';
+import { drawPlate, drawToken } from '../../render/skin';
+import { theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
 import { poursFrom, type TubeSortState } from './sim';
 
@@ -156,24 +157,25 @@ export class TubeSortView implements MechanismView<TubeSortState> {
       const isSelected = this.selected === index;
       this.hits.push({ rect, tube: index });
 
-      this.tubesGraphic
-        .roundRect(rect.x, rect.y, rect.width, rect.height, 26)
-        .fill({ color: theme.panel, alpha: 0.85 })
-        .roundRect(rect.x, rect.y, rect.width, rect.height, 26)
-        .stroke({
-          width: isSelected ? 5 : 3,
-          color: isSelected ? theme.accent : theme.panelEdge,
-          alignment: 1,
-        });
+      drawPlate(this.tubesGraphic, rect, 26, {
+        alpha: 0.9,
+        edge: isSelected ? theme.accent : theme.panelEdge,
+      });
+      if (isSelected) {
+        this.tubesGraphic
+          .roundRect(rect.x, rect.y, rect.width, rect.height, 26)
+          .stroke({ width: 5, color: theme.accent, alignment: 1 });
+      }
 
       tube.forEach((layer, layerIndex) => {
-        const fill = tileColor[layer];
         const y = rect.y + rect.height - 9 - (layerIndex + 1) * LAYER_HEIGHT;
-        this.tubesGraphic
-          .roundRect(rect.x + 9, y + 3, rect.width - 18, LAYER_HEIGHT - 2, 12)
-          .fill({ color: shade(fill, 0.55), alpha: 0.85 })
-          .roundRect(rect.x + 9, y, rect.width - 18, LAYER_HEIGHT - 2, 12)
-          .fill(fill);
+        drawToken(
+          this.tubesGraphic,
+          { x: rect.x + 9, y, width: rect.width - 18, height: LAYER_HEIGHT - 2 },
+          12,
+          tileColor[layer],
+          { shadow: false, gloss: 0.8 },
+        );
       });
 
       // A lifted tube reads better with its layers nudged up.

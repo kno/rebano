@@ -2,9 +2,10 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { GameEvent, Move } from '../../core/types';
 import { BurstLayer } from '../../render/juice';
 import { contains, LOGICAL_WIDTH, type Point, type Rect } from '../../render/layout';
+import { drawToken, mix } from '../../render/skin';
 import { shade, theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
-import { isGrain, type SandFlowState } from './sim';
+import type { SandFlowState } from './sim';
 
 const HUD_BOTTOM = 200;
 const GRID_WIDTH = 640;
@@ -140,17 +141,13 @@ export class SandFlowView implements MechanismView<SandFlowState> {
 
         if (cell === 'rock' || cell === 'bedrock') {
           const solid = cell === 'bedrock';
-          this.gridGraphic
-            .roundRect(x, y + size * 0.06, side, side, side * 0.22)
-            .fill({ color: shade(ROCK_COLOR, 0.6), alpha: 0.9 })
-            .roundRect(x, y, side, side, side * 0.22)
-            .fill(solid ? 0x565070 : ROCK_COLOR)
-            .roundRect(x, y, side, side, side * 0.22)
-            .stroke({
-              width: solid ? 3 : 2,
-              color: solid ? 0x7d76a0 : theme.panelEdge,
-              alignment: 1,
-            });
+          drawToken(
+            this.gridGraphic,
+            { x, y, width: side, height: side },
+            side * 0.22,
+            solid ? 0x565070 : ROCK_COLOR,
+            { shadow: false, gloss: 0.45 },
+          );
           if (solid) {
             // Bedrock cannot be dug: mark it so the player never wastes a dig.
             this.gridGraphic
@@ -169,10 +166,14 @@ export class SandFlowView implements MechanismView<SandFlowState> {
 
         const fill = tileColor[cell];
         this.gridGraphic
-          .circle(x + side / 2, y + side * 0.56, side * 0.46)
-          .fill({ color: shade(fill, 0.55), alpha: 0.9 })
+          .circle(x + side / 2, y + side * 0.58, side * 0.46)
+          .fill({ color: 0x04030a, alpha: 0.3 })
           .circle(x + side / 2, y + side / 2, side * 0.46)
-          .fill(fill);
+          .fill(mix(shade(fill, 0.78), fill, 0.6))
+          .circle(x + side / 2, y + side * 0.46, side * 0.4)
+          .fill(fill)
+          .circle(x + side * 0.36, y + side * 0.34, side * 0.13)
+          .fill({ color: 0xffffff, alpha: 0.42 });
       }
     }
   }

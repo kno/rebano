@@ -26,6 +26,9 @@ Una columna queda libre solo si se quitan todas sus rocas, así que su coste es 
 
 **S6 — Progresión.** Secuencia de niveles ordenada, con mecánica asignada por nivel, indicador de nivel actual y avance al ganar. El progreso se guarda en almacenamiento local del navegador.
 
+**S11 — Capa de producto.** El juego necesita puerta y presencia, no solo niveles: pantalla de título con acceso a los niveles desbloqueados, lenguaje visual común a las tres mecánicas (fichas con volumen y sombra, paneles, botones con relieve), escenario pintado a sangre completa y retorno al menú desde el juego.
+Origen (L18): *"Los juegos se ven de aficionados, no hay texturas, no hay escenario, no hay menú"*.
+
 **S7 — Web ahora, móvil después.** Build web jugable servido por Vite. La arquitectura debe poder envolverse en una app nativa con Capacitor sin reescribir lógica: input touch-first (pointer events como camino principal), escalado por `devicePixelRatio`, layout responsive en vertical y sin APIs exclusivas de escritorio.
 Origen (L2): *"aunque ahora lo quiero para navegador, quiero poder portarlo para mobile app, aunque sea incrustado, dime las opciones"*.
 
@@ -86,6 +89,17 @@ Eje común detectado: acción atómica de un dedo → resolución en cadena → 
 - Render verificado con capturas headless de Chrome sobre `vite preview` en los niveles 1, 2, 4 y 6: las tres mecánicas dibujan y la rotación cambia la mecánica y el HUD.
 - Incidencia corregida durante la verificación: el escalado se calculaba con el tamaño de canvas anterior al primer frame y desbordaba; ahora se recalcula por frame desde `canvas.clientWidth`.
 - Sin verificar por ejecución: el gesto completo de toque/arrastre con puntero real y la transición ganar → siguiente nivel. Ambas dependen de código tipado y corto, pero no hay captura de eventos de entrada en el arnés usado (el CDP del Chrome del sistema quedó descartado para no interferir con la sesión del navegador del usuario). Verificación manual pendiente: `npm run dev`.
+
+**L18 (cambio de requisito, verbatim):** *"Los juegos se ven de aficionados, no hay texturas, no hay escenario, no hay menú, son demasiado triviales loop sort no tiene sentido"*
+Diagnóstico aceptado: lo entregado era un motor de reglas con rectángulos planos. Faltaba la capa que convierte un prototipo en un producto: puerta de entrada, presencia visual y dificultad.
+Ejecutado en este cambio (S11):
+- `src/render/backdrop.ts`: escenario procedural (lavado vertical, blooms de color, retícula tenue, viñeta y grano) pintado una vez en un canvas y usado como sprite a sangre completa; sin assets externos.
+- `src/render/skin.ts`: vocabulario visual único — `drawToken`, `drawPlate`, `drawButton`, `drawShadow` con rampa de luz, bisel y sombra apilada, sin filtros. Las tres mecánicas lo comparten.
+- `src/render/menu.ts`: pantalla de título con PLAY, fichas de nivel por mecánica, candados y pista de nivel.
+- HUD con botón de retorno al menú; el panel de fin de nivel ofrece NEXT/RETRY y MENU en vez de "toca en cualquier sitio".
+- Nivel 1 deja de ser un tutorial de cuatro toques: cinco columnas y pilas reales.
+Sigue pendiente de S11: objetivos secundarios (movimientos, estrellas) y calibración fina de dificultad. "Demasiado trivial" solo está mitigado, no resuelto.
+Verificación: 79 tests en verde, `tsc` limpio, build correcto, capturas de menú, nivel 1 (blast), nivel 2 (tube sort) y nivel 3 (sand flow) revisadas; el fondo cubre el letterbox y `?level=1` abre el nivel, no el menú.
 
 **L17 (cambio de requisito, verbatim):** *"loop no dios que entienda eso"*
 Decisión: eliminar Loop Sort. La cinta que inventé no se entendía, y su gesto de doble lectura (tocar a veces carga, a veces suelta) era un obstáculo, no una mecánica. Se sustituye por el water sort clásico (`src/mechanics/tube-sort/`), que es el estándar del género: dos toques, origen y destino, sin temporizador.

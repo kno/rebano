@@ -24,7 +24,13 @@ export const LEVELS: readonly LevelSpec[] = [
   {
     mechanic: 'blast',
     seed: 101,
-    options: { columns: 4, maxHeight: 2, split: 1, palette: ['coral', 'teal', 'amber'] },
+    // Not a four-tap tutorial: five columns and real stacks from level one.
+    options: {
+      columns: 5,
+      maxHeight: 3,
+      split: 1,
+      palette: ['coral', 'teal', 'amber', 'violet'],
+    },
   },
   {
     mechanic: 'tube-sort',

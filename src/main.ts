@@ -27,8 +27,13 @@ const play = new Play(stage);
 
 // ?level=3 jumps straight to a level. Useful for testing a mechanic in
 // isolation and for sharing a specific level.
-const requested = Number(new URLSearchParams(window.location.search).get('level'));
-const startIndex =
-  Number.isInteger(requested) && requested > 0 ? requested - 1 : loadProgress().unlocked;
+const requested = new URLSearchParams(window.location.search).get('level');
+const level = requested === null ? Number.NaN : Number(requested);
 
-play.start(startIndex);
+// An explicit level always wins, even level 1: the menu is the default entry.
+if (Number.isInteger(level) && level > 0) {
+  play.start(level - 1);
+} else {
+  void loadProgress;
+  play.showMenu();
+}

@@ -30,7 +30,7 @@ src/mechanics/   one folder per mechanic: sim.ts (rules) + view.ts (pixels)
   blast/         "This is Blast": shooters, columns, charges
   tube-sort/     colour sort: tap a tube, tap another, it pours
   sand-flow/     "Sand Balls": diggable rock, gravity, a collector
-src/render/      PixiJS stage, logical layout, juice, HUD, overlay
+src/render/      PixiJS stage, logical layout, backdrop, skin, HUD, menu, overlay
 src/game/        level rotation, progress, the loop that drives everything
 test/            one suite per mechanic, plus the core contract
 ```
