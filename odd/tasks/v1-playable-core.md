@@ -95,6 +95,16 @@ Eje común detectado: acción atómica de un dedo → resolución en cadena → 
 - Incidencia corregida durante la verificación: el escalado se calculaba con el tamaño de canvas anterior al primer frame y desbordaba; ahora se recalcula por frame desde `canvas.clientWidth`.
 - Sin verificar por ejecución: el gesto completo de toque/arrastre con puntero real y la transición ganar → siguiente nivel. Ambas dependen de código tipado y corto, pero no hay captura de eventos de entrada en el arnés usado (el CDP del Chrome del sistema quedó descartado para no interferir con la sesión del navegador del usuario). Verificación manual pendiente: `npm run dev`.
 
+**L20 (cambio de requisito, verbatim):** *"No veo hormigas... que todas las hormigas estén en la misma caja, no hace que haya ningún juego. El patrón de la parte superior no forma un dibujo, tiene que ser un dibujo, los píxeles tienen que ser mucho más pequeños"* + referencia visual de un juego de pixel art con hormigas en cadena y cajas numeradas.
+Ejecutado:
+- **Modelo**: fuera el "abre 2 de 4 cajas". Ahora hay **un solo nido** con toda la colonia y el jugador gasta escuadrones: cada toque envía `squadSize` hormigas a un color. La decisión es el reparto de una reserva finita entre cuatro colores, no elegir dos cajas.
+- **Dibujo**: se sustituye la ecuación del corazón por un **sprite de pixel art** (pingüino) definido en el código, centrado y mapeado a los cuatro colores de las cajas. Paleta por defecto reordenada para que el cuerpo sea claro sobre contorno oscuro.
+- **Píxeles**: el grid pasa a 26x30 / 34x38 (cientos de píxeles en vez de decenas), para que se lea una imagen.
+- **Hormigas visibles**: hormigas animadas que viajan del píxel al agujero en cada retirada, más una patrulla ambiente en el nido. Cadencia de 45 ms por hormiga para que se vea un flujo continuo.
+- El alcance se marca con una línea, en lugar de oscurecer los píxeles, para no ensuciar el dibujo.
+Verificación: 71 tests en verde, `tsc` limpio, build correcto, capturas de nivel 3 y 6 revisadas.
+Pendiente respecto a la referencia: varios agujeros en el borde inferior y un tema claro (el actual es oscuro).
+
 **L19 (cambio de requisito, verbatim):** *"el sand flow no tiene sentido, no hay juego, solo tienes que eliminar las fichas que hay disponible"* + diseño de la mecánica de hormigas descrito por el usuario: imagen de píxeles arriba con gravedad, 4 filas de cajas de hormigas de colores abajo, las hormigas recogen los píxeles más cercanos y los llevan a un agujero lateral, imagen de alta resolución y decenas de hormigas por caja.
 Ejecutado: se elimina `src/mechanics/sand-flow/` entero y se crea `src/mechanics/ants/`. La decisión de diseño que convierte la descripción en juego es la escasez: una hormiga lleva un píxel y no vuelve, las hormigas solo alcanzan las últimas filas (la gravedad es imprescindible) y solo se abren 2 de las 4 cajas. Con eso hay decisión real y derrota posible.
 Incidencia corregida: la cuota salía en 7 sobre 108 píxeles porque la simulación del generador cortaba en el primer paso sin retirada (el cooldown hace que uno de cada dos pasos no retire). Ahora comprueba si queda trabajo pendiente y la cuota quedó en 58/108 y 101/108.

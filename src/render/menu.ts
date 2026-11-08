@@ -69,7 +69,13 @@ export class MenuScreen {
   ): Text {
     const label = new Text({
       text,
-      style: { fontFamily: theme.font, fontSize: size, fontWeight: weight, fill },
+      style: {
+        fontFamily: theme.font,
+        fontSize: size,
+        fontWeight: weight,
+        fill,
+        padding: theme.textPadding,
+      },
     });
     label.anchor.set(0.5);
     return label;

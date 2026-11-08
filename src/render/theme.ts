@@ -9,7 +9,12 @@ export const theme = {
   accent: 0x7c5cff,
   success: 0x66d9a2,
   danger: 0xff6b6b,
-  font: 'ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, -apple-system, sans-serif',
+  // No "ui-rounded": it is a CSS keyword, not a family, and canvas font strings
+  // that fail to parse are dropped, which is how text ends up measuring with a
+  // different face than it renders with.
+  font: '"SF Pro Rounded", "Segoe UI", system-ui, -apple-system, sans-serif',
+  /** Padding keeps the last glyph inside the texture instead of clipping it. */
+  textPadding: 8,
 } as const;
 
 export const tileColor: Record<TileColor, number> = {

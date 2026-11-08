@@ -45,7 +45,13 @@ export class Hud {
   private makeText(size: number, fill: number, weight: '600' | '700' | '800' | '900'): Text {
     return new Text({
       text: '',
-      style: { fontFamily: theme.font, fontSize: size, fontWeight: weight, fill },
+      style: {
+        fontFamily: theme.font,
+        fontSize: size,
+        fontWeight: weight,
+        fill,
+        padding: theme.textPadding,
+      },
     });
   }
 

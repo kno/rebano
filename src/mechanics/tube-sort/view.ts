@@ -37,7 +37,13 @@ export class TubeSortView implements MechanismView<TubeSortState> {
   private readonly bursts = new BurstLayer();
   private readonly hintText = new Text({
     text: 'Tap a tube, then tap where to pour',
-    style: { fontFamily: theme.font, fontSize: 24, fontWeight: '600', fill: theme.inkMuted },
+    style: {
+      fontFamily: theme.font,
+      fontSize: 24,
+      fontWeight: '600',
+      fill: theme.inkMuted,
+      padding: theme.textPadding,
+    },
   });
 
   private state: TubeSortState | null = null;

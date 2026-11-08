@@ -1,10 +1,10 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import type { GameEvent, Move } from '../../core/types';
 import { BurstLayer } from '../../render/juice';
 import { contains, type Point, type Rect } from '../../render/layout';
 import { LOGICAL_WIDTH } from '../../render/layout';
 import { drawPlate, drawToken } from '../../render/skin';
-import { theme, tileColor } from '../../render/theme';
+import { shade, theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
 import type { BlastState } from './sim';
 import { findLaunchTarget } from './sim';
@@ -16,6 +16,8 @@ const RACK_TOP = 848;
 const RACK_COLUMNS = 5;
 const RACK_TILE = 84;
 const RACK_GAP = 12;
+/** Vertical offset between the stacked pieces that show a shooter's charges. */
+const STACK_OFFSET = 7;
 const TILE_GAP = 10;
 
 interface HitTarget {
@@ -31,7 +33,6 @@ export class BlastView implements MechanismView<BlastState> {
   private readonly boardGraphic = new Graphics();
   private readonly rackGraphic = new Graphics();
   private readonly bursts = new BurstLayer();
-  private readonly chargeTexts = new Map<number, Text>();
 
   private state: BlastState | null = null;
   private hits: HitTarget[] = [];
@@ -175,8 +176,11 @@ export class BlastView implements MechanismView<BlastState> {
     const total = state.shooters.length;
     const rows = Math.max(1, Math.ceil(total / RACK_COLUMNS));
     const rackBottom = 1230;
-    const rowHeight = Math.min(RACK_TILE + RACK_GAP, (rackBottom - RACK_TOP) / rows);
-    const size = Math.max(44, rowHeight - RACK_GAP);
+    const rowHeight = Math.min(
+      RACK_TILE + RACK_GAP + STACK_OFFSET * 2,
+      (rackBottom - RACK_TOP) / rows,
+    );
+    const size = Math.max(40, rowHeight - RACK_GAP - STACK_OFFSET * 2);
     // Anchored to the bottom so a short rack never floats mid-screen.
     const originY = rackBottom - rows * rowHeight;
 
@@ -188,25 +192,27 @@ export class BlastView implements MechanismView<BlastState> {
       const inRow = Math.min(RACK_COLUMNS, total - row * RACK_COLUMNS);
       const rowWidth = inRow * size + (inRow - 1) * RACK_GAP;
       const x = (LOGICAL_WIDTH - rowWidth) / 2 + column * (size + RACK_GAP);
-      const y = originY + row * rowHeight;
-      const label = this.chargeTexts.get(index) ?? this.createChargeText(index, size);
+      const y = originY + row * rowHeight + STACK_OFFSET * 2;
 
       if (!shooter) {
-        label.visible = false;
         continue;
       }
 
-      drawToken(
-        this.rackGraphic,
-        { x, y, width: size, height: size },
-        18,
-        tileColor[shooter.color],
-      );
+      // The charge count is drawn, not written: one, two or three stacked
+      // pieces. The front piece is the one the player taps.
+      const color = tileColor[shooter.color];
+      const layers = Math.min(3, Math.max(1, shooter.charges));
+      const layerHeight = size - (layers - 1) * STACK_OFFSET;
 
-      label.visible = true;
-      label.text = String(shooter.charges);
-      label.position.set(x + size / 2, y + size / 2);
-      label.scale.set(size / RACK_TILE);
+      for (let depth = 0; depth < layers; depth += 1) {
+        drawToken(
+          this.rackGraphic,
+          { x, y: y + depth * STACK_OFFSET, width: size, height: layerHeight },
+          18,
+          shade(color, 1 - (layers - 1 - depth) * 0.09),
+          { shadow: depth === layers - 1 },
+        );
+      }
 
       this.hits.push({
         index,
@@ -215,25 +221,7 @@ export class BlastView implements MechanismView<BlastState> {
     }
   }
 
-  private createChargeText(index: number, size: number): Text {
-    const label = new Text({
-      text: '',
-      style: {
-        fontFamily: theme.font,
-        fontSize: 34,
-        fontWeight: '800',
-        fill: 0x1a1428,
-      },
-    });
-    label.anchor.set(0.5);
-    label.scale.set(size / RACK_TILE);
-    this.chargeTexts.set(index, label);
-    this.container.addChild(label);
-    return label;
-  }
-
   destroy(): void {
-    this.chargeTexts.clear();
     this.bursts.destroy();
     this.container.destroy({ children: true });
   }

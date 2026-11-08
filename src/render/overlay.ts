@@ -25,14 +25,26 @@ export class StatusOverlay {
 
     this.title = new Text({
       text: '',
-      style: { fontFamily: theme.font, fontSize: 60, fontWeight: '900', fill: theme.ink },
+      style: {
+        fontFamily: theme.font,
+        fontSize: 60,
+        fontWeight: '900',
+        fill: theme.ink,
+        padding: theme.textPadding,
+      },
     });
     this.title.anchor.set(0.5);
     this.title.position.set(LOGICAL_WIDTH / 2, PANEL.y + 96);
 
     this.subtitle = new Text({
       text: '',
-      style: { fontFamily: theme.font, fontSize: 28, fontWeight: '600', fill: theme.inkMuted },
+      style: {
+        fontFamily: theme.font,
+        fontSize: 28,
+        fontWeight: '600',
+        fill: theme.inkMuted,
+        padding: theme.textPadding,
+      },
     });
     this.subtitle.anchor.set(0.5);
     this.subtitle.position.set(LOGICAL_WIDTH / 2, PANEL.y + 168);
@@ -54,7 +66,7 @@ export class StatusOverlay {
   private makeButtonLabel(fill: number): Text {
     const label = new Text({
       text: '',
-      style: { fontFamily: theme.font, fontSize: 32, fontWeight: '900', fill },
+      style: { fontFamily: theme.font, fontSize: 32, fontWeight: '900', fill, padding: theme.textPadding },
     });
     label.anchor.set(0.5);
     return label;

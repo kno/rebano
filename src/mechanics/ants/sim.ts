@@ -1,5 +1,5 @@
-import { mulberry32, randInt } from '../../core/rng';
-import { TILE_COLORS } from '../../core/types';
+import { mulberry32 } from '../../core/rng';
+
 import type {
   GameEvent,
   LevelStatus,
@@ -15,29 +15,28 @@ import type {
 /**
  * ANTS — the colony mechanic.
  *
- * The top of the screen is a picture made of coloured sand pixels. Remove the
- * ones at the bottom and the ones above fall. Under it sit four boxes of ants,
- * one colour each, and a hole in the side wall.
+ * The top of the screen is a picture made of small coloured sand pixels. Remove
+ * the ones at the bottom and the ones above fall. Under it there is one nest
+ * holding the whole colony, four colour queues and a hole in the side wall.
  *
- * The player opens boxes; ants from an open box walk out, pick up the nearest
- * pixel of their own colour and carry it to the hole. Three rules turn that
- * from a toy into a game:
+ * The player never controls individual ants: they decide how to spend the nest.
+ * Each tap sends a squad to one colour, and those ants only ever carry that
+ * colour, one pixel each, and never come back. So the game is a split of a
+ * finite colony across four colours, read off a picture that keeps falling:
  *
- * - an ant carries exactly ONE pixel and does not come back, so the boxes are a
- *   finite budget, not a pump;
- * - ants only see the bottom `reach` rows, so gravity is what brings the picture
- *   down into range;
- * - only a few boxes may be opened, so the player must read the picture and
- *   choose which colours are worth spending ants on.
+ * - ants only reach the bottom rows, so what is reachable changes as the picture
+ *   drops;
+ * - every ant carries exactly one pixel, so the colony is a budget;
+ * - spending ants on a colour that is already out of reach wastes them.
  */
 
 export type AntCell = TileColor | null;
 
 export interface AntBox {
   readonly color: TileColor;
+  /** Ants currently working this colour. */
   ants: number;
-  open: boolean;
-  /** Milliseconds banked towards the next ant leaving the box. */
+  /** Milliseconds banked towards the next ant carrying a pixel. */
   cooldown: number;
 }
 
@@ -45,15 +44,15 @@ export interface AntsConfig {
   readonly colors?: readonly TileColor[];
   readonly columns?: number;
   readonly rows?: number;
-  /** Ants per box: the number of pixels that box can carry away. */
-  readonly antsPerBox?: number;
-  /** How many boxes the player is allowed to open. */
-  readonly maxOpenBoxes?: number;
+  /** Ants the nest holds in total. */
+  readonly colony?: number;
+  /** Ants sent to a colour by one tap. */
+  readonly squadSize?: number;
   /** Rows above the floor the ants can reach. */
   readonly reach?: number;
   /** Share of the picture the player must clear, 0..1. */
   readonly quotaShare?: number;
-  /** Milliseconds between two ants leaving the same box. */
+  /** Milliseconds between two ants of the same colour carrying a pixel. */
   readonly antMs?: number;
   readonly stepMs?: number;
 }
@@ -62,7 +61,7 @@ export interface AntsState {
   readonly columns: number;
   readonly rows: number;
   readonly boxes: AntBox[];
-  readonly maxOpenBoxes: number;
+  readonly squadSize: number;
   readonly reach: number;
   readonly quota: number;
   readonly antMs: number;
@@ -70,22 +69,26 @@ export interface AntsState {
   /** grid[row][column]; row 0 is the top. */
   readonly grid: AntCell[][];
   readonly totalPixels: number;
+  /** Ants still waiting in the nest. */
+  reserve: number;
   removed: number;
-  openedBoxes: number;
   elapsedMs: number;
 }
 
 export interface AntsInit {
   readonly grid: readonly (readonly AntCell[])[];
-  readonly boxes: readonly { color: TileColor; ants: number; open?: boolean }[];
-  readonly maxOpenBoxes?: number;
+  readonly boxes: readonly { color: TileColor; ants?: number }[];
+  readonly reserve?: number;
+  readonly squadSize?: number;
   readonly reach?: number;
   readonly quota?: number;
   readonly antMs?: number;
   readonly stepMs?: number;
 }
 
-const DEFAULT_COLORS = TILE_COLORS.slice(0, 4);
+// Ordered to match the sprite: outline, body, beak, wings. A brighter body on a
+  // dark outline is what makes the penguin read as one.
+const DEFAULT_COLORS: readonly TileColor[] = ['violet', 'sky', 'amber', 'teal'];
 
 export function createAntsState(init: AntsInit): AntsState {
   const rows = init.grid.length;
@@ -108,8 +111,7 @@ export function createAntsState(init: AntsInit): AntsState {
 
   const boxes: AntBox[] = init.boxes.map((box) => ({
     color: box.color,
-    ants: Math.max(0, box.ants),
-    open: box.open ?? false,
+    ants: Math.max(0, box.ants ?? 0),
     cooldown: 0,
   }));
 
@@ -117,20 +119,20 @@ export function createAntsState(init: AntsInit): AntsState {
     columns,
     rows,
     boxes,
-    maxOpenBoxes: Math.max(1, init.maxOpenBoxes ?? 2),
-    reach: Math.max(1, Math.min(rows, init.reach ?? 5)),
+    squadSize: Math.max(1, init.squadSize ?? 12),
+    reach: Math.max(2, Math.min(rows, init.reach ?? 6)),
     quota: Math.max(1, Math.min(totalPixels, init.quota ?? totalPixels)),
-    antMs: Math.max(20, init.antMs ?? 110),
-    stepMs: Math.max(16, init.stepMs ?? 60),
+    antMs: Math.max(20, init.antMs ?? 90),
+    stepMs: Math.max(16, init.stepMs ?? 50),
     grid,
     totalPixels,
+    reserve: Math.max(0, init.reserve ?? 0),
     removed: 0,
-    openedBoxes: boxes.filter((box) => box.open).length,
     elapsedMs: 0,
   };
 }
 
-/** Where a pixel sits relative to the hole: lowest row first, then leftmost. */
+/** Lowest rows first, then leftmost: the hole is at the bottom left wall. */
 function holeDistance(row: number, column: number, rows: number): number {
   return (rows - 1 - row) * 1000 + column;
 }
@@ -163,20 +165,19 @@ export function findAntTarget(
   return best;
 }
 
-export function openableBoxes(state: AntsState): number[] {
-  const open: number[] = [];
-  for (let index = 0; index < state.boxes.length; index += 1) {
-    const box = state.boxes[index]!;
-    if (!box.open && box.ants > 0 && state.openedBoxes < state.maxOpenBoxes) {
-      open.push(index);
-    }
+/** Colours the player can still send ants to. */
+export function sendableBoxes(state: AntsState): number[] {
+  if (state.reserve <= 0) {
+    return [];
   }
-  return open;
+  const sendable: number[] = [];
+  for (let index = 0; index < state.boxes.length; index += 1) {
+    sendable.push(index);
+  }
+  return sendable;
 }
 
-function gravityPass(state: AntsState): GameEvent[] {
-  const events: GameEvent[] = [];
-
+function gravityPass(state: AntsState): void {
   for (let row = state.rows - 1; row >= 0; row -= 1) {
     for (let column = 0; column < state.columns; column += 1) {
       const cell = state.grid[row]![column] ?? null;
@@ -184,17 +185,13 @@ function gravityPass(state: AntsState): GameEvent[] {
         continue;
       }
       const below = row + 1;
-      if (below >= state.rows) {
+      if (below >= state.rows || state.grid[below]![column] !== null) {
         continue;
       }
-      if (state.grid[below]![column] === null) {
-        state.grid[below]![column] = cell;
-        state.grid[row]![column] = null;
-      }
+      state.grid[below]![column] = cell;
+      state.grid[row]![column] = null;
     }
   }
-
-  return events;
 }
 
 function anythingCanFall(state: AntsState): boolean {
@@ -209,11 +206,11 @@ function anythingCanFall(state: AntsState): boolean {
 }
 
 function canStillProgress(state: AntsState): boolean {
-  if (openableBoxes(state).length > 0) {
+  if (state.reserve > 0) {
     return true;
   }
   for (const box of state.boxes) {
-    if (box.open && box.ants > 0 && findAntTarget(state, box.color) !== null) {
+    if (box.ants > 0 && findAntTarget(state, box.color) !== null) {
       return true;
     }
   }
@@ -225,7 +222,7 @@ function reject(reason: string): MoveResult {
 }
 
 function actAnts(state: AntsState, move: Move): MoveResult {
-  if (move.kind !== 'open-box') {
+  if (move.kind !== 'send-squad') {
     return reject(`unsupported move: ${String(move.kind)}`);
   }
 
@@ -236,23 +233,19 @@ function actAnts(state: AntsState, move: Move): MoveResult {
   if (index < 0 || index >= state.boxes.length) {
     return reject('box index out of range');
   }
+  if (state.reserve <= 0) {
+    return reject('the nest is empty');
+  }
 
   const box = state.boxes[index]!;
-  if (box.open) {
-    return reject('box already open');
-  }
-  if (box.ants <= 0) {
-    return reject('this box has no ants left');
-  }
-  if (state.openedBoxes >= state.maxOpenBoxes) {
-    return reject('no boxes left to open');
-  }
+  const sending = Math.min(state.squadSize, state.reserve);
+  box.ants += sending;
+  state.reserve -= sending;
 
-  box.open = true;
-  box.cooldown = 0;
-  state.openedBoxes += 1;
-
-  return { accepted: true, events: [{ type: 'box-opened', box: index, color: box.color }] };
+  return {
+    accepted: true,
+    events: [{ type: 'squad-sent', box: index, color: box.color, count: sending }],
+  };
 }
 
 function tickAnts(state: AntsState, dtMs: number): readonly GameEvent[] {
@@ -265,44 +258,87 @@ function tickAnts(state: AntsState, dtMs: number): readonly GameEvent[] {
 
   while (state.elapsedMs >= state.stepMs) {
     state.elapsedMs -= state.stepMs;
-    events.push(...gravityPass(state));
+    gravityPass(state);
 
     for (let index = 0; index < state.boxes.length; index += 1) {
       const box = state.boxes[index]!;
-      if (!box.open || box.ants <= 0) {
+      if (box.ants <= 0) {
         continue;
       }
 
       box.cooldown += state.stepMs;
-      while (box.cooldown >= state.antMs && box.ants > 0) {
-        box.cooldown -= state.antMs;
-        const target = findAntTarget(state, box.color);
-        if (!target) {
-          box.cooldown = 0;
-          break;
-        }
-
-        state.grid[target.row]![target.column] = null;
-        box.ants -= 1;
-        state.removed += 1;
-        events.push({
-          type: 'pixel-carried',
-          box: index,
-          color: box.color,
-          row: target.row,
-          column: target.column,
-          antsLeft: box.ants,
-        });
+      if (box.cooldown < state.antMs) {
+        continue;
       }
+
+      const target = findAntTarget(state, box.color);
+      if (!target) {
+        // Nothing of this colour in reach: the ants wait rather than waste.
+        box.cooldown = 0;
+        continue;
+      }
+
+      box.cooldown -= state.antMs;
+      state.grid[target.row]![target.column] = null;
+      box.ants -= 1;
+      state.removed += 1;
+      events.push({
+        type: 'pixel-carried',
+        box: index,
+        color: box.color,
+        row: target.row,
+        column: target.column,
+        antsLeft: box.ants,
+      });
     }
   }
 
   return events;
 }
 
-/** A ring of pixels, so the picture reads as an image rather than a block. */
+/**
+ * A heart, drawn from its implicit equation. Reads as a picture even at small
+ * pixel sizes, and gives the four colours four horizontal bands to play with.
+ */
+/**
+ * The picture is real pixel art, not a pattern: a penguin drawn as a sprite so
+ * it reads as a drawing at small pixel sizes.
+ *
+ * K outline · W body · O beak and feet · T wings
+ */
+const PICTURE = [
+  '......................',
+  '.......KKKKKKKK.......',
+  '.....KKWWWWWWWWKK.....',
+  '....KWWWWWWWWWWWWK....',
+  '...KWWWWWWWWWWWWWWK...',
+  '...KWWWKKWWWWKKWWWK...',
+  '...KWWWKKWWWWKKWWWK...',
+  '...KWWWWWWWWWWWWWWK...',
+  '...KWWWWWWOOWWWWWWK...',
+  '...KWWWWWOOOOWWWWWK...',
+  '....KWWWWWOOWWWWWK....',
+  '.....KKWWWWWWWWKK.....',
+  '...KKKKWWWWWWWWKKKK...',
+  '..KTTTKWWWWWWWWKTTTK..',
+  '.KTTTTKWWWWWWWWKTTTTK.',
+  '.KTTTTKWWWWWWWWKTTTTK.',
+  '.KTTTTKWWWWWWWWKTTTTK.',
+  '..KTTTKWWWWWWWWKTTTK..',
+  '...KKKKWWWWWWWWKKKK...',
+  '......KWWWWWWWWK......',
+  '......KWWWWWWWWK......',
+  '......KWWWWWWWWK......',
+  '.......KKKKKKKK.......',
+  '......OOO....OOO......',
+  '.....OOOO....OOOO.....',
+] as const;
+
+/** Each sprite symbol takes one of the level's colours, in box order. */
+const PICTURE_SYMBOLS: Record<string, number> = { K: 0, W: 1, O: 2, T: 3 };
+
 function paintPicture(
-  rng: Rng,
+  _rng: Rng,
   columns: number,
   rows: number,
   colors: readonly TileColor[],
@@ -312,26 +348,28 @@ function paintPicture(
     grid.push(new Array<AntCell>(columns).fill(null));
   }
 
-  const centreX = (columns - 1) / 2;
-  const centreY = (rows - 1) / 2;
-  const radiusX = columns / 2 - 0.5;
-  const radiusY = rows / 2 - 0.5;
+  const pictureWidth = Math.max(...PICTURE.map((line) => line.length));
+  const pictureHeight = PICTURE.length;
+  const offsetX = Math.floor((columns - pictureWidth) / 2);
+  const offsetY = Math.floor((rows - pictureHeight) / 2);
 
-  for (let row = 0; row < rows; row += 1) {
-    for (let column = 0; column < columns; column += 1) {
-      const dx = (column - centreX) / radiusX;
-      const dy = (row - centreY) / radiusY;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      if (distance > 1) {
+  PICTURE.forEach((line, lineIndex) => {
+    for (let index = 0; index < line.length; index += 1) {
+      const symbol = line[index]!;
+      const paletteIndex = PICTURE_SYMBOLS[symbol];
+      if (paletteIndex === undefined) {
         continue;
       }
 
-      // Bands of colour, so the picture has structure the player can read.
-      const band = Math.min(colors.length - 1, Math.floor(((dy + 1) / 2) * colors.length));
-      const jitter = rng() < 0.08 ? randInt(rng, 0, colors.length - 1) : band;
-      grid[row]![column] = colors[jitter]!;
+      const gridRow = offsetY + lineIndex;
+      const gridColumn = offsetX + index;
+      if (gridRow < 0 || gridRow >= rows || gridColumn < 0 || gridColumn >= columns) {
+        continue;
+      }
+
+      grid[gridRow]![gridColumn] = colors[paletteIndex % colors.length]!;
     }
-  }
+  });
 
   return grid;
 }
@@ -348,29 +386,48 @@ function countColor(grid: readonly (readonly AntCell[])[], color: TileColor): nu
   return count;
 }
 
-/** Run a clone with the given boxes opened and see how much it can clear. */
-function simulateOpened(state: AntsState, boxes: readonly number[]): number {
-  const probe = createAntsState({
+function cloneForProbe(state: AntsState, colony: number): AntsState {
+  return createAntsState({
     grid: state.grid,
-    boxes: state.boxes.map((box) => ({ color: box.color, ants: box.ants })),
-    maxOpenBoxes: state.maxOpenBoxes,
+    boxes: state.boxes.map((box) => ({ color: box.color })),
+    reserve: colony,
+    squadSize: state.squadSize,
     reach: state.reach,
     quota: state.totalPixels,
     antMs: state.antMs,
     stepMs: state.stepMs,
   });
+}
 
-  for (const index of boxes) {
-    actAnts(probe, { kind: 'open-box', box: index });
+/** Run a clone with the colony split as given and report how much it clears. */
+function simulateSplit(
+  state: AntsState,
+  colony: number,
+  split: readonly number[],
+): number {
+  const probe = cloneForProbe(state, colony);
+
+  for (let index = 0; index < split.length; index += 1) {
+    const wanted = split[index] ?? 0;
+    let guard = 0;
+    while (wanted > 0 && probe.reserve > 0 && guard < 400) {
+      guard += 1;
+      const before = probe.boxes[index]!.ants;
+      actAnts(probe, { kind: 'send-squad', box: index });
+      if (probe.boxes[index]!.ants === before) {
+        break;
+      }
+      if (probe.boxes[index]!.ants >= wanted) {
+        break;
+      }
+    }
   }
 
-  // Stop only when no ant still has work: ants bank their cooldown, so a step
-  // with nothing removed is normal and must not end the run early.
   let guard = 0;
-  while (guard < 20000) {
+  while (guard < 60000) {
     guard += 1;
     const pending = probe.boxes.some(
-      (box) => box.open && box.ants > 0 && findAntTarget(probe, box.color) !== null,
+      (box) => box.ants > 0 && findAntTarget(probe, box.color) !== null,
     );
     if (!pending && !anythingCanFall(probe)) {
       break;
@@ -381,67 +438,68 @@ function simulateOpened(state: AntsState, boxes: readonly number[]): number {
   return probe.removed;
 }
 
-function bestReachable(state: AntsState): { quota: number; plan: number[] } {
-  let best = { quota: 0, plan: [] as number[] };
-  const boxes = state.boxes.map((_, index) => index);
+/** The best result a sensible split of the colony can reach. */
+function bestReachable(state: AntsState, colony: number): number {
+  const counts = state.boxes.map((box) => countColor(state.grid, box.color));
+  const total = counts.reduce((sum, count) => sum + count, 0) || 1;
 
-  const consider = (plan: number[]): void => {
-    const cleared = simulateOpened(state, plan);
-    if (cleared > best.quota) {
-      best = { quota: cleared, plan };
-    }
-  };
+  const proportional = counts.map((count) => Math.round((count / total) * colony));
+  const byAbundance = counts.map(() => 0);
+  const richest = counts.indexOf(Math.max(...counts));
+  byAbundance[richest] = colony;
 
-  // Every single box and every pair: four boxes make this ten runs at most.
-  for (const first of boxes) {
-    consider([first]);
-    for (const second of boxes) {
-      if (second > first) {
-        consider([first, second]);
-      }
-    }
-  }
+  const spread = counts.map((count) => Math.round((count / total) * colony));
 
-  return best;
+  return Math.max(
+    simulateSplit(state, colony, proportional),
+    simulateSplit(state, colony, byAbundance),
+    simulateSplit(state, colony, spread),
+  );
 }
 
 export function generateAntsState(rng: Rng, config: AntsConfig = {}): AntsState {
   const colors = config.colors && config.colors.length > 0 ? config.colors : DEFAULT_COLORS;
-  const columns = Math.max(8, config.columns ?? 15);
-  const rows = Math.max(8, config.rows ?? 18);
-  const reach = Math.max(2, config.reach ?? 5);
-  const maxOpenBoxes = Math.max(1, Math.min(colors.length, config.maxOpenBoxes ?? 2));
-  const antMs = Math.max(40, config.antMs ?? 110);
-  const stepMs = Math.max(16, config.stepMs ?? 60);
+  const columns = Math.max(12, config.columns ?? 34);
+  const rows = Math.max(12, config.rows ?? 38);
+  const reach = Math.max(2, config.reach ?? 6);
+  // Fast enough that the colony reads as a stream of ants, not a drip.
+  const antMs = Math.max(24, config.antMs ?? 45);
+  const stepMs = Math.max(16, config.stepMs ?? 50);
+  const squadSize = Math.max(1, config.squadSize ?? 10);
 
   const grid = paintPicture(rng, columns, rows, colors);
-  const antsPerBox = Math.max(4, config.antsPerBox ?? 72);
-
-  // Ants are worth spending where the colour is plentiful, so the budget per
-  // box never exceeds what its colour could ever need.
-  const boxes = colors.map((color) => ({
-    color,
-    ants: Math.min(antsPerBox, Math.max(4, countColor(grid, color))),
-  }));
+  const boxes = colors.map((color) => ({ color }));
 
   const draft = createAntsState({
     grid,
     boxes,
-    maxOpenBoxes,
+    reserve: 0,
+    squadSize,
     reach,
     quota: 1,
     antMs,
     stepMs,
   });
 
-  const reachable = bestReachable(draft);
-  const share = Math.min(1, Math.max(0.2, config.quotaShare ?? 0.72));
+  // The colony has to be able to pay for the picture: the more pixels, the more
+  // ants it needs.
+  const colony = Math.max(24, config.colony ?? Math.round(draft.totalPixels * 0.55));
+  const reachable = bestReachable(draft, colony);
+  const share = Math.min(1, Math.max(0.2, config.quotaShare ?? 0.7));
   const wanted = Math.max(1, Math.ceil(draft.totalPixels * share));
 
-  // Never ask for more than the best readable plan can actually deliver.
-  const quota = Math.max(1, Math.min(wanted, reachable.quota));
+  const quota = Math.max(1, Math.min(wanted, reachable));
 
-  return createAntsState({ grid, boxes, maxOpenBoxes, reach, quota, antMs, stepMs });
+  return createAntsState({
+    grid,
+    boxes,
+    reserve: colony,
+    squadSize,
+    reach,
+    quota,
+    antMs,
+    stepMs,
+  });
 }
 
 export function generateAntsLevel(seed: number, config: AntsConfig = {}): AntsState {
@@ -464,22 +522,21 @@ export const antsMechanic: Mechanic<AntsState> = {
       boxes: state.boxes.map((box) => ({
         color: box.color,
         ants: box.ants,
-        open: box.open,
         cooldown: box.cooldown,
       })),
-      maxOpenBoxes: state.maxOpenBoxes,
+      squadSize: state.squadSize,
       reach: state.reach,
       quota: state.quota,
       antMs: state.antMs,
       stepMs: state.stepMs,
       totalPixels: state.totalPixels,
+      reserve: state.reserve,
       removed: state.removed,
-      openedBoxes: state.openedBoxes,
     };
   },
 
   legalMoves(state) {
-    return openableBoxes(state).map((box) => ({ kind: 'open-box', box }));
+    return sendableBoxes(state).map((box) => ({ kind: 'send-squad', box }));
   },
 
   act: actAnts,
