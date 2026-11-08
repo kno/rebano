@@ -41,13 +41,12 @@ export const LEVELS: readonly LevelSpec[] = [
   {
     mechanic: 'ants',
     seed: 301,
-    // A smaller picture and a generous colony: the first colony level.
+    // A smaller picture and a generous stack of boxes: the first colony level.
     options: {
       columns: 26,
       rows: 30,
-      reach: 6,
-      colony: 320,
-      squadSize: 14,
+      boxesPerColor: 3,
+      antsPerBox: 24,
       quotaShare: 0.7,
     },
   },
@@ -74,14 +73,13 @@ export const LEVELS: readonly LevelSpec[] = [
   {
     mechanic: 'ants',
     seed: 503,
-    // Higher resolution and a tight colony: every squad has to be earned.
+    // Higher resolution and a tighter stack: every box has to be earned.
     options: {
       columns: 34,
       rows: 38,
-      reach: 6,
-      colony: 560,
-      squadSize: 12,
-      quotaShare: 0.74,
+      boxesPerColor: 3,
+      antsPerBox: 30,
+      quotaShare: 0.72,
     },
   },
   {
