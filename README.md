@@ -18,8 +18,9 @@ npm run typecheck
 npm run build && npm run preview
 ```
 
-`?level=3` jumps straight to a level, which is how each mechanic is checked in
-isolation.
+`?level=3` jumps straight to a level in dev builds (`npm run dev`), which is
+how each mechanic is checked in isolation; in production builds the flag is
+ignored.
 
 ## How it is put together
 

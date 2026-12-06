@@ -50,7 +50,7 @@ a mute toggle persisted in storage. No music.
 - T3 — S3,S4 — coherence: shared HintBar, uniform illegal feedback, pressed
   states, per-mechanic wording. commit: 1b3c4dc
 - T4 — S5 — motion: transitions, animated HUD, victory choreography, tube
-  lift. commit: pending
+  lift. commit: 26d367e
 - T5 — S6 — packaging: favicon/manifest, splash, error banner, dev-only
   `?level=`. commit: pending
 - T6 — S7 — audio: WebAudio SFX, mute toggle, persistence. commit: pending
