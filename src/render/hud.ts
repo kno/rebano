@@ -140,6 +140,13 @@ export class Hud {
     }
     this.targetRatio = ratio;
 
+    // A pop left over from a finished level must not animate the counter of
+    // the new one.
+    if (ratio < 1 && this.pulseTween) {
+      this.pulseTween = null;
+      this.progressLabel.scale.set(1);
+    }
+
     const from = this.displayRatio;
     this.ratioTween = new Tween({
       duration: motion.medium,

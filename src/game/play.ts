@@ -199,8 +199,8 @@ export class Play {
     this.hud.setMuted(audio.isMuted);
     stage.onPointer((point) => this.handlePointer(point));
     stage.onDrag((point) => {
-      if (!this.overlay.isOpen) {
-        this.current?.drag(point);
+      if (!this.overlay.isOpen && this.current?.status === 'playing') {
+        this.current.drag(point);
       }
     });
     stage.onTick((dtMs) => this.tick(dtMs));
@@ -209,6 +209,7 @@ export class Play {
   /** The title screen: the game needs a door, not just a level. */
   showMenu(): void {
     this.startToken += 1;
+    this.tweens.length = 0;
     this.victory = null;
     this.levelLayer.alpha = 1;
     this.levelLayer.position.y = 0;
@@ -229,6 +230,9 @@ export class Play {
 
     this.startToken += 1;
     const token = this.startToken;
+    // Stale fade/slide tweens from an interrupted transition must not fight
+    // the new one for alpha and position.
+    this.tweens.length = 0;
     this.menu.hide();
     this.overlay.hide();
     this.outcome = null;
@@ -319,14 +323,16 @@ export class Play {
       return;
     }
 
-    current.tick(dtMs);
-    this.refreshHud();
-
+    // A finished level is frozen: no ticking, no input, no HUD churn while
+    // the victory beat and the transition play out.
     const status = current.status;
-    if (status === 'playing') {
+    if (status !== 'playing') {
+      this.beginVictory(status);
       return;
     }
-    this.beginVictory(status);
+
+    current.tick(dtMs);
+    this.refreshHud();
   }
 
   /**
@@ -405,6 +411,14 @@ export class Play {
       return;
     }
 
+    if (this.hud.hitMute(point)) {
+      const muted = !audio.isMuted;
+      audio.setMuted(muted);
+      saveMuted(muted);
+      this.hud.setMuted(muted);
+      return;
+    }
+
     if (this.overlay.isOpen) {
       const action = this.overlay.handlePointer(point);
       if (action === 'menu') {
@@ -419,7 +433,11 @@ export class Play {
       return;
     }
 
-    this.current?.pointer(point);
+    // Taps only reach a live board: never a finished level during the
+    // victory beat or a transition.
+    if (this.current && this.current.status === 'playing') {
+      this.current.pointer(point);
+    }
     this.refreshHud();
   }
 }
