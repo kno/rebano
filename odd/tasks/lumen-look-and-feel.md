@@ -48,7 +48,7 @@ a mute toggle persisted in storage. No music.
 - T2 — S2 — Lumen art direction: spectrum palette, glass skin, backdrop, ants
   light-mote lore. commit: e1b65d4
 - T3 — S3,S4 — coherence: shared HintBar, uniform illegal feedback, pressed
-  states, per-mechanic wording. commit: pending
+  states, per-mechanic wording. commit: 1b3c4dc
 - T4 — S5 — motion: transitions, animated HUD, victory choreography, tube
   lift. commit: pending
 - T5 — S6 — packaging: favicon/manifest, splash, error banner, dev-only

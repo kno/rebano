@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, contains, type Point, type Rect } from './layout';
+import { Tween, easing, motion } from './motion';
 import { drawButton, drawPlate } from './skin';
 import { theme } from './theme';
 
@@ -12,11 +13,13 @@ const MENU_BUTTON: Rect = { x: 372, y: 700, width: 244, height: 92 };
 /** End-of-level panel with two honest choices: go on, or go back. */
 export class StatusOverlay {
   readonly container = new Container();
+  private readonly panel = new Container();
   private readonly art = new Graphics();
   private readonly title: Text;
   private readonly subtitle: Text;
   private readonly nextLabel: Text;
   private readonly menuLabel: Text;
+  private enterTween: Tween | null = null;
 
   constructor() {
     const backdrop = new Graphics()
@@ -52,15 +55,19 @@ export class StatusOverlay {
     this.nextLabel = this.makeButtonLabel(theme.inkBright);
     this.menuLabel = this.makeButtonLabel(theme.ink);
 
-    this.container.addChild(
-      backdrop,
-      this.art,
-      this.title,
-      this.subtitle,
-      this.nextLabel,
-      this.menuLabel,
-    );
+    // The dimmer stays put; only the panel scales in, so no gap ever shows
+    // at the screen edges mid-animation.
+    this.panel.addChild(this.art, this.title, this.subtitle, this.nextLabel, this.menuLabel);
+    this.container.addChild(backdrop, this.panel);
+
+    const pivotY = PANEL.y + PANEL.height / 2;
+    this.panel.pivot.set(LOGICAL_WIDTH / 2, pivotY);
+    this.panel.position.set(LOGICAL_WIDTH / 2, pivotY);
     this.container.visible = false;
+  }
+
+  update(dtMs: number): void {
+    this.enterTween?.update(dtMs);
   }
 
   private makeButtonLabel(fill: number): Text {
@@ -92,6 +99,21 @@ export class StatusOverlay {
     this.menuLabel.text = 'MENU';
     this.menuLabel.position.set(MENU_BUTTON.x + MENU_BUTTON.width / 2, MENU_BUTTON.y + 46);
     this.container.visible = true;
+    this.container.alpha = 0;
+    this.panel.scale.set(0.94);
+    this.enterTween = new Tween({
+      duration: motion.entrance,
+      easing: easing.out,
+      onUpdate: (v) => {
+        this.container.alpha = v;
+        this.panel.scale.set(0.94 + 0.06 * v);
+      },
+      onComplete: () => {
+        this.enterTween = null;
+        this.container.alpha = 1;
+        this.panel.scale.set(1);
+      },
+    });
   }
 
   handlePointer(point: Point): OverlayAction | null {
@@ -109,6 +131,9 @@ export class StatusOverlay {
 
   hide(): void {
     this.container.visible = false;
+    this.enterTween = null;
+    this.container.alpha = 1;
+    this.panel.scale.set(1);
   }
 
   destroy(): void {

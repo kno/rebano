@@ -9,12 +9,14 @@ import { TubeSortView } from '../mechanics/tube-sort/view';
 import { antsMechanic } from '../mechanics/ants/sim';
 import { AntsView } from '../mechanics/ants/view';
 import { createBackdrop } from '../render/backdrop';
+import { BurstLayer } from '../render/juice';
 import { Hud } from '../render/hud';
-import type { Point } from '../render/layout';
+import { LOGICAL_WIDTH, type Point } from '../render/layout';
 import { MenuScreen } from '../render/menu';
+import { Tween, easing, motion } from '../render/motion';
 import { StatusOverlay } from '../render/overlay';
 import type { Stage } from '../render/stage';
-import { tileColor } from '../render/theme';
+import { theme, tileColor } from '../render/theme';
 import type { MechanismView, ViewHost } from '../render/types';
 import { LEVELS, type LevelSpec } from './levels';
 import { advanceAfter } from './progression';
@@ -152,16 +154,22 @@ export class Play {
   private readonly hud = new Hud();
   private readonly overlay = new StatusOverlay();
   private readonly menu = new MenuScreen((index) => this.start(index));
+  private readonly bursts = new BurstLayer();
   private readonly tints = LEVELS.map((spec) => TINTS[spec.mechanic]);
 
   private current: RunningLevel | null = null;
   private levelIndex = 0;
   private outcome: 'won' | 'lost' | null = null;
   private lastProgressKey = '';
+  /** Bumped on every start/showMenu so stale transition tweens drop out. */
+  private startToken = 0;
+  private readonly tweens: Tween[] = [];
+  private victory: { elapsed: number; total: number; stage: number } | null = null;
 
   constructor(private readonly stage: Stage) {
     stage.setBackground(createBackdrop());
     stage.addLayer(this.levelLayer);
+    stage.addLayer(this.bursts.container);
     stage.addLayer(this.hud.container);
     stage.addLayer(this.overlay.container);
     stage.addLayer(this.menu.container);
@@ -177,6 +185,10 @@ export class Play {
 
   /** The title screen: the game needs a door, not just a level. */
   showMenu(): void {
+    this.startToken += 1;
+    this.victory = null;
+    this.levelLayer.alpha = 1;
+    this.levelLayer.position.y = 0;
     this.current?.destroy();
     this.current = null;
     this.overlay.hide();
@@ -192,22 +204,64 @@ export class Play {
       throw new Error('no levels configured');
     }
 
+    this.startToken += 1;
+    const token = this.startToken;
     this.menu.hide();
-    this.current?.destroy();
-    this.current = null;
     this.overlay.hide();
     this.outcome = null;
+    this.victory = null;
     this.levelIndex = bounded;
     this.lastProgressKey = '';
     this.hud.container.visible = true;
 
-    this.current = mountSpec(
-      this.levelLayer,
-      spec,
-      (strength) => this.stage.shake(strength),
-      () => this.refreshHud(),
-    );
-    this.refreshHud();
+    const mount = (): void => {
+      this.current?.destroy();
+      this.current = null;
+      this.current = mountSpec(
+        this.levelLayer,
+        spec,
+        (strength) => this.stage.shake(strength),
+        () => this.refreshHud(),
+      );
+      // The new level slides up into place instead of appearing out of nowhere.
+      this.levelLayer.alpha = 0;
+      this.levelLayer.position.y = 36;
+      this.tweens.push(
+        new Tween({
+          duration: motion.slow,
+          easing: easing.out,
+          onUpdate: (v) => {
+            this.levelLayer.alpha = v;
+            this.levelLayer.position.y = 36 * (1 - v);
+          },
+          onComplete: () => {
+            this.levelLayer.alpha = 1;
+            this.levelLayer.position.y = 0;
+          },
+        }),
+      );
+      this.refreshHud();
+    };
+
+    if (this.current) {
+      // Fade the old level out first; the mount happens on completion.
+      this.tweens.push(
+        new Tween({
+          duration: motion.fast,
+          easing: easing.in,
+          onUpdate: (v) => {
+            this.levelLayer.alpha = 1 - v;
+          },
+          onComplete: () => {
+            if (token === this.startToken) {
+              mount();
+            }
+          },
+        }),
+      );
+    } else {
+      mount();
+    }
   }
 
   private refreshHud(): void {
@@ -220,10 +274,23 @@ export class Play {
       return;
     }
     this.lastProgressKey = key;
-    this.hud.update(this.levelIndex + 1, this.current.title, progress);
+    this.hud.sync(this.levelIndex + 1, this.current.title, progress);
   }
 
   private tick(dtMs: number): void {
+    this.bursts.update(dtMs);
+    this.menu.update(dtMs);
+    this.overlay.update(dtMs);
+    this.hud.update(dtMs);
+    for (let index = this.tweens.length - 1; index >= 0; index -= 1) {
+      const tween = this.tweens[index]!;
+      tween.update(dtMs);
+      if (tween.done) {
+        this.tweens.splice(index, 1);
+      }
+    }
+    this.updateVictory(dtMs);
+
     const current = this.current;
     if (!current || this.overlay.isOpen || this.menu.isOpen) {
       return;
@@ -236,8 +303,53 @@ export class Play {
     if (status === 'playing') {
       return;
     }
+    this.beginVictory(status);
+  }
 
+  /**
+   * The level is over: hold the board for a beat with staggered light bursts,
+   * then raise the panel. Winning gets the longer, louder beat.
+   */
+  private beginVictory(status: 'won' | 'lost'): void {
+    if (this.victory) {
+      return;
+    }
     this.outcome = status;
+    this.victory = { elapsed: 0, total: status === 'won' ? 750 : 250, stage: 0 };
+  }
+
+  private static readonly VICTORY_SPOTS: readonly { x: number; y: number; color: number }[] = [
+    { x: LOGICAL_WIDTH * 0.3, y: 500, color: theme.accent },
+    { x: LOGICAL_WIDTH * 0.72, y: 440, color: theme.success },
+    { x: LOGICAL_WIDTH * 0.5, y: 560, color: tileColor.amber },
+  ];
+
+  private updateVictory(dtMs: number): void {
+    const victory = this.victory;
+    if (!victory) {
+      return;
+    }
+    victory.elapsed += dtMs;
+
+    if (this.outcome === 'won') {
+      const spots = Play.VICTORY_SPOTS;
+      while (victory.stage < spots.length && victory.elapsed >= victory.stage * 160) {
+        const spot = spots[victory.stage]!;
+        this.bursts.spawn(spot.x, spot.y, spot.color, 14);
+        victory.stage += 1;
+      }
+    }
+
+    if (victory.elapsed < victory.total) {
+      return;
+    }
+    this.victory = null;
+
+    const current = this.current;
+    if (!current) {
+      return;
+    }
+    const status = this.outcome ?? 'lost';
     const progress = current.progress;
     const copy = current.copy;
     this.overlay.show(

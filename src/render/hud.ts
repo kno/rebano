@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Progress } from '../core/types';
 import { LOGICAL_WIDTH, contains, type Point, type Rect } from './layout';
+import { Tween, easing, motion } from './motion';
 import { drawButton } from './skin';
 import { theme } from './theme';
 
@@ -17,6 +18,12 @@ export class Hud {
   private readonly levelLabel: Text;
   private readonly mechanicLabel: Text;
   private readonly progressLabel: Text;
+
+  /** Where the bar is heading, where it currently is, and the two tweens. */
+  private targetRatio = 0;
+  private displayRatio = 0;
+  private ratioTween: Tween | null = null;
+  private pulseTween: Tween | null = null;
 
   constructor() {
     this.levelLabel = this.makeText(theme.type.md, theme.inkMuted, '800');
@@ -69,20 +76,74 @@ export class Hud {
     return contains(MENU_BUTTON, point);
   }
 
-  update(levelNumber: number, mechanicTitle: string, progress: Progress): void {
+  update(dtMs: number): void {
+    this.ratioTween?.update(dtMs);
+    this.pulseTween?.update(dtMs);
+  }
+
+  sync(levelNumber: number, mechanicTitle: string, progress: Progress): void {
     this.levelLabel.text = `LEVEL ${levelNumber}`;
     this.mechanicLabel.text = mechanicTitle.toUpperCase();
     this.progressLabel.text = `${progress.done} / ${progress.total}`;
 
     const ratio = progress.total === 0 ? 0 : Math.min(1, progress.done / progress.total);
+    if (ratio === this.targetRatio) {
+      return;
+    }
+    this.targetRatio = ratio;
+
+    const from = this.displayRatio;
+    this.ratioTween = new Tween({
+      duration: motion.medium,
+      easing: easing.out,
+      onUpdate: (v) => {
+        this.displayRatio = from + (ratio - from) * v;
+        this.drawBar();
+      },
+      onComplete: () => {
+        this.ratioTween = null;
+        if (this.targetRatio >= 1) {
+          this.startPulse();
+        }
+      },
+    });
+  }
+
+  /** One overshoot pop on the counter when the level completes. */
+  private startPulse(): void {
+    if (this.pulseTween) {
+      return;
+    }
+    this.pulseTween = new Tween({
+      duration: motion.medium,
+      easing: easing.out,
+      onUpdate: (v) => {
+        this.progressLabel.scale.set(1 + 0.18 * Math.sin(Math.PI * v));
+      },
+      onComplete: () => {
+        this.pulseTween = null;
+        this.progressLabel.scale.set(1);
+      },
+    });
+  }
+
+  private drawBar(): void {
     const x = (LOGICAL_WIDTH - BAR_WIDTH) / 2;
     const y = 160;
 
     this.bar.clear();
-    this.bar.roundRect(x, y, BAR_WIDTH, BAR_HEIGHT, BAR_HEIGHT / 2).fill({ color: theme.panel, alpha: 0.9 });
-    if (ratio > 0) {
+    this.bar
+      .roundRect(x, y, BAR_WIDTH, BAR_HEIGHT, BAR_HEIGHT / 2)
+      .fill({ color: theme.panel, alpha: 0.9 });
+    if (this.displayRatio > 0) {
       this.bar
-        .roundRect(x, y, Math.max(BAR_HEIGHT, BAR_WIDTH * ratio), BAR_HEIGHT, BAR_HEIGHT / 2)
+        .roundRect(
+          x,
+          y,
+          Math.max(BAR_HEIGHT, BAR_WIDTH * this.displayRatio),
+          BAR_HEIGHT,
+          BAR_HEIGHT / 2,
+        )
         .fill(theme.accent);
     }
   }

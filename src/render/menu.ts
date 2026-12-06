@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { contains, LOGICAL_WIDTH, type Point, type Rect } from './layout';
+import { Tween, easing, motion } from './motion';
 import { drawButton, drawPlate, drawToken } from './skin';
 import { theme } from './theme';
 
@@ -20,6 +21,7 @@ export class MenuScreen {
   private readonly art = new Graphics();
   private chips: Chip[] = [];
   private shown = false;
+  private enterTween: Tween | null = null;
 
   constructor(private readonly onPlay: (index: number) => void) {
     this.container.addChild(this.art);
@@ -34,11 +36,35 @@ export class MenuScreen {
     this.shown = true;
     this.container.visible = true;
     this.rebuild(unlocked, tints);
+
+    // Scale around the title block so the screen grows into place.
+    this.container.pivot.set(LOGICAL_WIDTH / 2, 560);
+    this.container.position.set(LOGICAL_WIDTH / 2, 560);
+    this.enterTween = new Tween({
+      duration: motion.entrance,
+      easing: easing.out,
+      onUpdate: (v) => {
+        this.container.alpha = v;
+        this.container.scale.set(0.96 + 0.04 * v);
+      },
+      onComplete: () => {
+        this.enterTween = null;
+        this.container.alpha = 1;
+        this.container.scale.set(1);
+      },
+    });
+  }
+
+  update(dtMs: number): void {
+    this.enterTween?.update(dtMs);
   }
 
   hide(): void {
     this.shown = false;
     this.container.visible = false;
+    this.enterTween = null;
+    this.container.alpha = 1;
+    this.container.scale.set(1);
   }
 
   handlePointer(point: Point): void {

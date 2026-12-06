@@ -3,6 +3,7 @@ import type { GameEvent, Move } from '../../core/types';
 import { HintBar } from '../../render/hint';
 import { BurstLayer } from '../../render/juice';
 import { contains, LOGICAL_WIDTH, type Point, type Rect } from '../../render/layout';
+import { Tween, easing, motion } from '../../render/motion';
 import { drawPlate, drawToken } from '../../render/skin';
 import { theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
@@ -40,6 +41,9 @@ export class TubeSortView implements MechanismView<TubeSortState> {
 
   private state: TubeSortState | null = null;
   private selected: number | null = null;
+  /** 0..1: how far the selected tube has risen, eased by the tween. */
+  private lift = 0;
+  private liftTween: Tween | null = null;
   private hits: { readonly rect: Rect; readonly tube: number }[] = [];
   private geo: Geometry = { tubesTop: 400, tubeHeight: 160, columns: 4 };
 
@@ -69,6 +73,7 @@ export class TubeSortView implements MechanismView<TubeSortState> {
 
   tick(dtMs: number): void {
     this.bursts.update(dtMs);
+    this.liftTween?.update(dtMs);
   }
 
   handlePointer(point: Point): void {
@@ -84,11 +89,12 @@ export class TubeSortView implements MechanismView<TubeSortState> {
 
       if (this.selected === null) {
         this.selected = target.tube;
-        this.redraw();
+        this.startLift();
         return;
       }
 
       if (this.selected === target.tube) {
+        this.clearLift();
         this.selected = null;
         this.redraw();
         return;
@@ -97,6 +103,7 @@ export class TubeSortView implements MechanismView<TubeSortState> {
       const legal = poursFrom(state, this.selected).some((option) => option.to === target.tube);
       if (legal) {
         const move: Move = { kind: 'pour', from: this.selected, to: target.tube };
+        this.clearLift();
         this.selected = null;
         this.host.play(move);
         return;
@@ -108,9 +115,30 @@ export class TubeSortView implements MechanismView<TubeSortState> {
       this.host.shake(4);
       this.bursts.spawn(point.x, point.y, theme.danger, 8);
       this.selected = target.tube;
-      this.redraw();
+      this.startLift();
       return;
     }
+  }
+
+  /** The selected tube rises with easing instead of snapping up. */
+  private startLift(): void {
+    this.lift = 0;
+    this.liftTween = new Tween({
+      duration: motion.fast,
+      easing: easing.out,
+      onUpdate: (v) => {
+        this.lift = v;
+        this.redraw();
+      },
+      onComplete: () => {
+        this.liftTween = null;
+      },
+    });
+  }
+
+  private clearLift(): void {
+    this.liftTween = null;
+    this.lift = 0;
   }
 
   private blockHeight(): number {
@@ -156,20 +184,22 @@ export class TubeSortView implements MechanismView<TubeSortState> {
     state.tubes.forEach((tube, index) => {
       const rect = this.tubeRect(index);
       const isSelected = this.selected === index;
+      // The lifted tube eases upward; the hit area stays where it was.
+      const lift = isSelected ? 6 * this.lift : 0;
       this.hits.push({ rect, tube: index });
 
-      drawPlate(this.tubesGraphic, rect, 26, {
+      drawPlate(this.tubesGraphic, { ...rect, y: rect.y - lift }, 26, {
         alpha: 0.9,
         edge: isSelected ? theme.accent : theme.panelEdge,
       });
       if (isSelected) {
         this.tubesGraphic
-          .roundRect(rect.x, rect.y, rect.width, rect.height, 26)
+          .roundRect(rect.x, rect.y - lift, rect.width, rect.height, 26)
           .stroke({ width: 5, color: theme.accent, alignment: 1 });
       }
 
       tube.forEach((layer, layerIndex) => {
-        const y = rect.y + rect.height - 9 - (layerIndex + 1) * LAYER_HEIGHT;
+        const y = rect.y - lift + rect.height - 9 - (layerIndex + 1) * LAYER_HEIGHT;
         drawToken(
           this.tubesGraphic,
           { x: rect.x + 9, y, width: rect.width - 18, height: LAYER_HEIGHT - 2 },
@@ -182,8 +212,8 @@ export class TubeSortView implements MechanismView<TubeSortState> {
       // A lifted tube reads better with its layers nudged up.
       if (isSelected && tube.length > 0) {
         this.tubesGraphic
-          .roundRect(rect.x + 9, rect.y + 6, rect.width - 18, 8, 4)
-          .fill({ color: theme.accent, alpha: 0.9 });
+          .roundRect(rect.x + 9, rect.y - lift + 6, rect.width - 18, 8, 4)
+          .fill({ color: theme.accent, alpha: 0.9 * this.lift });
       }
     });
 
