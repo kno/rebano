@@ -41,6 +41,51 @@ export function drawShadow(
   }
 }
 
+/**
+ * A soft emitted glow built from stacked translucent discs: the core stacks up
+ * to near-full alpha, the rim falls off smoothly. No filter pass, so it behaves
+ * like the rest of the vocabulary on any device.
+ */
+export function drawGlow(
+  graphics: Graphics,
+  x: number,
+  y: number,
+  radius: number,
+  color: number,
+  alpha = 1,
+): void {
+  const layers = 6;
+  for (let layer = layers; layer >= 1; layer -= 1) {
+    const t = layer / layers;
+    graphics.circle(x, y, radius * t).fill({
+      color,
+      alpha: alpha * (0.3 * (1 - t) * (1 - t) + 0.02),
+    });
+  }
+}
+
+/**
+ * The lit-from-above signature: a bright rim line along the top inside edge
+ * and a cool fill line along the bottom. Applied to plates, buttons and tokens
+ * so every solid in the game catches the same key light.
+ */
+export function drawLitEdges(
+  graphics: Graphics,
+  rect: Rect,
+  radius: number,
+  rimAlpha = 0.28,
+): void {
+  const inset = Math.min(radius, rect.width / 2, rect.height / 2);
+  graphics
+    .moveTo(rect.x + inset, rect.y + 1.5)
+    .lineTo(rect.x + rect.width - inset, rect.y + 1.5)
+    .stroke({ width: 2, color: theme.rimLight, alpha: rimAlpha });
+  graphics
+    .moveTo(rect.x + inset, rect.y + rect.height - 1.5)
+    .lineTo(rect.x + rect.width - inset, rect.y + rect.height - 1.5)
+    .stroke({ width: 2, color: theme.fillLight, alpha: 0.35 });
+}
+
 export interface TokenOptions {
   /** 0..1: how much light sits on the top face. */
   readonly gloss?: number;
@@ -83,6 +128,10 @@ export function drawToken(
     graphics
       .roundRect(inner.x, inner.y, inner.width, inner.height * 0.3, radius * 0.6)
       .fill({ color: 0xffffff, alpha: 0.16 * gloss });
+    // Specular: one small bright dot on the top-left face sells the gloss.
+    graphics
+      .circle(rect.x + rect.width * 0.32, rect.y + rect.height * 0.26, Math.max(2, rect.width * 0.055))
+      .fill({ color: 0xffffff, alpha: 0.35 * gloss });
   }
 
   // The bevel is drawn inside the rect: a stroke outside would grow past the
@@ -140,6 +189,7 @@ export function drawPlate(
       color: options.edge ?? (glass ? mix(theme.ink, theme.accent, 0.4) : theme.panelEdge),
       alignment: 1,
     });
+  drawLitEdges(graphics, rect, radius, glass ? 0.4 : 0.22);
 }
 
 export interface ButtonOptions {
@@ -174,4 +224,5 @@ export function drawButton(
   graphics
     .roundRect(face.x, face.y, face.width, face.height, radius)
     .stroke({ width: 3, color: shade(body, 1.35), alignment: 1 });
+  drawLitEdges(graphics, face, radius, disabled ? 0.1 : 0.35);
 }

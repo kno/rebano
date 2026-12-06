@@ -25,6 +25,12 @@ export const theme = {
   tileInk: 0x1a1428,
   /** Ant bodies. */
   creature: 0x120e1c,
+  /** Additive light: glow cores, halos and sheens read as emitted light. */
+  glow: 0xffffff,
+  /** Rim light: top edges catch the key light. */
+  rimLight: 0xd9cdff,
+  /** Fill light: bottom edges bounce the cool ambient back up. */
+  fillLight: 0x463a75,
   // No "ui-rounded": it is a CSS keyword, not a family, and canvas font strings
   // that fail to parse are dropped, which is how text ends up measuring with a
   // different face than it renders with.
