@@ -53,7 +53,7 @@ a mute toggle persisted in storage. No music.
   lift. commit: 26d367e
 - T5 — S6 — packaging: favicon/manifest, splash, error banner, dev-only
   `?level=`. commit: 1b2dabd
-- T6 — S7 — audio: WebAudio SFX, mute toggle, persistence. commit: pending
+- T6 — S7 — audio: WebAudio SFX, mute toggle, persistence. commit: a22cea0
 
 ## Log
 
@@ -68,3 +68,11 @@ L3 (user): "adelante con ello"
 
 L4 (user decision): direction "1 — Lumen (óptica/prisma)" (Route A). Real name
 to be decided after the direction is executed; "Prism Shift" kept meanwhile.
+
+L5 (agent decision, T3): a pressed sink on valid taps is unobservable because
+move resolution is synchronous (host.play redraws immediately); the
+illegal-tap flash (shake + red burst) covers the missing affordance.
+
+L6 (agent, close): all six tasks executed and verified (typecheck, 70/70
+tests, build per task). Manual play-through of the new motion and audio is
+still pending `npm run dev`, as with the previous feature.
