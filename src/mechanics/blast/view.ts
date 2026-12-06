@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { GameEvent, Move } from '../../core/types';
+import { HintBar } from '../../render/hint';
 import { BurstLayer } from '../../render/juice';
 import { contains, type Point, type Rect } from '../../render/layout';
 import { LOGICAL_WIDTH } from '../../render/layout';
@@ -13,6 +14,7 @@ const BOARD_TOP = 220;
 const DOCK_Y = 768;
 const BOARD_BOTTOM = DOCK_Y - 28;
 const RACK_TOP = 848;
+const HINT_Y = 798;
 const RACK_COLUMNS = 5;
 const RACK_TILE = 84;
 const RACK_GAP = 12;
@@ -33,6 +35,7 @@ export class BlastView implements MechanismView<BlastState> {
   private readonly boardGraphic = new Graphics();
   private readonly rackGraphic = new Graphics();
   private readonly bursts = new BurstLayer();
+  private readonly hint = new HintBar();
 
   private state: BlastState | null = null;
   private hits: HitTarget[] = [];
@@ -40,11 +43,19 @@ export class BlastView implements MechanismView<BlastState> {
   private trackTop = BOARD_TOP;
 
   constructor(private readonly host: ViewHost) {
-    this.container.addChild(this.bursts.container, this.dockGraphic, this.boardGraphic, this.rackGraphic);
+    this.container.addChild(
+      this.bursts.container,
+      this.dockGraphic,
+      this.boardGraphic,
+      this.rackGraphic,
+      this.hint.container,
+    );
     this.dockGraphic.eventMode = 'none';
     this.boardGraphic.eventMode = 'none';
     this.rackGraphic.eventMode = 'none';
     this.bursts.container.eventMode = 'none';
+    this.hint.place(HINT_Y);
+    this.hint.set('Tap a shooter — it aims at the column it clears best');
   }
 
   private get tileSize(): number {
@@ -100,9 +111,11 @@ export class BlastView implements MechanismView<BlastState> {
 
       // One tap is the whole move: the shooter aims itself at the column where
       // it breaks the most tiles. A shooter with no target is not spent, and
-      // the shake tells the player why nothing happened.
+      // the shake plus a red flash at the tap tell the player why nothing
+      // happened — the same illegal-action feedback every mechanic shares.
       if (findLaunchTarget(state, target.index) === null) {
         this.host.shake(6);
+        this.bursts.spawn(point.x, point.y, theme.danger, 8);
         return;
       }
 

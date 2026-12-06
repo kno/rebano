@@ -1,5 +1,6 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import type { GameEvent, Move } from '../../core/types';
+import { HintBar } from '../../render/hint';
 import { BurstLayer } from '../../render/juice';
 import { contains, LOGICAL_WIDTH, type Point, type Rect } from '../../render/layout';
 import { drawPlate, drawToken } from '../../render/skin';
@@ -35,16 +36,7 @@ export class TubeSortView implements MechanismView<TubeSortState> {
 
   private readonly tubesGraphic = new Graphics();
   private readonly bursts = new BurstLayer();
-  private readonly hintText = new Text({
-    text: 'Tap a tube, then tap where to pour',
-    style: {
-      fontFamily: theme.font,
-      fontSize: 24,
-      fontWeight: '600',
-      fill: theme.inkMuted,
-      padding: theme.textPadding,
-    },
-  });
+  private readonly hint = new HintBar();
 
   private state: TubeSortState | null = null;
   private selected: number | null = null;
@@ -52,8 +44,7 @@ export class TubeSortView implements MechanismView<TubeSortState> {
   private geo: Geometry = { tubesTop: 400, tubeHeight: 160, columns: 4 };
 
   constructor(private readonly host: ViewHost) {
-    this.hintText.anchor.set(0.5, 0);
-    this.container.addChild(this.bursts.container, this.tubesGraphic, this.hintText);
+    this.container.addChild(this.bursts.container, this.tubesGraphic, this.hint.container);
     for (const child of this.container.children) {
       child.eventMode = 'none';
     }
@@ -62,7 +53,7 @@ export class TubeSortView implements MechanismView<TubeSortState> {
   sync(state: TubeSortState, events: readonly GameEvent[]): void {
     this.state = state;
     this.geo = this.computeGeometry(state);
-    this.hintText.position.set(LOGICAL_WIDTH / 2, this.geo.tubesTop + this.blockHeight() + 44);
+    this.hint.place(this.geo.tubesTop + this.blockHeight() + 44);
     this.redraw();
 
     for (const event of events) {
@@ -111,7 +102,11 @@ export class TubeSortView implements MechanismView<TubeSortState> {
         return;
       }
 
-      // Not a legal destination: treat the tap as picking a different source.
+      // Not a legal destination: the shared illegal-action feedback first
+      // (shake plus a red flash where the finger landed), then the tap is
+      // treated as picking a different source.
+      this.host.shake(4);
+      this.bursts.spawn(point.x, point.y, theme.danger, 8);
       this.selected = target.tube;
       this.redraw();
       return;
@@ -192,8 +187,9 @@ export class TubeSortView implements MechanismView<TubeSortState> {
       }
     });
 
-    this.hintText.text =
-      this.selected === null ? 'Tap a tube, then tap where to pour' : 'Now tap the destination tube';
+    this.hint.set(
+      this.selected === null ? 'Tap a tube, then tap where to pour' : 'Now tap the destination tube',
+    );
   }
 
   destroy(): void {

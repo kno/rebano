@@ -508,6 +508,7 @@ export function generateAntsLevel(seed: number, config: AntsConfig = {}): AntsSt
 export const antsMechanic: Mechanic<AntsState> = {
   id: 'ants',
   title: 'Light Motes',
+  copy: { unit: 'motes', wonTitle: 'CRYSTAL BUILT', lostTitle: 'COLONY STALLED' },
 
   create(config, rng) {
     return generateAntsState(rng, (config ?? {}) as AntsConfig);

@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { GameEvent, Move } from '../../core/types';
+import { HintBar } from '../../render/hint';
 import { BurstLayer } from '../../render/juice';
 import { contains, LOGICAL_WIDTH, type Point, type Rect } from '../../render/layout';
 import { drawPlate } from '../../render/skin';
@@ -36,6 +37,7 @@ export class AntsView implements MechanismView<AntsState> {
   private readonly boxGraphic = new Graphics();
   private readonly antGraphic = new Graphics();
   private readonly bursts = new BurstLayer();
+  private readonly hint = new HintBar();
   private readonly boxLabels = new Map<number, Text>();
   private readonly workerLabels = new Map<number, Text>();
   private readonly footer: Text;
@@ -66,6 +68,7 @@ export class AntsView implements MechanismView<AntsState> {
       this.boxGraphic,
       this.antGraphic,
       this.footer,
+      this.hint.container,
     );
     for (const child of this.container.children) {
       child.eventMode = 'none';
@@ -79,6 +82,8 @@ export class AntsView implements MechanismView<AntsState> {
     if (first) {
       this.footer.position.set(LOGICAL_WIDTH / 2, this.stackRects[0]!.y + VISIBLE_BOXES * BOX_STEP + 18);
     }
+    this.hint.place(this.stackRects[0]!.y - 30);
+    this.hint.set('Tap a crate to release its motes');
     this.redraw();
 
     for (const event of events) {
@@ -115,7 +120,10 @@ export class AntsView implements MechanismView<AntsState> {
         continue;
       }
       if (!usableStacks(state).includes(index)) {
+        // The shared illegal-action feedback: shake plus a red flash where
+        // the finger landed.
         this.host.shake(5);
+        this.bursts.spawn(point.x, point.y, theme.danger, 8);
         return;
       }
       const move: Move = { kind: 'open-box', stack: index };

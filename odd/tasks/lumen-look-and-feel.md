@@ -46,7 +46,7 @@ a mute toggle persisted in storage. No music.
 - T1 — S1 — design system: `motion.ts` (tween + easing tokens), type scale in
   `theme.ts`, hex cleanup, button states. commit: 3166eff
 - T2 — S2 — Lumen art direction: spectrum palette, glass skin, backdrop, ants
-  light-mote lore. commit: pending
+  light-mote lore. commit: e1b65d4
 - T3 — S3,S4 — coherence: shared HintBar, uniform illegal feedback, pressed
   states, per-mechanic wording. commit: pending
 - T4 — S5 — motion: transitions, animated HUD, victory choreography, tube

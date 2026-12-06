@@ -11,6 +11,16 @@ export type TileColor = (typeof TILE_COLORS)[number];
 
 export type LevelStatus = 'playing' | 'won' | 'lost';
 
+/**
+ * Presentation copy the mechanic owns: the noun for its counted thing and the
+ * end-of-level titles. Words, never rules.
+ */
+export interface MechanicCopy {
+  readonly unit: string;
+  readonly wonTitle: string;
+  readonly lostTitle: string;
+}
+
 export interface Progress {
   readonly done: number;
   readonly total: number;
@@ -49,6 +59,7 @@ export type Rng = () => number;
 export interface Mechanic<S> {
   readonly id: string;
   readonly title: string;
+  readonly copy: MechanicCopy;
   create(config: unknown, rng: Rng): S;
   /** Serializable structural copy, used by tests and save files. */
   snapshot(state: S): Snapshot;

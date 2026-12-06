@@ -1,7 +1,7 @@
 import { Container } from 'pixi.js';
 import { mulberry32 } from '../core/rng';
 import { LevelSession } from '../core/session';
-import type { LevelStatus, Mechanic, Move, Progress } from '../core/types';
+import type { LevelStatus, Mechanic, MechanicCopy, Move, Progress } from '../core/types';
 import { blastMechanic } from '../mechanics/blast/sim';
 import { BlastView } from '../mechanics/blast/view';
 import { tubeSortMechanic } from '../mechanics/tube-sort/sim';
@@ -29,6 +29,7 @@ interface RunningLevel {
   readonly status: LevelStatus;
   readonly progress: Progress;
   readonly title: string;
+  readonly copy: MechanicCopy;
   destroy(): void;
 }
 
@@ -90,6 +91,7 @@ function mountLevel<S>(
       return session.progress;
     },
     title: mechanic.title,
+    copy: mechanic.copy,
     destroy() {
       parent.removeChild(view.container);
       view.destroy();
@@ -237,7 +239,12 @@ export class Play {
 
     this.outcome = status;
     const progress = current.progress;
-    this.overlay.show(status, `${progress.done} / ${progress.total} tiles cleared`);
+    const copy = current.copy;
+    this.overlay.show(
+      status,
+      status === 'won' ? copy.wonTitle : copy.lostTitle,
+      `${progress.done} / ${progress.total} ${copy.unit}`,
+    );
   }
 
   private handlePointer(point: Point): void {

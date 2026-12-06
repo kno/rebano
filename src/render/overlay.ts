@@ -76,8 +76,8 @@ export class StatusOverlay {
     return this.container.visible;
   }
 
-  show(kind: 'won' | 'lost', subtitle: string): void {
-    this.title.text = kind === 'won' ? 'CLEARED' : 'STUCK';
+  show(kind: 'won' | 'lost', title: string, subtitle: string): void {
+    this.title.text = title;
     this.title.style.fill = kind === 'won' ? theme.success : theme.danger;
     this.subtitle.text = subtitle;
 
