@@ -393,10 +393,18 @@ export class Play {
     const status = this.outcome ?? 'lost';
     const progress = current.progress;
     const copy = current.copy;
+    const isFinalWin = status === 'won' && this.levelIndex === LEVELS.length - 1;
     this.overlay.show(
       status,
-      status === 'won' ? copy.wonTitle : copy.lostTitle,
-      `${progress.done} / ${progress.total} ${copy.unit}`,
+      isFinalWin
+        ? 'PRISM COMPLETE'
+        : status === 'won'
+          ? copy.wonTitle
+          : copy.lostTitle,
+      isFinalWin
+        ? `All ${LEVELS.length} levels clear`
+        : `${progress.done} / ${progress.total} ${copy.unit}`,
+      isFinalWin,
     );
   }
 
@@ -439,6 +447,12 @@ export class Play {
       if (action === 'next') {
         const advance = advanceAfter(this.levelIndex, this.outcome ?? 'lost', LEVELS.length);
         saveProgress({ unlocked: advance.unlocked });
+        if (this.outcome === 'won' && advance.nextIndex === this.levelIndex) {
+          // The last level is clear: advanceAfter clamps to the same index,
+          // and there is nothing after it but the menu.
+          this.showMenu();
+          return;
+        }
         this.start(advance.nextIndex);
       }
       return;

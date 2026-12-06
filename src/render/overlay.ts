@@ -20,6 +20,8 @@ export class StatusOverlay {
   private readonly nextLabel: Text;
   private readonly menuLabel: Text;
   private enterTween: Tween | null = null;
+  /** True on the game-completion panel: only one way out, back to the menu. */
+  private final = false;
 
   constructor() {
     const backdrop = new Graphics()
@@ -83,7 +85,8 @@ export class StatusOverlay {
     return this.container.visible;
   }
 
-  show(kind: 'won' | 'lost', title: string, subtitle: string): void {
+  show(kind: 'won' | 'lost', title: string, subtitle: string, final = false): void {
+    this.final = final;
     this.title.text = title;
     this.title.style.fill = kind === 'won' ? theme.success : theme.danger;
     this.subtitle.text = subtitle;
@@ -92,11 +95,14 @@ export class StatusOverlay {
     drawPlate(this.art, PANEL, 44, { glass: true, shadow: 1.2 });
 
     drawButton(this.art, NEXT_BUTTON, 28, kind === 'won' ? theme.accent : theme.danger);
-    drawButton(this.art, MENU_BUTTON, 28, theme.panel);
+    if (!final) {
+      drawButton(this.art, MENU_BUTTON, 28, theme.panel);
+    }
 
-    this.nextLabel.text = kind === 'won' ? 'NEXT' : 'RETRY';
+    this.nextLabel.text = final ? 'MENU' : kind === 'won' ? 'NEXT' : 'RETRY';
     this.nextLabel.position.set(NEXT_BUTTON.x + NEXT_BUTTON.width / 2, NEXT_BUTTON.y + 46);
     this.menuLabel.text = 'MENU';
+    this.menuLabel.visible = !final;
     this.menuLabel.position.set(MENU_BUTTON.x + MENU_BUTTON.width / 2, MENU_BUTTON.y + 46);
     this.container.visible = true;
     this.container.alpha = 0;
@@ -123,7 +129,7 @@ export class StatusOverlay {
     if (contains(NEXT_BUTTON, point)) {
       return 'next';
     }
-    if (contains(MENU_BUTTON, point)) {
+    if (!this.final && contains(MENU_BUTTON, point)) {
       return 'menu';
     }
     return null;
@@ -134,6 +140,7 @@ export class StatusOverlay {
     this.enterTween = null;
     this.container.alpha = 1;
     this.panel.scale.set(1);
+    this.final = false;
   }
 
   destroy(): void {
