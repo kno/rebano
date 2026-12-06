@@ -2,6 +2,7 @@ import type { BeamConfig } from '../mechanics/beam/sim';
 import type { CascadeConfig } from '../mechanics/cascade/sim';
 import type { SlideConfig } from '../mechanics/slide/sim';
 import type { SpectrumConfig } from '../mechanics/spectrum/sim';
+import { generateLevels } from './generator';
 
 /**
  * The level rotation (S1). Each entry names exactly one mechanic, so adding a
@@ -18,7 +19,8 @@ export type LevelSpec =
   | { readonly mechanic: 'cascade'; readonly seed: number; readonly options: CascadeConfig }
   | { readonly mechanic: 'slide'; readonly seed: number; readonly options: SlideConfig };
 
-export const LEVELS: readonly LevelSpec[] = [
+/** Curated intro: one gentle first contact with each mechanic. */
+const CURATED: readonly LevelSpec[] = [
   {
     mechanic: 'beam',
     seed: 101,
@@ -115,4 +117,10 @@ export const LEVELS: readonly LevelSpec[] = [
       ],
     },
   },
+];
+
+/** Curated intro, then the seeded, solvability-verified generated pack. */
+export const LEVELS: readonly LevelSpec[] = [
+  ...CURATED,
+  ...generateLevels(24, 20260207),
 ];
