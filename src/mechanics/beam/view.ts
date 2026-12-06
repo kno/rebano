@@ -3,7 +3,7 @@ import type { GameEvent } from '../../core/types';
 import { HintBar } from '../../render/hint';
 import { BurstLayer } from '../../render/juice';
 import { contains, LOGICAL_HEIGHT, LOGICAL_WIDTH, type Point, type Rect } from '../../render/layout';
-import { drawPlate, drawToken, mix } from '../../render/skin';
+import { drawGlow, drawLitEdges, drawPlate, drawToken, mix } from '../../render/skin';
 import { theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
 import { beamPieceAt, traceBeams, type BeamDir, type BeamState } from './sim';
@@ -15,6 +15,10 @@ const HINT_SPACE = 110;
 /** The laser itself: a teal core under a wider, softer halo. */
 const BEAM_CORE = mix(tileColor.teal, 0xffffff, 0.55);
 const BEAM_GLOW = tileColor.teal;
+/** White-hot filament inside the core: the emission point of the beam. */
+const BEAM_HOT = mix(tileColor.teal, 0xffffff, 0.9);
+/** Warm emission for a soaked target: success green pulled toward amber. */
+const TARGET_WARM = mix(theme.success, tileColor.amber, 0.45);
 
 interface Geometry {
   readonly cell: number;
@@ -42,6 +46,8 @@ export class BeamView implements MechanismView<BeamState> {
 
   private state: BeamState | null = null;
   private geo: Geometry = { cell: 100, originX: 0, originY: 0, boardWidth: 0, boardHeight: 0 };
+  /** Accumulated tick time, in ms: the only source of the idle shimmer. */
+  private timeMs = 0;
 
   constructor(private readonly host: ViewHost) {
     // Order matters: board under beams under sparks under the hint.
@@ -73,6 +79,13 @@ export class BeamView implements MechanismView<BeamState> {
 
   tick(dtMs: number): void {
     this.bursts.update(dtMs);
+    // Idle life: the beams breathe slowly. Deterministic — a sine of the
+    // accumulated tick time, never Math.random — and free once the level
+    // freezes, because play.ts stops ticking a finished board.
+    if (this.state) {
+      this.timeMs += dtMs;
+      this.drawBeams(this.state);
+    }
   }
 
   handlePointer(point: Point): void {
@@ -216,19 +229,26 @@ export class BeamView implements MechanismView<BeamState> {
     }
   }
 
-  /** Targets are rings: dark until a beam soaks them, then they glow. */
+  /** Targets are rings: dim until a beam soaks them, then they glow warm. */
   private drawTarget(column: number, row: number, lit: boolean): void {
     const center = this.cellCenter(column, row);
     const radius = this.geo.cell * 0.3;
     const color = lit ? theme.success : mix(theme.inkMuted, theme.panel, 0.35);
 
+    // Emission, not a painted disc: stacked translucent discs read as the
+    // target soaking up light (lit) or idling faintly (unlit).
     if (lit) {
-      this.board.circle(center.x, center.y, radius * 1.7).fill({ color, alpha: 0.18 });
+      drawGlow(this.board, center.x, center.y, radius * 2.1, TARGET_WARM, 0.7);
+    } else {
+      drawGlow(this.board, center.x, center.y, radius * 1.4, color, 0.08);
     }
     this.board
       .circle(center.x, center.y, radius)
       .stroke({ width: this.geo.cell * 0.09, color });
-    this.board.circle(center.x, center.y, radius * 0.35).fill({ color, alpha: lit ? 0.95 : 0.5 });
+    this.board.circle(center.x, center.y, radius * 0.35).fill({
+      color: lit ? TARGET_WARM : color,
+      alpha: lit ? 0.95 : 0.5,
+    });
   }
 
   /** Emitters are violet tokens with a nozzle stub pointing where they fire. */
@@ -240,9 +260,12 @@ export class BeamView implements MechanismView<BeamState> {
     const stub = DIR_STUB[dir];
     const half = rect.width / 2;
     const nozzle = this.geo.cell * 0.12;
-    this.board
-      .circle(center.x + stub.dx * (half + nozzle * 0.4), center.y + stub.dy * (half + nozzle * 0.4), nozzle)
-      .fill({ color: BEAM_CORE, alpha: 0.95 });
+    const nx = center.x + stub.dx * (half + nozzle * 0.4);
+    const ny = center.y + stub.dy * (half + nozzle * 0.4);
+    // The nozzle is a source: a soft emission halo under the hot tip.
+    drawGlow(this.board, nx, ny, this.geo.cell * 0.26, BEAM_GLOW, 0.5);
+    this.board.circle(nx, ny, nozzle).fill({ color: BEAM_CORE, alpha: 0.95 });
+    this.board.circle(nx, ny, nozzle * 0.45).fill({ color: BEAM_HOT, alpha: 0.95 });
   }
 
   /** Mirrors are diagonal glass bars: '/' or '\' across the cell. */
@@ -256,8 +279,36 @@ export class BeamView implements MechanismView<BeamState> {
     const [ax, ay, bx, by] =
       orient === 0 ? [x0, y1, x1, y0] : [x0, y0, x1, y1];
 
+    // Glass mount: the cell catches the same key light as every solid.
+    drawLitEdges(this.board, rect, this.geo.cell * 0.1, 0.14);
+    // Refraction sheen: a faint glare streak floating beside the bar.
+    const len = Math.hypot(bx - ax, by - ay);
+    const ux = (bx - ax) / len;
+    const uy = (by - ay) / len;
+    // Perpendicular pointing "up" the screen: whichever way y is negative.
+    let px = -uy;
+    let py = ux;
+    if (py > 0) {
+      px = -px;
+      py = -py;
+    }
+    const sheenOffset = this.geo.cell * 0.055;
+    const sheenHalf = len * 0.32;
+    const sx = (ax + bx) / 2 + px * sheenOffset;
+    const sy = (ay + by) / 2 + py * sheenOffset;
+    this.board
+      .moveTo(sx - ux * sheenHalf, sy - uy * sheenHalf)
+      .lineTo(sx + ux * sheenHalf, sy + uy * sheenHalf)
+      .stroke({ width: this.geo.cell * 0.02, color: 0xffffff, alpha: 0.18, cap: 'round' });
+
     this.board.moveTo(ax, ay).lineTo(bx, by).stroke({ width: this.geo.cell * 0.18, color: theme.shadow, alpha: 0.5 });
     this.board.moveTo(ax, ay).lineTo(bx, by).stroke({ width: this.geo.cell * 0.12, color: mix(theme.ink, tileColor.sky, 0.4), alpha: 0.95 });
+    // Rim-lit face: the upward-facing side of the glass catches the key light.
+    const rimOffset = this.geo.cell * 0.045;
+    this.board
+      .moveTo(ax + px * rimOffset, ay + py * rimOffset)
+      .lineTo(bx + px * rimOffset, by + py * rimOffset)
+      .stroke({ width: this.geo.cell * 0.03, color: theme.rimLight, alpha: 0.55, cap: 'round' });
     this.board.moveTo(ax, ay).lineTo(bx, by).stroke({ width: this.geo.cell * 0.04, color: 0xffffff, alpha: 0.9 });
   }
 
@@ -274,24 +325,51 @@ export class BeamView implements MechanismView<BeamState> {
     this.board
       .poly([cx, cy - r, cx + r * 0.9, cy + r * 0.75, cx - r * 0.9, cy + r * 0.75])
       .stroke({ width: this.geo.cell * 0.05, color: mix(theme.ink, tileColor.sky, 0.5), alignment: 0 });
+    // Rim-lit faces: the two upper edges of the prism catch the key light.
+    this.board
+      .moveTo(cx, cy - r)
+      .lineTo(cx + r * 0.9, cy + r * 0.75)
+      .stroke({ width: this.geo.cell * 0.03, color: theme.rimLight, alpha: 0.5 });
+    this.board
+      .moveTo(cx, cy - r)
+      .lineTo(cx - r * 0.9, cy + r * 0.75)
+      .stroke({ width: this.geo.cell * 0.03, color: theme.rimLight, alpha: 0.5 });
+    // Refraction sheen: a sliver of light caught inside the glass.
+    this.board
+      .poly([cx, cy - r * 0.72, cx + r * 0.42, cy + r * 0.3, cx - r * 0.42, cy + r * 0.3])
+      .fill({ color: 0xffffff, alpha: 0.07 });
     this.board.circle(cx, cy, r * 0.18).fill({ color: 0xffffff, alpha: 0.85 });
   }
 
-  /** The beams themselves: a wide halo under a bright core, per traceBeams. */
+  /** Idle shimmer for one beam: 0..1, a deterministic sine of the tick clock. */
+  private shimmer(segIndex: number): number {
+    return 0.5 + 0.5 * Math.sin(this.timeMs * 0.0018 + segIndex * 1.7);
+  }
+
+  /**
+   * The beams themselves: emitted light, per traceBeams. Layered alpha
+   * strokes stack a wide soft halo, a mid glow, the bright core and a
+   * white-hot filament; bends bloom with small emission discs.
+   */
   private drawBeams(state: BeamState): void {
     this.beams.clear();
     const { segments } = traceBeams(state);
 
     const core = this.geo.cell * 0.07;
-    for (const segment of segments) {
+    segments.forEach((segment, segIndex) => {
       if (segment.length < 2) {
-        continue;
+        return;
       }
-      // Two passes per beam: a soft halo first, the bright core on top.
-      for (const pass of [
-        { width: core * 3.2, color: BEAM_GLOW, alpha: 0.22 },
+      const shimmer = this.shimmer(segIndex);
+      // Outer-to-inner: each pass is narrower and brighter than the last.
+      const passes = [
+        { width: core * 4.8, color: BEAM_GLOW, alpha: 0.08 + shimmer * 0.05 },
+        { width: core * 2.6, color: BEAM_GLOW, alpha: 0.18 + shimmer * 0.08 },
+        { width: core * 1.4, color: BEAM_CORE, alpha: 0.55 },
         { width: core, color: BEAM_CORE, alpha: 0.95 },
-      ]) {
+        { width: core * 0.4, color: BEAM_HOT, alpha: 0.7 + shimmer * 0.25 },
+      ];
+      for (const pass of passes) {
         for (let index = 1; index < segment.length; index += 1) {
           const from = this.cellCenter(segment[index - 1]!.x, segment[index - 1]!.y);
           const to = this.cellCenter(segment[index]!.x, segment[index]!.y);
@@ -301,6 +379,11 @@ export class BeamView implements MechanismView<BeamState> {
             .stroke({ width: pass.width, color: pass.color, alpha: pass.alpha, cap: 'round', join: 'round' });
         }
       }
-    }
+      // Where the light turns (mirrors, splits) it blooms a little.
+      for (let index = 1; index < segment.length - 1; index += 1) {
+        const bend = this.cellCenter(segment[index]!.x, segment[index]!.y);
+        drawGlow(this.beams, bend.x, bend.y, this.geo.cell * 0.22, BEAM_GLOW, 0.3 + shimmer * 0.18);
+      }
+    });
   }
 }
