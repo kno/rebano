@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { difficultyOf, generateLevels, isLevelSolvable } from '../../src/game/generator';
+import {
+  difficultyOf,
+  generateLevels,
+  isLevelSolvable,
+  levelSolution,
+  slideSolutionDepth,
+  solutionsAreTight,
+} from '../../src/game/generator';
 import { createBeamState } from '../../src/mechanics/beam/sim';
 import { createSpectrumState } from '../../src/mechanics/spectrum/sim';
 import { cascadeMechanic } from '../../src/mechanics/cascade/sim';
@@ -8,13 +15,18 @@ import { mulberry32 } from '../../src/core/rng';
 import type { LevelSpec } from '../../src/game/levels';
 
 /**
- * The generator contract (T1, S1): deterministic, rotating, difficulty
- * ramping, and solvable. Solvability is verified through the generator's own
- * exported `isLevelSolvable` — the same code path the generator ran before
- * accepting each level — never through a copy of it.
+ * The generator contract (T4 of odd/tasks/content-and-visuals-v2.md, S1;
+ * originally T1): deterministic, rotating, difficulty ramping, solvable, and
+ * genuinely interesting — tight solutions, decoys, mixed-colour targets,
+ * deep slide boards, tall late cascades. Solvability, necessity and solution
+ * details all go through the generator's own exported verification paths
+ * (`isLevelSolvable`, `levelSolution`, `solutionsAreTight`,
+ * `slideSolutionDepth`) — never through a copy of them.
  */
 
 const SEEDS = [1, 7, 42, 123, 2024, 987654321];
+/** A smaller seed set for the heavier per-level interest assertions. */
+const INTEREST_SEEDS = [1, 42, 2024];
 const MECHANICS = ['beam', 'cascade', 'slide', 'spectrum'] as const;
 
 function cellKey(row: number, column: number): string {
@@ -35,6 +47,32 @@ function expectCellsAreValid(
     expect(cell.column).toBeGreaterThanOrEqual(0);
     expect(cell.column).toBeLessThan(width);
   }
+}
+
+type BeamLikeSpec = Extract<LevelSpec, { mechanic: 'beam' | 'spectrum' }>;
+type SpectrumSpec = Extract<LevelSpec, { mechanic: 'spectrum' }>;
+type SlideSpec = Extract<LevelSpec, { mechanic: 'slide' }>;
+
+function isBeamLike(spec: LevelSpec): spec is BeamLikeSpec {
+  return spec.mechanic === 'beam' || spec.mechanic === 'spectrum';
+}
+
+/**
+ * Pieces on the constructive solution route, per the generator's own
+ * solution trace: pieces whose cell the solution beams travel through.
+ * Everything else is a decoy.
+ */
+function solutionPieceCount(spec: BeamLikeSpec): number {
+  const solution = levelSolution(spec);
+  expect(solution, 'level must have a solution').not.toBeNull();
+  const route = new Set(solution!.routeCells);
+  return spec.options.pieces.filter((piece) =>
+    route.has(cellKey(piece.row, piece.column)),
+  ).length;
+}
+
+function decoyCount(spec: BeamLikeSpec): number {
+  return spec.options.pieces.length - solutionPieceCount(spec);
 }
 
 describe('generateLevels determinism', () => {
@@ -116,17 +154,189 @@ describe('generateLevels difficulty ramp', () => {
     }
   });
 
-  it('early levels stay near the curated pack, later ones grow', () => {
-    // The curated pack opens with a 1-piece/1-target beam and a 3-prism slide.
-    const levels = generateLevels(24, 42);
-    const beam = levels.find((spec) => spec.mechanic === 'beam')!;
-    expect(difficultyOf(beam)).toBeLessThanOrEqual(3);
-    const slide = levels.find((spec) => spec.mechanic === 'slide')!;
-    expect(difficultyOf(slide)).toBeLessThanOrEqual(3);
-    const lastSlide = levels
-      .filter((spec) => spec.mechanic === 'slide')
-      .at(-1)!;
-    expect(difficultyOf(lastSlide)).toBeGreaterThanOrEqual(difficultyOf(slide));
+  it('the pack no longer opens at curated difficulty and keeps growing', () => {
+    // The curated intro opens with a 1-piece/1-target beam; the generated
+    // pack must start harder (criterion 7) and still grow within a mechanic.
+    for (const seed of SEEDS) {
+      const levels = generateLevels(24, seed);
+      const first = levels[0]!;
+      if (isBeamLike(first)) {
+        expect(
+          solutionPieceCount(first),
+          `seed ${seed}: index 1 opens too simple`,
+        ).toBeGreaterThanOrEqual(2);
+      }
+      const beamSeries = levels.filter((spec) => spec.mechanic === 'beam').map(difficultyOf);
+      expect(beamSeries.at(-1)!).toBeGreaterThanOrEqual(beamSeries[0]!);
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Interest criteria (T4)                                              */
+/* ------------------------------------------------------------------ */
+
+describe('necessity — every solution piece matters (criterion 1)', () => {
+  it('beam and spectrum solutions are tight: no slack, no decoy in the route', () => {
+    for (const seed of INTEREST_SEEDS) {
+      generateLevels(24, seed).forEach((spec, index) => {
+        if (!isBeamLike(spec)) {
+          return;
+        }
+        // levelSolution is the generator's own enumeration; it must find one.
+        expect(levelSolution(spec), `seed ${seed} level ${index}`).not.toBeNull();
+        // solutionsAreTight flips each route piece from the verified
+        // solution and demands the level stops solving — the same gate the
+        // generator ran before accepting the level.
+        expect(
+          solutionsAreTight(spec),
+          `seed ${seed} level ${index} (${spec.mechanic}) has slack`,
+        ).toBe(true);
+      });
+    }
+  });
+});
+
+describe('piece ramp (criterion 2)', () => {
+  it('solution pieces grow 2-3, 3-5, 5-6 across the pack', () => {
+    for (const seed of INTEREST_SEEDS) {
+      generateLevels(24, seed).forEach((spec, index) => {
+        if (!isBeamLike(spec)) {
+          return;
+        }
+        const pieces = solutionPieceCount(spec);
+        const position = index + 1;
+        const label = `seed ${seed} level ${position} (${spec.mechanic})`;
+        if (position <= 8) {
+          expect(pieces, label).toBeGreaterThanOrEqual(2);
+          expect(pieces, label).toBeLessThanOrEqual(3);
+        } else if (position <= 16) {
+          expect(pieces, label).toBeGreaterThanOrEqual(3);
+          expect(pieces, label).toBeLessThanOrEqual(5);
+        } else {
+          expect(pieces, label).toBeGreaterThanOrEqual(5);
+          expect(pieces, label).toBeLessThanOrEqual(6);
+        }
+      });
+    }
+  });
+});
+
+describe('decoys (criterion 3)', () => {
+  it('levels from index 9 carry decoys, scaling with position', () => {
+    for (const seed of INTEREST_SEEDS) {
+      generateLevels(24, seed).forEach((spec, index) => {
+        if (!isBeamLike(spec)) {
+          return;
+        }
+        const position = index + 1;
+        if (position < 9) {
+          return;
+        }
+        // Decoys sit off the constructive solution route (they may reflect
+        // stray beams — that misdirection is the point).
+        expect(
+          decoyCount(spec),
+          `seed ${seed} level ${position} (${spec.mechanic}) has no decoy`,
+        ).toBeGreaterThanOrEqual(Math.max(1, Math.floor(position / 8)));
+      });
+    }
+  });
+});
+
+describe('spectrum mixing (criterion 4)', () => {
+  it('at least half of the late spectrum levels mix colours and deploy splits', () => {
+    for (const seed of INTEREST_SEEDS) {
+      const levels = generateLevels(24, seed);
+      const late = levels.filter(
+        (spec, index): spec is SpectrumSpec =>
+          spec.mechanic === 'spectrum' && index + 1 >= 9 && index + 1 <= 24,
+      );
+      expect(late.length).toBeGreaterThan(0);
+      const mixed = late.filter(
+        (spec): spec is SpectrumSpec =>
+          spec.options.targets.some((target) => new Set(target.wants).size >= 2),
+      );
+      expect(
+        mixed.length,
+        `seed ${seed}: only ${mixed.length}/${late.length} late spectrum levels mix`,
+      ).toBeGreaterThanOrEqual(Math.ceil(late.length / 2));
+      for (const spec of mixed) {
+        // The sim supports split prisms; mixed levels must actually use one.
+        expect(spec.options.pieces.some((piece) => piece.kind === 'split')).toBe(true);
+      }
+    }
+  });
+});
+
+describe('slide depth (criterion 5)', () => {
+  it('prisms ramp 4→7 and BFS solutions stay deep', () => {
+    for (const seed of INTEREST_SEEDS) {
+      const levels = generateLevels(24, seed);
+      const slides = levels
+        .map((spec, index) => ({ spec, index }))
+        .filter(
+          (entry): entry is { spec: SlideSpec; index: number } =>
+            entry.spec.mechanic === 'slide',
+        );
+      expect(slides.length).toBeGreaterThan(0);
+      expect(slides[0]!.spec.options.pieces.length).toBe(4);
+      expect(slides.at(-1)!.spec.options.pieces.length).toBe(7);
+      for (const { spec, index } of slides) {
+        const depth = slideSolutionDepth(spec.options);
+        expect(depth, `seed ${seed} level ${index + 1} slide is unsolvable`).not.toBeNull();
+        const position = index + 1;
+        if (position >= 9 && position <= 16) {
+          expect(depth!, `seed ${seed} level ${position} slide is too shallow`).toBeGreaterThanOrEqual(3);
+        }
+        if (position >= 17) {
+          expect(depth!, `seed ${seed} level ${position} slide is too shallow`).toBeGreaterThanOrEqual(5);
+        }
+      }
+    }
+  });
+});
+
+describe('cascade depth (criterion 6)', () => {
+  it('late cascade levels are tall and demand deep fusions', () => {
+    for (const seed of INTEREST_SEEDS) {
+      generateLevels(24, seed).forEach((spec, index) => {
+        if (spec.mechanic !== 'cascade' || index + 1 < 17) {
+          return;
+        }
+        expect(spec.options.tiers, `seed ${seed} level ${index + 1}`).toBeGreaterThanOrEqual(5);
+        expect(spec.options.height, `seed ${seed} level ${index + 1}`).toBeGreaterThanOrEqual(8);
+      });
+    }
+  });
+});
+
+describe('ramp start (criterion 7)', () => {
+  it('generated index 1 already satisfies necessity with ≥2 solution pieces', () => {
+    for (const seed of INTEREST_SEEDS) {
+      const first = generateLevels(24, seed)[0]!;
+      if (!isBeamLike(first)) {
+        continue; // rotation may open on cascade/slide; necessity is beam/spectrum-only
+      }
+      expect(
+        solutionPieceCount(first),
+        `seed ${seed}: index 1 opens too simple`,
+      ).toBeGreaterThanOrEqual(2);
+      expect(solutionsAreTight(first), `seed ${seed}: index 1 is not tight`).toBe(true);
+    }
+  });
+});
+
+describe('generation performance (criterion 8)', () => {
+  it('the full 24-level pack generates fast across seeds', () => {
+    const start = performance.now();
+    for (const seed of [1, 42, 2024]) {
+      expect(generateLevels(24, seed)).toHaveLength(24);
+    }
+    const elapsed = performance.now() - start;
+    // The criterion is "well under ~10 seconds"; this bound is far tighter
+    // and still leaves headroom for slow machines.
+    expect(elapsed).toBeLessThan(5000);
   });
 });
 
@@ -144,7 +354,8 @@ describe('generateLevels structural validity', () => {
             const state = createBeamState(spec.options);
             expect(state.width).toBeGreaterThanOrEqual(1);
             expect(state.height).toBeGreaterThanOrEqual(1);
-            expect(spec.options.pieces.length).toBeLessThanOrEqual(6);
+            // Up to 6 solution pieces plus up to 3 decoys (criterion 2/3).
+            expect(spec.options.pieces.length).toBeLessThanOrEqual(9);
             expect(spec.options.targets.length).toBeGreaterThan(0);
             expectCellsAreValid(
               [
@@ -162,7 +373,7 @@ describe('generateLevels structural validity', () => {
             const state = createSpectrumState(spec.options);
             expect(state.width).toBeGreaterThanOrEqual(1);
             expect(state.height).toBeGreaterThanOrEqual(1);
-            expect(spec.options.pieces.length).toBeLessThanOrEqual(6);
+            expect(spec.options.pieces.length).toBeLessThanOrEqual(9);
             expect(spec.options.targets.length).toBeGreaterThan(0);
             for (const target of spec.options.targets) {
               expect(target.wants.length).toBeGreaterThan(0);

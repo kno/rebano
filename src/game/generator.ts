@@ -1,8 +1,12 @@
 import { mulberry32, pick, randInt, shuffle } from '../core/rng';
 import type { Rng } from '../core/types';
-import { allTargetsLit, createBeamState } from '../mechanics/beam/sim';
+import { allTargetsLit, createBeamState, traceBeams as traceBeamBeams } from '../mechanics/beam/sim';
 import type { BeamConfig, BeamDir } from '../mechanics/beam/sim';
-import { allTargetsSatisfied, createSpectrumState } from '../mechanics/spectrum/sim';
+import {
+  allTargetsSatisfied,
+  createSpectrumState,
+  traceBeams as traceSpectrumBeams,
+} from '../mechanics/spectrum/sim';
 import type { SpectrumColor, SpectrumConfig } from '../mechanics/spectrum/sim';
 import { cascadeMechanic } from '../mechanics/cascade/sim';
 import type { CascadeConfig } from '../mechanics/cascade/sim';
@@ -11,14 +15,34 @@ import type { SlideConfig, SlideDir, SlideState } from '../mechanics/slide/sim';
 import type { LevelSpec } from './levels';
 
 /**
- * The seeded level generator (T1 of odd/tasks/content-and-visuals-v2.md, S1).
+ * The seeded level generator (T4 of odd/tasks/content-and-visuals-v2.md, S1;
+ * originally T1).
  *
  * `generateLevels(count, seed)` produces a deterministic pack with a
- * difficulty ramp: identical (count, seed) always rebuilds the identical
- * pack, the same mechanic never appears twice in a row, and every level is
- * proven solvable with its own mechanic's verification code path before it
- * is accepted. Unsolved or unverifiable candidates are redrawn from the same
- * seeded stream, up to a hard attempt cap per level.
+ * difficulty ramp and verifiable interest: identical (count, seed) always
+ * rebuilds the identical pack, the same mechanic never appears twice in a
+ * row, and every level is proven solvable with its own mechanic's
+ * verification code path before it is accepted. Unsolved or unverifiable
+ * candidates are redrawn from the same seeded stream, up to a hard attempt
+ * cap per level.
+ *
+ * Interest criteria the generator enforces (each asserted in
+ * test/game/generator.test.ts):
+ *
+ * 1. Necessity — every beam/spectrum solution is tight: flipping any one
+ *    piece of the solution route breaks the level. Decoys are exempt.
+ * 2. Piece ramp — solution pieces grow 2-3 (indices 1-8), 3-5 (9-16),
+ *    5-6 (17-24), so brute-force verification stays cheap.
+ * 3. Decoys — from index 9 on, every beam/spectrum level carries at least
+ *    floor(index/8) decoy pieces, placed off the solution route to misdirect.
+ * 4. Spectrum mixing — at least half of the spectrum levels in indices 9-24
+ *    have a target whose wants span ≥2 distinct colours, fed by converging
+ *    emitters, and carry a split prism.
+ * 5. Slide depth — prisms ramp 4→7 across the pack; the BFS solution depth
+ *    is exported (`slideSolutionDepth`) so tests can assert it.
+ * 6. Cascade — late indices (17-24) demand tiers ≥5 on height ≥8 boards.
+ * 7. Ramp start — index 1 already satisfies necessity with ≥2 solution
+ *    pieces; the pack no longer opens at curated difficulty.
  *
  * The difficulty metric is per mechanic (beam/spectrum: pieces + targets,
  * slide: pieces, cascade: width * height * tiers) and is non-decreasing
@@ -35,6 +59,7 @@ const MAX_CASCADE_DROPS = 400;
 
 const SPECTRUM_COLORS: readonly SpectrumColor[] = ['red', 'green', 'blue'];
 const SLIDE_DIRS: readonly SlideDir[] = ['left', 'right', 'up', 'down'];
+const DIRS4: readonly Dir[] = ['up', 'down', 'left', 'right'];
 
 /** Beam and spectrum share the same direction vocabulary. */
 type Dir = BeamDir;
@@ -92,13 +117,37 @@ export function generateLevels(count: number, seed: number): readonly LevelSpec[
   // distinct, including the wrap from the last entry to the first.
   const order = shuffle<LevelSpec['mechanic']>(['beam', 'spectrum', 'cascade', 'slide'], rng);
 
+  // Spectrum mixing quota: at least half of the spectrum levels in pack
+  // positions 9-24 must carry a multi-colour target. Spread them by taking
+  // every other late spectrum slot, so the quota holds for any count.
+  const lateSpectrumSlots: number[] = [];
+  for (let index = 0; index < count; index += 1) {
+    if (
+      order[index % order.length] === 'spectrum' &&
+      index + 1 >= 9 &&
+      index + 1 <= 24
+    ) {
+      lateSpectrumSlots.push(index);
+    }
+  }
+  const mixedSlots = new Set(
+    lateSpectrumSlots.filter((_, position) => position % 2 === 0),
+  );
+
   const levels: LevelSpec[] = [];
   const lastMetric = new Map<LevelSpec['mechanic'], number>();
 
   for (let index = 0; index < count; index += 1) {
     const mechanic = order[index % order.length]!;
     const levelSeed = randInt(rng, 1, 0x7fffffff);
-    const spec = generateVerified(mechanic, rng, index, levelSeed, lastMetric.get(mechanic) ?? 0);
+    const spec = generateVerified(
+      mechanic,
+      rng,
+      index,
+      levelSeed,
+      lastMetric.get(mechanic) ?? 0,
+      mixedSlots.has(index),
+    );
     levels.push(spec);
     lastMetric.set(mechanic, difficultyOf(spec));
   }
@@ -140,15 +189,104 @@ export function isLevelSolvable(spec: LevelSpec): boolean {
   }
 }
 
+/** One verified solution of a beam/spectrum level. */
+export interface LevelSolution {
+  /** The piece orientations (index-aligned with config.pieces) that solve. */
+  readonly orientations: readonly (0 | 1)[];
+  /**
+   * The `"row,column"` cells the solution beams travel through — emitters,
+   * route mirrors, pass-throughs and targets. Pieces on these cells are the
+   * constructive solution route; pieces elsewhere are decoys.
+   */
+  readonly routeCells: readonly string[];
+}
+
+/**
+ * The first orientation combination that solves the level, plus the cells
+ * its beams travel, or null when the level is unsolvable. This is the same
+ * deterministic enumeration (mask order) the solvability check runs, so
+ * tests reuse the generator's own verification path instead of a copy.
+ */
+export function levelSolution(spec: LevelSpec): LevelSolution | null {
+  if (spec.mechanic !== 'beam' && spec.mechanic !== 'spectrum') {
+    return null;
+  }
+  const spectrum = spec.mechanic === 'spectrum';
+  const orientations = firstSolution(spec.options, spectrum);
+  if (orientations === null) {
+    return null;
+  }
+
+  const routeCells = new Set<string>();
+  if (spectrum) {
+    const state = createSpectrumState(spec.options);
+    state.pieces.forEach((piece, index) => {
+      piece.orient = orientations[index]!;
+    });
+    for (const segment of traceSpectrumBeams(state).segments) {
+      for (const point of segment.points) {
+        routeCells.add(cellKey(point.y, point.x));
+      }
+    }
+  } else {
+    const state = createBeamState(spec.options);
+    state.pieces.forEach((piece, index) => {
+      piece.orient = orientations[index]!;
+    });
+    for (const segment of traceBeamBeams(state).segments) {
+      for (const point of segment) {
+        routeCells.add(cellKey(point.y, point.x));
+      }
+    }
+  }
+  return { orientations, routeCells: [...routeCells] };
+}
+
+/**
+ * Necessity (tightness): for every piece on the solution route, the state
+ * with that one piece flipped and all others at their solution orientations
+ * must NOT solve the level — every solution piece matters, no slack. Decoy
+ * pieces (off the route) are excluded. Non-beam/spectrum levels vacuously
+ * satisfy this.
+ */
+export function solutionsAreTight(spec: LevelSpec): boolean {
+  if (spec.mechanic === 'cascade' || spec.mechanic === 'slide') {
+    return true;
+  }
+  const spectrum = spec.mechanic === 'spectrum';
+  const solution = levelSolution(spec);
+  if (solution === null) {
+    return false;
+  }
+  const route = new Set(solution.routeCells);
+  const pieces = spec.options.pieces;
+  for (let index = 0; index < pieces.length; index += 1) {
+    const piece = pieces[index]!;
+    // Split prisms are orientation-free by design; the generator only places
+    // them as decoys, so only route mirrors carry necessity here.
+    if (!route.has(cellKey(piece.row, piece.column)) || piece.kind !== 'mirror') {
+      continue;
+    }
+    const flipped = solution.orientations.map((orient, at) =>
+      at === index ? ((1 - orient) as 0 | 1) : orient,
+    );
+    if (beamLikeSolved(spec.options, spectrum, flipped)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function generateVerified(
   mechanic: LevelSpec['mechanic'],
   rng: Rng,
   index: number,
   levelSeed: number,
   minMetric: number,
+  mixed: boolean,
 ): LevelSpec {
   for (let attempt = 0; attempt < MAX_ATTEMPTS_PER_LEVEL; attempt += 1) {
-    const candidate = buildCandidate(mechanic, rng, index, minMetric);
+    const candidate = buildCandidate(mechanic, rng, index, mixed);
     if (candidate === null) {
       continue;
     }
@@ -159,10 +297,13 @@ function generateVerified(
     if (!isLevelSolvable(spec)) {
       continue;
     }
+    if (!solutionsAreTight(spec)) {
+      continue; // every solution piece must matter; redraw slack solutions
+    }
     return spec;
   }
   throw new Error(
-    `level generator: no valid ${mechanic} level in ${MAX_ATTEMPTS_PER_LEVEL} attempts`,
+    `level generator: no valid ${mechanic} level at index ${index} (mixed ${mixed}) in ${MAX_ATTEMPTS_PER_LEVEL} attempts`,
   );
 }
 
@@ -170,21 +311,21 @@ function buildCandidate(
   mechanic: LevelSpec['mechanic'],
   rng: Rng,
   index: number,
-  minMetric: number,
+  mixed: boolean,
 ): Candidate | null {
   switch (mechanic) {
     case 'beam': {
-      const options = buildBeamLike(rng, index, false);
+      const options = buildBeamLike(rng, index, false, false);
       return options === null ? null : { mechanic: 'beam', options };
     }
     case 'spectrum': {
-      const options = buildBeamLike(rng, index, true);
+      const options = buildBeamLike(rng, index, true, mixed);
       return options === null ? null : { mechanic: 'spectrum', options };
     }
     case 'cascade':
       return { mechanic: 'cascade', options: buildCascade(rng, index) };
     case 'slide': {
-      const options = buildSlide(rng, index, minMetric);
+      const options = buildSlide(rng, index);
       return options === null ? null : { mechanic: 'slide', options };
     }
   }
@@ -205,6 +346,27 @@ interface BuiltRoute {
   readonly emitter: { readonly row: number; readonly column: number; readonly dir: Dir; readonly color: SpectrumColor };
   readonly target: { readonly row: number; readonly column: number; readonly wants: readonly SpectrumColor[] };
   readonly mirrors: readonly { readonly row: number; readonly column: number; readonly orient: 0 | 1 }[];
+}
+
+/**
+ * Solution pieces for a pack position (0-based index): 2-3 for the first
+ * eight levels, 3-5 for the middle eight, 5-6 for the last eight. Capped at
+ * 6 so the brute-force orientation check stays cheap even with decoys.
+ */
+function solutionPieceTarget(rng: Rng, index: number): number {
+  if (index < 8) {
+    return randInt(rng, 2, 3);
+  }
+  if (index < 16) {
+    return randInt(rng, 3, 5);
+  }
+  return randInt(rng, 5, 6);
+}
+
+/** Decoy budget for a pack position: floor(index/8), at least 1 from index 9. */
+function decoyBudget(index: number): number {
+  const position = index + 1;
+  return position < 9 ? 0 : Math.max(1, Math.floor(position / 8));
 }
 
 function freeRun(
@@ -258,6 +420,9 @@ function buildRoute(
   if (occupied.has(cellKey(row, column))) {
     return null;
   }
+  // Reserve the emitter cell BEFORE the legs are walked: a later leg of this
+  // same route must never run back through (or stop at) its own emitter.
+  occupied.add(cellKey(row, column));
   const color = pick(SPECTRUM_COLORS, rng);
 
   const mirrors: BuiltRoute['mirrors'][number][] = [];
@@ -296,7 +461,6 @@ function buildRoute(
   if (targetRow === -1 || targetColumn === -1) {
     return null;
   }
-  occupied.add(cellKey(row, column));
   return {
     emitter: { row, column, dir, color },
     target: { row: targetRow, column: targetColumn, wants: [color] },
@@ -304,58 +468,210 @@ function buildRoute(
   };
 }
 
+/**
+ * The second route of a mixed spectrum level, built BACKWARD from the
+ * shared target so its final leg is guaranteed to aim at it: the beam
+ * arrives at `target` travelling in some direction, and we walk backward
+ * cell by cell, optionally bending at a mirror (which becomes part of the
+ * path), until the walk reaches the board edge — that edge cell becomes the
+ * emitter. Every cell the walk visits is reserved, so decoys and the other
+ * route never share a beam path. A mirrorless route (mirrorCount 0) tries
+ * every approach direction before giving up.
+ */
+function buildConvergingRoute(
+  rng: Rng,
+  width: number,
+  height: number,
+  occupied: Set<string>,
+  target: Cell,
+  mirrorCount: number,
+  color: SpectrumColor,
+): BuiltRoute | null {
+  const approachDirs = mirrorCount === 0 ? DIRS4 : [pick(DIRS4, rng)];
+  for (const approach of approachDirs) {
+    const route = walkBackward(rng, width, height, occupied, target, mirrorCount, color, approach);
+    if (route !== null) {
+      return route;
+    }
+  }
+  return null;
+}
+
+function walkBackward(
+  rng: Rng,
+  width: number,
+  height: number,
+  occupied: Set<string>,
+  target: Cell,
+  mirrorCount: number,
+  color: SpectrumColor,
+  approach: Dir,
+): BuiltRoute | null {
+  const visited = new Set<string>([cellKey(target.row, target.column)]);
+  let dir = approach;
+  let posRow = target.row;
+  let posColumn = target.column;
+  const mirrorsBack: { row: number; column: number; orient: 0 | 1 }[] = [];
+  let placed = 0;
+
+  for (;;) {
+    const [dr, dc] = DELTA[dir];
+    const nextRow = posRow - dr;
+    const nextColumn = posColumn - dc;
+    if (nextRow < 0 || nextRow >= height || nextColumn < 0 || nextColumn >= width) {
+      if (placed < mirrorCount) {
+        return null; // ran out of board before placing every mirror
+      }
+      // `pos` sits on the edge: the emitter fires from here along `dir`.
+      return {
+        emitter: { row: posRow, column: posColumn, dir, color },
+        target: { row: target.row, column: target.column, wants: [color] },
+        mirrors: mirrorsBack.reverse(),
+      };
+    }
+    const key = cellKey(nextRow, nextColumn);
+    if (occupied.has(key) || visited.has(key)) {
+      return null; // blocked backward; the corridor is not clear
+    }
+    visited.add(key);
+    occupied.add(key);
+    posRow = nextRow;
+    posColumn = nextColumn;
+
+    if (placed < mirrorCount && rng() < 0.5) {
+      const perpendicular: readonly Dir[] =
+        dir === 'up' || dir === 'down' ? ['left', 'right'] : ['up', 'down'];
+      const incoming = pick(perpendicular, rng);
+      // The arriving leg needs at least one cell on the board behind this
+      // mirror: stepping back along `incoming` must stay in bounds, or no
+      // emitter or previous mirror can feed the bend — and a mirror sharing
+      // the emitter cell would be inert in the sim.
+      const fromRow = posRow - DELTA[incoming][0];
+      const fromColumn = posColumn - DELTA[incoming][1];
+      if (fromRow < 0 || fromRow >= height || fromColumn < 0 || fromColumn >= width) {
+        return null;
+      }
+      // The beam arrives at this cell travelling `incoming` and bends to `dir`.
+      mirrorsBack.push({
+        row: posRow,
+        column: posColumn,
+        orient: MIRROR_SLASH[incoming] === dir ? 0 : 1,
+      });
+      placed += 1;
+      dir = incoming;
+    }
+  }
+}
+
+/** Split `n` solution mirrors across 1-2 routes, at most 3 mirrors per route. */
+function splitRoute(rng: Rng, n: number): number[] {
+  if (n === 2) {
+    return rng() < 0.5 ? [2] : [1, 1];
+  }
+  if (n === 3) {
+    return rng() < 0.5 ? [3] : [1, 2];
+  }
+  const first = randInt(rng, Math.max(1, n - 3), Math.min(3, n - 1));
+  return [first, n - first];
+}
+
+/** Start a route mirror AWAY from its solution orientation so the board never begins solved. */
+function flippedMirrors(
+  mirrors: readonly { readonly row: number; readonly column: number; readonly orient: 0 | 1 }[],
+): { row: number; column: number; kind: 'mirror'; orient: 0 | 1 }[] {
+  return mirrors.map((mirror) => ({
+    row: mirror.row,
+    column: mirror.column,
+    kind: 'mirror' as const,
+    orient: (mirror.orient === 0 ? 1 : 0) as 0 | 1,
+  }));
+}
+
 function buildBeamLike(
   rng: Rng,
   index: number,
   spectrum: false,
+  mixed: false,
 ): BeamConfig | null;
 function buildBeamLike(
   rng: Rng,
   index: number,
   spectrum: true,
+  mixed: boolean,
 ): SpectrumConfig | null;
 function buildBeamLike(
   rng: Rng,
   index: number,
   spectrum: boolean,
+  mixed: boolean,
 ): BeamConfig | SpectrumConfig | null {
   // Grid grows with the pack position, starting at the curated pack's 5x5.
   const size = Math.min(8, 5 + Math.floor(index / 6));
-  const routeCount = index < 6 ? 1 : 2;
-  const mirrorsPerRoute = index < 12 ? 1 : 2;
-  const maxPieces = Math.min(6, 2 + Math.floor(index / 3));
+  const solPieces = solutionPieceTarget(rng, index);
 
   const occupied = new Set<string>();
   const emitters: { row: number; column: number; dir: Dir; color: SpectrumColor }[] = [];
   const targets: { row: number; column: number; wants: readonly SpectrumColor[] }[] = [];
-  const routePieces: { row: number; column: number; kind: 'mirror'; orient: 0 | 1 }[] = [];
+  let routePieces: { row: number; column: number; kind: 'mirror'; orient: 0 | 1 }[] = [];
 
-  for (let route = 0; route < routeCount; route += 1) {
-    const built = buildRoute(rng, size, size, occupied, mirrorsPerRoute);
-    if (built === null) {
+  if (mixed) {
+    // Two emitters of distinct colours converge on ONE target whose wants
+    // span both colours: neither beam alone satisfies it. Route A defines
+    // the shared target; route B is built backward onto it.
+    const first = randInt(rng, Math.max(0, solPieces - 3), Math.min(3, solPieces));
+    const routeA = buildRoute(rng, size, size, occupied, first);
+    if (routeA === null) {
       return null;
     }
-    emitters.push(built.emitter);
-    targets.push(built.target);
-    for (const mirror of built.mirrors) {
-      // Start every route mirror AWAY from its solution orientation, so the
-      // board never begins solved; the brute-force check confirms it.
-      routePieces.push({
-        row: mirror.row,
-        column: mirror.column,
-        kind: 'mirror',
-        orient: mirror.orient === 0 ? 1 : 0,
-      });
+    const colorB = pick(
+      SPECTRUM_COLORS.filter((color) => color !== routeA.emitter.color),
+      rng,
+    );
+    const routeB = buildConvergingRoute(
+      rng,
+      size,
+      size,
+      occupied,
+      routeA.target,
+      solPieces - first,
+      colorB,
+    );
+    if (routeB === null) {
+      return null;
+    }
+    emitters.push(routeA.emitter, routeB.emitter);
+    targets.push({
+      ...routeA.target,
+      wants: [routeA.emitter.color, colorB],
+    });
+    routePieces = [...flippedMirrors(routeA.mirrors), ...flippedMirrors(routeB.mirrors)];
+  } else {
+    for (const mirrorCount of splitRoute(rng, solPieces)) {
+      const route = buildRoute(rng, size, size, occupied, mirrorCount);
+      if (route === null) {
+        return null;
+      }
+      emitters.push(route.emitter);
+      targets.push(route.target);
+      routePieces = [...routePieces, ...flippedMirrors(route.mirrors)];
     }
   }
 
-  // Decoy pieces fill the remaining budget on cells no beam ever travels.
-  const decoyBudget = Math.max(0, maxPieces - routePieces.length);
+  // Decoy pieces fill the budget on cells no solution beam ever travels;
+  // they may reflect stray beams from flipped mirrors — the misdirection is
+  // the point. Mixed spectrum levels always carry at least one split prism.
+  const budget = decoyBudget(index);
   const freeCells = allCells(size, size).filter((cell) => !occupied.has(cellKey(cell.row, cell.column)));
-  const decoys = shuffle(freeCells, rng).slice(0, decoyBudget).map((cell) => ({
+  if (freeCells.length < budget) {
+    return null;
+  }
+  const decoys = shuffle(freeCells, rng).slice(0, budget).map((cell, position) => ({
     row: cell.row,
     column: cell.column,
-    kind: rng() < 0.75 ? ('mirror' as const) : ('split' as const),
+    kind:
+      mixed && position === budget - 1
+        ? ('split' as const)
+        : ((rng() < 0.75 ? 'mirror' : 'split') as 'mirror' | 'split'),
     orient: randInt(rng, 0, 1) as 0 | 1,
   }));
 
@@ -392,6 +708,26 @@ function buildBeamLike(
   };
 }
 
+/** Does this orientation combination solve the beam or spectrum board? */
+function beamLikeSolved(
+  config: BeamConfig | SpectrumConfig,
+  spectrum: boolean,
+  orientations: readonly (0 | 1)[],
+): boolean {
+  if (spectrum) {
+    const state = createSpectrumState(config as SpectrumConfig);
+    state.pieces.forEach((piece, index) => {
+      piece.orient = orientations[index]!;
+    });
+    return allTargetsSatisfied(state);
+  }
+  const state = createBeamState(config as BeamConfig);
+  state.pieces.forEach((piece, index) => {
+    piece.orient = orientations[index]!;
+  });
+  return allTargetsLit(state);
+}
+
 /** Every orientation combination for `count` mirrors, as 0|1 tuples. */
 function orientationCombinations(count: number): (0 | 1)[][] {
   const combos: (0 | 1)[][] = [];
@@ -403,17 +739,24 @@ function orientationCombinations(count: number): (0 | 1)[][] {
   return combos;
 }
 
+/** The first solving orientation combination, or null when unsolvable. */
+function firstSolution(
+  config: BeamConfig | SpectrumConfig,
+  spectrum: boolean,
+): (0 | 1)[] | null {
+  return (
+    orientationCombinations(config.pieces.length).find((orientations) =>
+      beamLikeSolved(config, spectrum, orientations),
+    ) ?? null
+  );
+}
+
 function beamSolvable(config: BeamConfig): boolean {
   const state = createBeamState(config);
   if (allTargetsLit(state)) {
     return false; // a win on tap 0 is not a level
   }
-  return orientationCombinations(state.pieces.length).some((orientations) => {
-    state.pieces.forEach((piece, index) => {
-      piece.orient = orientations[index]!;
-    });
-    return allTargetsLit(state);
-  });
+  return firstSolution(config, false) !== null;
 }
 
 function spectrumSolvable(config: SpectrumConfig): boolean {
@@ -421,23 +764,18 @@ function spectrumSolvable(config: SpectrumConfig): boolean {
   if (allTargetsSatisfied(state)) {
     return false; // a win on tap 0 is not a level
   }
-  return orientationCombinations(state.pieces.length).some((orientations) => {
-    state.pieces.forEach((piece, index) => {
-      piece.orient = orientations[index]!;
-    });
-    return allTargetsSatisfied(state);
-  });
+  return firstSolution(config, true) !== null;
 }
 
 /* ------------------------------------------------------------------ */
 /* Slide construction and BFS verification                             */
 /* ------------------------------------------------------------------ */
 
-function buildSlide(rng: Rng, index: number, minMetric: number): SlideConfig | null {
+function buildSlide(rng: Rng, index: number): SlideConfig | null {
   const size = Math.min(6, 5 + Math.floor(index / 8));
-  const maxPieces = Math.min(6, 3 + Math.floor(index / 6));
-  const lower = Math.min(Math.max(3, minMetric), maxPieces);
-  const count = randInt(rng, lower, maxPieces);
+  // Prism count ramps 4 → 7 across the pack. Every prism needs at least one
+  // move to leave the board, so the BFS solution depth grows with the count.
+  const count = Math.min(7, 4 + Math.floor(index / 6));
   const cells = shuffle(allCells(size, size), rng);
   if (cells.length < count) {
     return null;
@@ -456,51 +794,75 @@ function slideKey(state: SlideState): string {
     .join(';')}`;
 }
 
+function cloneSlideState(state: SlideState): SlideState {
+  return {
+    width: state.width,
+    height: state.height,
+    pieces: state.pieces.map((piece) => ({ ...piece })),
+    total: state.total,
+  };
+}
+
 /**
- * Breadth-first search over reachable board states: solvable when some move
- * sequence empties the board. The start must be neither won nor lost.
+ * Breadth-first search over reachable board states, returning the fewest
+ * moves that empty the board, or null when no such sequence exists (or the
+ * safety valve trips). The start must be neither won nor lost. Exported so
+ * tests can assert the solution depth the generator's boards demand.
  */
-function slideSolvable(config: SlideConfig): boolean {
+export function slideSolutionDepth(config: SlideConfig): number | null {
   const start = slideMechanic.create(config, () => 0) as SlideState;
   if (slideMechanic.status(start) !== 'playing') {
-    return false;
+    return null;
   }
   const seen = new Set<string>([slideKey(start)]);
-  const queue: SlideState[] = [start];
+  const queue: { state: SlideState; depth: number }[] = [{ state: start, depth: 0 }];
+  let head = 0;
 
-  while (queue.length > 0) {
-    const state = queue.shift()!;
+  while (head < queue.length) {
+    const { state, depth } = queue[head]!;
+    head += 1;
     if (slideMechanic.status(state) === 'won') {
-      return true;
+      return depth;
     }
     if (slideMechanic.status(state) === 'lost') {
       continue;
     }
     for (const move of slideMechanic.legalMoves(state)) {
-      const next = structuredClone(state);
+      const next = cloneSlideState(state);
       slideMechanic.act(next, move);
       const key = slideKey(next);
       if (!seen.has(key)) {
         if (seen.size >= MAX_BFS_STATES) {
-          return false; // safety valve; boards this large are not shipped
+          return null; // safety valve; boards this large are not shipped
         }
         seen.add(key);
-        queue.push(next);
+        queue.push({ state: next, depth: depth + 1 });
       }
     }
   }
-  return false;
+  return null;
+}
+
+function slideSolvable(config: SlideConfig): boolean {
+  return slideSolutionDepth(config) !== null;
 }
 
 /* ------------------------------------------------------------------ */
 /* Cascade construction and scripted playthrough                       */
 /* ------------------------------------------------------------------ */
 
-/** The cascade config is a pure ramp; the sim clamps tiers to 1..6 itself. */
+/**
+ * The cascade config is a pure ramp; the sim clamps tiers to 1..6 itself.
+ * Late positions (index ≥ 16, i.e. pack slots 17-24) demand tiers ≥5 on
+ * height ≥8 boards.
+ */
 function buildCascade(rng: Rng, index: number): CascadeConfig {
-  const width = randInt(rng, 4, Math.min(8, 4 + Math.floor(index / 4)));
-  const height = randInt(rng, 5, Math.min(9, 5 + Math.floor(index / 4)));
-  const tiers = randInt(rng, 3, 6);
+  const late = index >= 16;
+  const width = randInt(rng, late ? 6 : 4, Math.min(8, 4 + Math.floor(index / 4)));
+  const height = late
+    ? randInt(rng, 8, 9)
+    : randInt(rng, 5, Math.min(9, 5 + Math.floor(index / 4)));
+  const tiers = randInt(rng, late ? 5 : 3, 6);
   return { width, height, tiers };
 }
 
