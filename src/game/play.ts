@@ -186,6 +186,8 @@ export class Play {
   private startToken = 0;
   private readonly tweens: Tween[] = [];
   private victory: { elapsed: number; total: number; stage: number } | null = null;
+  /** True while a fade-out runs: the old level must not re-trigger victory. */
+  private settling = false;
 
   constructor(private readonly stage: Stage) {
     stage.setBackground(createBackdrop());
@@ -210,6 +212,7 @@ export class Play {
   showMenu(): void {
     this.startToken += 1;
     this.tweens.length = 0;
+    this.settling = false;
     this.victory = null;
     this.levelLayer.alpha = 1;
     this.levelLayer.position.y = 0;
@@ -242,6 +245,7 @@ export class Play {
     this.hud.container.visible = true;
 
     const mount = (): void => {
+      this.settling = false;
       this.current?.destroy();
       this.current = null;
       this.current = mountSpec(
@@ -271,7 +275,10 @@ export class Play {
     };
 
     if (this.current) {
-      // Fade the old level out first; the mount happens on completion.
+      // Fade the old level out first; the mount happens on completion. While
+      // the fade runs, the old level is inert: it cannot re-trigger the
+      // victory beat and stack a second level advance on the first.
+      this.settling = true;
       this.tweens.push(
         new Tween({
           duration: motion.fast,
@@ -316,7 +323,9 @@ export class Play {
         this.tweens.splice(index, 1);
       }
     }
-    this.updateVictory(dtMs);
+    if (!this.settling) {
+      this.updateVictory(dtMs);
+    }
 
     const current = this.current;
     if (!current || this.overlay.isOpen || this.menu.isOpen) {
@@ -327,7 +336,9 @@ export class Play {
     // the victory beat and the transition play out.
     const status = current.status;
     if (status !== 'playing') {
-      this.beginVictory(status);
+      if (!this.settling) {
+        this.beginVictory(status);
+      }
       return;
     }
 
