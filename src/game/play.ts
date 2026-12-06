@@ -14,6 +14,7 @@ import type { Point } from '../render/layout';
 import { MenuScreen } from '../render/menu';
 import { StatusOverlay } from '../render/overlay';
 import type { Stage } from '../render/stage';
+import { tileColor } from '../render/theme';
 import type { MechanismView, ViewHost } from '../render/types';
 import { LEVELS, type LevelSpec } from './levels';
 import { advanceAfter } from './progression';
@@ -33,9 +34,9 @@ interface RunningLevel {
 
 /** One colour per mechanic, so a level chip says which game you are opening. */
 const TINTS: Record<LevelSpec['mechanic'], number> = {
-  blast: 0xff6b6b,
-  'tube-sort': 0x2ec4b6,
-  ants: 0xffb703,
+  blast: tileColor.coral,
+  'tube-sort': tileColor.teal,
+  ants: tileColor.amber,
 };
 
 interface PointerView<S> extends MechanismView<S> {

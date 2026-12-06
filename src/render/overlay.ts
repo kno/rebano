@@ -21,13 +21,13 @@ export class StatusOverlay {
   constructor() {
     const backdrop = new Graphics()
       .rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT)
-      .fill({ color: 0x08060f, alpha: 0.78 });
+      .fill({ color: theme.scrim, alpha: 0.78 });
 
     this.title = new Text({
       text: '',
       style: {
         fontFamily: theme.font,
-        fontSize: 60,
+        fontSize: theme.type.display,
         fontWeight: '900',
         fill: theme.ink,
         padding: theme.textPadding,
@@ -40,7 +40,7 @@ export class StatusOverlay {
       text: '',
       style: {
         fontFamily: theme.font,
-        fontSize: 28,
+        fontSize: theme.type.md,
         fontWeight: '600',
         fill: theme.inkMuted,
         padding: theme.textPadding,
@@ -49,7 +49,7 @@ export class StatusOverlay {
     this.subtitle.anchor.set(0.5);
     this.subtitle.position.set(LOGICAL_WIDTH / 2, PANEL.y + 168);
 
-    this.nextLabel = this.makeButtonLabel(0xf9f7ff);
+    this.nextLabel = this.makeButtonLabel(theme.inkBright);
     this.menuLabel = this.makeButtonLabel(theme.ink);
 
     this.container.addChild(
@@ -66,7 +66,7 @@ export class StatusOverlay {
   private makeButtonLabel(fill: number): Text {
     const label = new Text({
       text: '',
-      style: { fontFamily: theme.font, fontSize: 32, fontWeight: '900', fill, padding: theme.textPadding },
+      style: { fontFamily: theme.font, fontSize: theme.type.lg, fontWeight: '900', fill, padding: theme.textPadding },
     });
     label.anchor.set(0.5);
     return label;
@@ -89,15 +89,12 @@ export class StatusOverlay {
       .stroke({ width: 3, color: theme.panelEdge, alignment: 1 });
 
     drawButton(this.art, NEXT_BUTTON, 28, kind === 'won' ? theme.accent : theme.danger);
-    this.art
-      .roundRect(MENU_BUTTON.x, MENU_BUTTON.y, MENU_BUTTON.width, MENU_BUTTON.height, 28)
-      .fill({ color: theme.panelEdge, alpha: 0.9 });
+    drawButton(this.art, MENU_BUTTON, 28, theme.panel);
 
     this.nextLabel.text = kind === 'won' ? 'NEXT' : 'RETRY';
     this.nextLabel.position.set(NEXT_BUTTON.x + NEXT_BUTTON.width / 2, NEXT_BUTTON.y + 46);
     this.menuLabel.text = 'MENU';
     this.menuLabel.position.set(MENU_BUTTON.x + MENU_BUTTON.width / 2, MENU_BUTTON.y + 46);
-
     this.container.visible = true;
   }
 

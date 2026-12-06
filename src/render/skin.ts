@@ -130,22 +130,36 @@ export function drawPlate(
     .stroke({ width: 2, color: options.edge ?? theme.panelEdge, alignment: 1 });
 }
 
+export interface ButtonOptions {
+  /** Sinks the face a few pixels and shortens the shadow: the piece is held. */
+  readonly pressed?: boolean;
+  /** Desaturates toward the panel: present, but not actionable. */
+  readonly disabled?: boolean;
+}
+
 /** A large tappable surface with a raised face. */
 export function drawButton(
   graphics: Graphics,
   rect: Rect,
   radius: number,
   color: number,
+  options: ButtonOptions = {},
 ): void {
-  drawShadow(graphics, rect, radius, 1.6);
+  const pressed = options.pressed ?? false;
+  const disabled = options.disabled ?? false;
+  const sink = pressed ? 5 : 0;
+  const body = disabled ? mix(color, theme.panel, 0.7) : color;
+  const face: Rect = { ...rect, y: rect.y + sink };
+
+  drawShadow(graphics, face, radius, pressed ? 0.8 : 1.6);
   graphics
-    .roundRect(rect.x, rect.y + 6, rect.width, rect.height, radius)
-    .fill(shade(color, 0.55));
-  graphics.roundRect(rect.x, rect.y, rect.width, rect.height, radius).fill(color);
+    .roundRect(face.x, face.y + 6, face.width, face.height, radius)
+    .fill(shade(body, 0.55));
+  graphics.roundRect(face.x, face.y, face.width, face.height, radius).fill(body);
   graphics
-    .roundRect(rect.x + 6, rect.y + 6, rect.width - 12, rect.height * 0.42, radius * 0.7)
-    .fill({ color: 0xffffff, alpha: 0.2 });
+    .roundRect(face.x + 6, face.y + 6, face.width - 12, face.height * 0.42, radius * 0.7)
+    .fill({ color: 0xffffff, alpha: disabled ? 0.08 : 0.2 });
   graphics
-    .roundRect(rect.x, rect.y, rect.width, rect.height, radius)
-    .stroke({ width: 3, color: shade(color, 1.35), alignment: 1 });
+    .roundRect(face.x, face.y, face.width, face.height, radius)
+    .stroke({ width: 3, color: shade(body, 1.35), alignment: 1 });
 }

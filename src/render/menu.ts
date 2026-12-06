@@ -84,16 +84,16 @@ export class MenuScreen {
   private rebuild(unlocked: number, tints: readonly number[]): void {
     this.clear();
 
-    const title = this.label('PRISM SHIFT', 88, theme.ink, '900');
+    const title = this.label('PRISM SHIFT', theme.type.hero, theme.ink, '900');
     title.position.set(LOGICAL_WIDTH / 2, 236);
     title.style.letterSpacing = -2;
 
-    const shadowTitle = this.label('PRISM SHIFT', 88, 0x05040a, '900');
+    const shadowTitle = this.label('PRISM SHIFT', theme.type.hero, theme.shadow, '900');
     shadowTitle.position.set(LOGICAL_WIDTH / 2 + 4, 242);
     shadowTitle.style.letterSpacing = -2;
     shadowTitle.alpha = 0.55;
 
-    const tagline = this.label('One finger. Three rules.', 30, theme.inkMuted, '600');
+    const tagline = this.label('One finger. Three rules.', theme.type.lg, theme.inkMuted, '600');
     tagline.position.set(LOGICAL_WIDTH / 2, 318);
 
     this.container.addChild(shadowTitle, title, tagline);
@@ -101,12 +101,12 @@ export class MenuScreen {
     const playRect: Rect = { x: 150, y: 430, width: 420, height: 132 };
     drawButton(this.art, playRect, 38, theme.accent);
 
-    const playLabel = this.label('PLAY', 54, 0xffffff, '900');
+    const playLabel = this.label('PLAY', theme.type.xxl, theme.onAccent, '900');
     playLabel.position.set(LOGICAL_WIDTH / 2, playRect.y + playRect.height / 2);
     this.container.addChild(playLabel);
 
     const nextLevel = Math.min(unlocked, Math.max(0, tints.length - 1));
-    const playHint = this.label(`LEVEL ${nextLevel + 1}`, 22, theme.inkMuted, '800');
+    const playHint = this.label(`LEVEL ${nextLevel + 1}`, theme.type.sm, theme.inkMuted, '800');
     playHint.position.set(LOGICAL_WIDTH / 2, playRect.y + playRect.height + 34);
     this.container.addChild(playHint);
 
@@ -141,28 +141,33 @@ export class MenuScreen {
         );
 
         const digits = String(index + 1).length;
-        const number = this.label(String(index + 1), digits > 1 ? 32 : 38, 0x1a1428, '900');
+        const number = this.label(
+          String(index + 1),
+          digits > 1 ? theme.type.lg : theme.type.xl,
+          theme.tileInk,
+          '900',
+        );
         number.position.set(centreX, centreY);
         this.container.addChild(number);
         return;
       }
 
-      drawPlate(this.art, rect, 24, { fill: 0x221e33, alpha: 0.9, shadow: 0.6 });
+      drawPlate(this.art, rect, 24, { fill: theme.lockedPlate, alpha: 0.9, shadow: 0.6 });
 
       // A padlock alone: a number underneath would just clutter it.
-      this.art.roundRect(centreX - 13, centreY - 3, 26, 22, 6).fill(0x6b6488);
+      this.art.roundRect(centreX - 13, centreY - 3, 26, 22, 6).fill(theme.lockedGlyph);
       // moveTo starts a fresh subpath: without it the arc joins the previous
       // shape and draws a long line across the screen.
       this.art
         .moveTo(centreX - 9, centreY - 3)
         .arc(centreX, centreY - 3, 9, Math.PI, 0)
-        .stroke({ width: 4, color: 0x6b6488 });
+        .stroke({ width: 4, color: theme.lockedGlyph });
       this.art
         .circle(centreX, centreY + 8, 3)
-        .fill(0x2a2440);
+        .fill(theme.lockedKeyhole);
     });
 
-    const footer = this.label('Tap an unlocked level', 22, theme.inkMuted, '600');
+    const footer = this.label('Tap an unlocked level', theme.type.sm, theme.inkMuted, '600');
     footer.position.set(LOGICAL_WIDTH / 2, originY + rows * (CHIP + CHIP_GAP) + 26);
     this.container.addChild(footer);
   }

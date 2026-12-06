@@ -1,7 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Progress } from '../core/types';
 import { LOGICAL_WIDTH, contains, type Point, type Rect } from './layout';
-import { drawPlate } from './skin';
+import { drawButton } from './skin';
 import { theme } from './theme';
 
 const BAR_WIDTH = 520;
@@ -19,15 +19,15 @@ export class Hud {
   private readonly progressLabel: Text;
 
   constructor() {
-    this.levelLabel = this.makeText(26, theme.inkMuted, '800');
+    this.levelLabel = this.makeText(theme.type.md, theme.inkMuted, '800');
     this.levelLabel.anchor.set(0, 0.5);
     this.levelLabel.position.set((LOGICAL_WIDTH - BAR_WIDTH) / 2, 74);
 
-    this.mechanicLabel = this.makeText(40, theme.ink, '800');
+    this.mechanicLabel = this.makeText(theme.type.xl, theme.ink, '800');
     this.mechanicLabel.anchor.set(0, 0.5);
     this.mechanicLabel.position.set((LOGICAL_WIDTH - BAR_WIDTH) / 2, 120);
 
-    this.progressLabel = this.makeText(24, theme.inkMuted, '700');
+    this.progressLabel = this.makeText(theme.type.sm, theme.inkMuted, '700');
     this.progressLabel.anchor.set(1, 0.5);
     this.progressLabel.position.set((LOGICAL_WIDTH - BAR_WIDTH) / 2 + BAR_WIDTH, 74);
 
@@ -56,7 +56,7 @@ export class Hud {
   }
 
   private drawMenuButton(): void {
-    drawPlate(this.menuArt, MENU_BUTTON, 14, { fill: theme.panel, alpha: 0.85, shadow: 0.5 });
+    drawButton(this.menuArt, MENU_BUTTON, 14, theme.panel);
     for (let line = 0; line < 3; line += 1) {
       const y = MENU_BUTTON.y + 16 + line * 10;
       this.menuArt
