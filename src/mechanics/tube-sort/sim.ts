@@ -341,7 +341,7 @@ function actTubeSort(state: TubeSortState, move: Move): MoveResult {
 
 export const tubeSortMechanic: Mechanic<TubeSortState> = {
   id: 'tube-sort',
-  title: 'Tube Sort',
+  title: 'Spectrum Mix',
 
   create(config, rng) {
     return generateTubeSortState(rng, (config ?? {}) as TubeSortConfig).state;

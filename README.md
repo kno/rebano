@@ -1,8 +1,9 @@
 # Prism Shift
 
-A colour-tile puzzle game where **the mechanic rotates between levels**. Level 1
-asks you to fire shooters into columns, level 2 makes you sort layers on a
-moving conveyor, level 3 drops sand through rock you carve away. Same finger,
+A colour-tile puzzle game where **the mechanic rotates between levels**, all
+under one fantasy: you are light. Level 1 splits a beam into columns
+(*Prism Blast*), level 2 mixes wavelengths in tubes (*Spectrum Mix*), level 3
+sends light-mote carriers to build a crystal (*Light Motes*). Same finger,
 different game.
 
 Working title: "Prism Shift" is a placeholder.
@@ -27,9 +28,9 @@ src/core/        the shared vocabulary: Colour, Mechanic, Move, GameEvent, RNG
   types.ts       the Mechanic<S> contract every mechanic implements
   session.ts     one playthrough = a mechanic plus the state it owns
 src/mechanics/   one folder per mechanic: sim.ts (rules) + view.ts (pixels)
-  blast/         "This is Blast": shooters, columns, charges
-  tube-sort/     colour sort: tap a tube, tap another, it pours
-  ants/          ant colony: a pixel picture, four boxes, one hole
+  blast/         "Prism Blast": shooters, columns, charges
+  tube-sort/     "Spectrum Mix": tap a tube, tap another, it pours
+  ants/          "Light Motes": a pixel picture, four boxes, one hole
 src/render/      PixiJS stage, logical layout, backdrop, skin, HUD, menu, overlay
 src/game/        level rotation, progress, the loop that drives everything
 test/            one suite per mechanic, plus the core contract

@@ -1,6 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, contains, type Point, type Rect } from './layout';
-import { drawButton } from './skin';
+import { drawButton, drawPlate } from './skin';
 import { theme } from './theme';
 
 export type OverlayAction = 'next' | 'menu';
@@ -82,11 +82,7 @@ export class StatusOverlay {
     this.subtitle.text = subtitle;
 
     this.art.clear();
-    this.art
-      .roundRect(PANEL.x, PANEL.y, PANEL.width, PANEL.height, 44)
-      .fill({ color: theme.panel, alpha: 1 })
-      .roundRect(PANEL.x, PANEL.y, PANEL.width, PANEL.height, 44)
-      .stroke({ width: 3, color: theme.panelEdge, alignment: 1 });
+    drawPlate(this.art, PANEL, 44, { glass: true, shadow: 1.2 });
 
     drawButton(this.art, NEXT_BUTTON, 28, kind === 'won' ? theme.accent : theme.danger);
     drawButton(this.art, MENU_BUTTON, 28, theme.panel);

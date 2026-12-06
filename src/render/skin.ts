@@ -104,6 +104,8 @@ export interface PlateOptions {
   readonly alpha?: number;
   readonly edge?: number;
   readonly shadow?: number;
+  /** Glass: a clearer body, a brighter rim and a stronger top sheen. */
+  readonly glass?: boolean;
 }
 
 /** A surface: board, tray or card. Quieter than a token, still lifted off the page. */
@@ -113,8 +115,9 @@ export function drawPlate(
   radius: number,
   options: PlateOptions = {},
 ): void {
+  const glass = options.glass ?? false;
   const fill = options.fill ?? theme.panel;
-  const alpha = options.alpha ?? 0.92;
+  const alpha = options.alpha ?? (glass ? 0.55 : 0.92);
   const strength = options.shadow ?? 1;
 
   if (strength > 0) {
@@ -124,10 +127,19 @@ export function drawPlate(
   graphics.roundRect(rect.x, rect.y, rect.width, rect.height, radius).fill({ color: fill, alpha });
   graphics
     .roundRect(rect.x, rect.y, rect.width, rect.height, radius)
-    .fill({ color: 0xffffff, alpha: 0.03 });
+    .fill({ color: 0xffffff, alpha: glass ? 0.06 : 0.03 });
+  if (glass) {
+    graphics
+      .roundRect(rect.x, rect.y, rect.width, rect.height * 0.45, radius)
+      .fill({ color: 0xffffff, alpha: 0.08 });
+  }
   graphics
     .roundRect(rect.x, rect.y, rect.width, rect.height, radius)
-    .stroke({ width: 2, color: options.edge ?? theme.panelEdge, alignment: 1 });
+    .stroke({
+      width: 2,
+      color: options.edge ?? (glass ? mix(theme.ink, theme.accent, 0.4) : theme.panelEdge),
+      alignment: 1,
+    });
 }
 
 export interface ButtonOptions {

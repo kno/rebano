@@ -334,7 +334,7 @@ function statusOf(state: BlastState): LevelStatus {
 
 export const blastMechanic: Mechanic<BlastState> = {
   id: 'blast',
-  title: 'Blast Shooter',
+  title: 'Prism Blast',
 
   create(config, rng) {
     return generateBlastState(rng, (config ?? {}) as BlastLevelOptions);

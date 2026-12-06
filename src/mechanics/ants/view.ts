@@ -52,7 +52,7 @@ export class AntsView implements MechanismView<AntsState> {
       text: '',
       style: {
         fontFamily: theme.font,
-        fontSize: 20,
+        fontSize: theme.type.xs,
         fontWeight: '800',
         fill: theme.inkMuted,
         padding: theme.textPadding,
@@ -325,7 +325,7 @@ export class AntsView implements MechanismView<AntsState> {
 
     this.boardGraphic
       .roundRect(this.gridLeft - 24, y - size * 0.6, 20, size * 1.6, 8)
-      .fill({ color: 0x05040a, alpha: 0.95 })
+      .fill({ color: theme.shadow, alpha: 0.95 })
       .moveTo(this.gridLeft - 32, y + size * 0.2 - 7)
       .lineTo(this.gridLeft - 18, y + size * 0.2)
       .lineTo(this.gridLeft - 32, y + size * 0.2 + 7)
@@ -383,12 +383,12 @@ export class AntsView implements MechanismView<AntsState> {
       const working = this.workerLabel(stackIndex);
       const top = stack.boxes[0];
       const ants = top ? antsOfColor(state, top.color) : 0;
-      working.text = ants > 0 ? `ants ${ants}` : '';
+      working.text = ants > 0 ? `motes ${ants}` : '';
       working.position.set(rect.x + rect.width / 2, rect.y + VISIBLE_BOXES * BOX_STEP + 2);
       working.visible = ants > 0;
     });
 
-    this.footer.text = `ANTS IN BOXES · ${antsInBoxes(state)}`;
+    this.footer.text = `MOTES AWAITING · ${antsInBoxes(state)}`;
     this.footer.position.set(
       LOGICAL_WIDTH / 2,
       this.stackRects[0]!.y + VISIBLE_BOXES * BOX_STEP + 30,
@@ -417,9 +417,11 @@ export class AntsView implements MechanismView<AntsState> {
       const x = from.x + (to.x - from.x) * within;
       const y = from.y + (to.y - from.y) * within + Math.sin(t * Math.PI * 8) * 2.2;
 
-      this.antGraphic.circle(x, y, 3.4).fill({ color: 0x120e1c, alpha: 0.95 });
-      this.antGraphic.circle(x + 3.6, y, 2.3).fill({ color: 0x120e1c, alpha: 0.85 });
-      this.antGraphic.circle(x - 3.6, y, 2.3).fill({ color: 0x120e1c, alpha: 0.85 });
+      this.antGraphic.circle(x, y, 3.4).fill({ color: theme.creature, alpha: 0.95 });
+      this.antGraphic.circle(x + 3.6, y, 2.3).fill({ color: theme.creature, alpha: 0.85 });
+      this.antGraphic.circle(x - 3.6, y, 2.3).fill({ color: theme.creature, alpha: 0.85 });
+      // The carried mote glows: a soft halo behind the bright tip.
+      this.antGraphic.circle(x + 4, y - 2.4, 6.5).fill({ color: walker.color, alpha: 0.16 });
       this.antGraphic.circle(x + 4, y - 2.4, 1.7).fill({ color: walker.color, alpha: 0.95 });
     }
   }
@@ -434,7 +436,7 @@ export class AntsView implements MechanismView<AntsState> {
       text: '',
       style: {
         fontFamily: theme.font,
-        fontSize: 22,
+        fontSize: theme.type.sm,
         fontWeight: '800',
         fill: theme.ink,
         padding: theme.textPadding,
@@ -456,7 +458,7 @@ export class AntsView implements MechanismView<AntsState> {
       text: '',
       style: {
         fontFamily: theme.font,
-        fontSize: 18,
+        fontSize: theme.type.xs,
         fontWeight: '700',
         fill: theme.inkMuted,
         padding: theme.textPadding,

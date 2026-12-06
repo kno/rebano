@@ -19,10 +19,10 @@ type Blob = {
 };
 
 const BLOBS: readonly Blob[] = [
-  { x: 0.18, y: 0.12, radius: 760, color: '#7c5cff', alpha: 0.34 },
-  { x: 0.92, y: 0.3, radius: 620, color: '#2ec4b6', alpha: 0.16 },
-  { x: 0.42, y: 0.94, radius: 820, color: '#ff6b6b', alpha: 0.12 },
-  { x: 0.06, y: 0.62, radius: 520, color: '#4cc9f0', alpha: 0.1 },
+  { x: 0.18, y: 0.12, radius: 760, color: '#7c5cff', alpha: 0.3 },
+  { x: 0.92, y: 0.3, radius: 620, color: '#38bdf8', alpha: 0.2 },
+  { x: 0.42, y: 0.94, radius: 820, color: '#a78bfa', alpha: 0.14 },
+  { x: 0.06, y: 0.62, radius: 520, color: '#2dd4bf', alpha: 0.1 },
 ];
 
 function rgba(hex: string, alpha: number): string {

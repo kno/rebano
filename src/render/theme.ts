@@ -55,13 +55,17 @@ export const theme = {
   },
 } as const;
 
+/**
+ * The Lumen spectrum: one hue per colour, even chroma and value, ordered like
+ * wavelengths so a board reads as light rather than as a bag of markers.
+ */
 export const tileColor: Record<TileColor, number> = {
-  coral: 0xff6b6b,
-  teal: 0x2ec4b6,
-  amber: 0xffb703,
-  violet: 0x9d6bff,
-  lime: 0x8ac926,
-  sky: 0x4cc9f0,
+  coral: 0xf43f5e,
+  teal: 0x2dd4bf,
+  amber: 0xfbbf24,
+  violet: 0xa78bfa,
+  lime: 0xa3e635,
+  sky: 0x38bdf8,
 };
 
 /** A darker sibling of each tile colour, used for depth and shadows. */

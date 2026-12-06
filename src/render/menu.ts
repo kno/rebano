@@ -93,7 +93,7 @@ export class MenuScreen {
     shadowTitle.style.letterSpacing = -2;
     shadowTitle.alpha = 0.55;
 
-    const tagline = this.label('One finger. Three rules.', theme.type.lg, theme.inkMuted, '600');
+    const tagline = this.label('One beam. Three ways to bend it.', theme.type.lg, theme.inkMuted, '600');
     tagline.position.set(LOGICAL_WIDTH / 2, 318);
 
     this.container.addChild(shadowTitle, title, tagline);
