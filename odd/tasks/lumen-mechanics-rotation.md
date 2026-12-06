@@ -30,7 +30,7 @@ tested headless with vitest, and its view only draws state and asks via
 - T4 — S1,S2,S3 — mechanic `slide` (arrow slides): sim + headless tests +
   view. commit: a3e3dc9
 - T5 — S1,S2 — wiring: LEVELS rotation over the four, mountSpec cases,
-  TINTS, remove blast/tube-sort/ants (code + tests), README. commit: pending
+  TINTS, remove blast/tube-sort/ants (code + tests), README. commit: e739bd8
 
 ## Log
 
@@ -48,3 +48,7 @@ state), `cascade` (drop prisms, equal wavelengths fuse and cascade; win = top
 wavelength, lose = board full), `slide` (pieces slide on their axis until
 obstacle; reach an edge and they exit; win = board empty, lose = every piece
 frozen). Titles: Refraction, Spectrum Mix, Fusion Cascade, Prism Slide.
+
+L4 (agent, close): all five tasks executed and verified — typecheck clean,
+77/77 tests (four mechanic suites + progression + level solvability), build
+OK. Manual playthrough of the four new boards still pending `npm run dev`.
