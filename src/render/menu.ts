@@ -10,9 +10,12 @@ interface Chip {
   readonly unlocked: boolean;
 }
 
-const CHIP = 92;
-const CHIP_GAP = 16;
-const CHIPS_PER_ROW = 4;
+/** Compact grid: 32 levels fit in 8x4 without ever reaching the title block. */
+const CHIP = 74;
+const CHIP_GAP = 12;
+const CHIPS_PER_ROW = 8;
+/** Fixed top of the grid: rows grow downward, the footer follows. */
+const GRID_Y = 680;
 
 /** The hero mark: the logo.svg viewBox is 240, this is the display size. */
 const LOGO_VIEWBOX = 240;
@@ -192,7 +195,7 @@ export class MenuScreen {
     const rows = Math.ceil(tints.length / CHIPS_PER_ROW);
     const gridWidth = CHIPS_PER_ROW * CHIP + (CHIPS_PER_ROW - 1) * CHIP_GAP;
     const originX = (LOGICAL_WIDTH - gridWidth) / 2;
-    const originY = 700 - ((rows - 1) * (CHIP + CHIP_GAP)) / 2;
+    const originY = GRID_Y;
 
     tints.forEach((tint, index) => {
       const row = Math.floor(index / CHIPS_PER_ROW);
@@ -213,7 +216,7 @@ export class MenuScreen {
         drawToken(
           this.art,
           { x: rect.x + 3, y: rect.y + 3, width: CHIP - 6, height: CHIP - 6 },
-          22,
+          18,
           tint,
           { gloss: index === nextLevel ? 1 : 0.55 },
         );
@@ -230,7 +233,7 @@ export class MenuScreen {
         return;
       }
 
-      drawPlate(this.art, rect, 24, { fill: theme.lockedPlate, alpha: 0.9, shadow: 0.6 });
+      drawPlate(this.art, rect, 18, { fill: theme.lockedPlate, alpha: 0.9, shadow: 0.6 });
 
       // A padlock alone: a number underneath would just clutter it.
       this.art.roundRect(centreX - 13, centreY - 3, 26, 22, 6).fill(theme.lockedGlyph);
