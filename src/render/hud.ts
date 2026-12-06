@@ -8,6 +8,7 @@ import { theme } from './theme';
 const BAR_WIDTH = 520;
 const BAR_HEIGHT = 14;
 const MENU_BUTTON: Rect = { x: 628, y: 40, width: 52, height: 52 };
+const MUTE_BUTTON: Rect = { x: 560, y: 40, width: 52, height: 52 };
 
 /** Level number, active mechanic, cleared progress and a way back to the menu. */
 export class Hud {
@@ -15,6 +16,7 @@ export class Hud {
 
   private readonly bar = new Graphics();
   private readonly menuArt = new Graphics();
+  private readonly muteArt = new Graphics();
   private readonly levelLabel: Text;
   private readonly mechanicLabel: Text;
   private readonly progressLabel: Text;
@@ -41,12 +43,14 @@ export class Hud {
     this.container.addChild(
       this.bar,
       this.menuArt,
+      this.muteArt,
       this.levelLabel,
       this.mechanicLabel,
       this.progressLabel,
     );
 
     this.drawMenuButton();
+    this.drawMuteButton(false);
   }
 
   private makeText(size: number, fill: number, weight: '600' | '700' | '800' | '900'): Text {
@@ -74,6 +78,50 @@ export class Hud {
 
   hitMenu(point: Point): boolean {
     return contains(MENU_BUTTON, point);
+  }
+
+  hitMute(point: Point): boolean {
+    return contains(MUTE_BUTTON, point);
+  }
+
+  setMuted(muted: boolean): void {
+    this.drawMuteButton(muted);
+  }
+
+  private drawMuteButton(muted: boolean): void {
+    this.muteArt.clear();
+    drawButton(this.muteArt, MUTE_BUTTON, 14, theme.panel);
+
+    const { x, y } = MUTE_BUTTON;
+    // Speaker body and cone.
+    this.muteArt.roundRect(x + 12, y + 21, 7, 10, 2).fill({ color: theme.inkMuted, alpha: 0.95 });
+    this.muteArt
+      .moveTo(x + 19, y + 21)
+      .lineTo(x + 29, y + 13)
+      .lineTo(x + 29, y + 39)
+      .lineTo(x + 19, y + 31)
+      .closePath()
+      .fill({ color: theme.inkMuted, alpha: 0.95 });
+
+    if (muted) {
+      // A cross where the waves would be: silent, at a glance.
+      this.muteArt
+        .moveTo(x + 34, y + 20)
+        .lineTo(x + 44, y + 32)
+        .moveTo(x + 44, y + 20)
+        .lineTo(x + 34, y + 32)
+        .stroke({ width: 3, color: theme.danger });
+      return;
+    }
+
+    // Two sound waves; each arc starts with a moveTo so the path does not
+    // draw a line across the button.
+    for (const radius of [7, 12]) {
+      this.muteArt
+        .moveTo(x + 29 + radius * Math.cos(-0.9), y + 26 + radius * Math.sin(-0.9))
+        .arc(x + 29, y + 26, radius, -0.9, 0.9)
+        .stroke({ width: 3, color: theme.inkMuted });
+    }
   }
 
   update(dtMs: number): void {

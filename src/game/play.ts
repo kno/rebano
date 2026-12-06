@@ -20,7 +20,8 @@ import { theme, tileColor } from '../render/theme';
 import type { MechanismView, ViewHost } from '../render/types';
 import { LEVELS, type LevelSpec } from './levels';
 import { advanceAfter } from './progression';
-import { loadProgress, saveProgress } from './progress';
+import { audio } from './audio';
+import { loadMuted, loadProgress, saveMuted, saveProgress } from './progress';
 
 /** A mounted level, stripped of its state type so the game loop stays generic. */
 interface RunningLevel {
@@ -63,7 +64,14 @@ function mountLevel<S>(
     play(move) {
       const result = session.act(move);
       if (!result.accepted) {
+        audio.play('invalid');
         return;
+      }
+      audio.play('tap');
+      for (const event of result.events) {
+        if (event.type === 'tiles-cleared' || event.type === 'tube-complete') {
+          audio.play('complete');
+        }
       }
       view.sync(session.state, result.events);
       onChange();
@@ -174,6 +182,8 @@ export class Play {
     stage.addLayer(this.overlay.container);
     stage.addLayer(this.menu.container);
     this.hud.container.visible = false;
+    audio.setMuted(loadMuted());
+    this.hud.setMuted(audio.isMuted);
     stage.onPointer((point) => this.handlePointer(point));
     stage.onDrag((point) => {
       if (!this.overlay.isOpen) {
@@ -315,6 +325,7 @@ export class Play {
       return;
     }
     this.outcome = status;
+    audio.play(status === 'won' ? 'win' : 'lose');
     this.victory = { elapsed: 0, total: status === 'won' ? 750 : 250, stage: 0 };
   }
 
@@ -360,6 +371,9 @@ export class Play {
   }
 
   private handlePointer(point: Point): void {
+    // Any tap is a valid gesture to create or resume the audio context.
+    audio.unlock();
+
     if (this.menu.isOpen) {
       this.menu.handlePointer(point);
       return;
@@ -367,6 +381,14 @@ export class Play {
 
     if (this.hud.hitMenu(point)) {
       this.showMenu();
+      return;
+    }
+
+    if (this.hud.hitMute(point)) {
+      const muted = !audio.isMuted;
+      audio.setMuted(muted);
+      saveMuted(muted);
+      this.hud.setMuted(muted);
       return;
     }
 

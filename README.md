@@ -88,7 +88,8 @@ storage plugin when you wrap it.
 
 ## Known gaps
 
-- No audio yet.
+- No music yet; sound effects are synthesised in `src/game/audio.ts` and can
+  be muted from the HUD (the choice persists).
 - Level progression saves the unlocked index, but a finished level is not scored.
 - Sand Flow has no lose state by design: every rock is diggable, so a level is
   always solvable.

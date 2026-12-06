@@ -52,7 +52,7 @@ a mute toggle persisted in storage. No music.
 - T4 — S5 — motion: transitions, animated HUD, victory choreography, tube
   lift. commit: 26d367e
 - T5 — S6 — packaging: favicon/manifest, splash, error banner, dev-only
-  `?level=`. commit: pending
+  `?level=`. commit: 1b2dabd
 - T6 — S7 — audio: WebAudio SFX, mute toggle, persistence. commit: pending
 
 ## Log
