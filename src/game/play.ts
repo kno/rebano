@@ -2,12 +2,14 @@ import { Container } from 'pixi.js';
 import { mulberry32 } from '../core/rng';
 import { LevelSession } from '../core/session';
 import type { LevelStatus, Mechanic, MechanicCopy, Move, Progress } from '../core/types';
-import { blastMechanic } from '../mechanics/blast/sim';
-import { BlastView } from '../mechanics/blast/view';
-import { tubeSortMechanic } from '../mechanics/tube-sort/sim';
-import { TubeSortView } from '../mechanics/tube-sort/view';
-import { antsMechanic } from '../mechanics/ants/sim';
-import { AntsView } from '../mechanics/ants/view';
+import { beamMechanic } from '../mechanics/beam/sim';
+import { BeamView } from '../mechanics/beam/view';
+import { cascadeMechanic } from '../mechanics/cascade/sim';
+import { CascadeView } from '../mechanics/cascade/view';
+import { slideMechanic } from '../mechanics/slide/sim';
+import { SlideView } from '../mechanics/slide/view';
+import { spectrumMechanic } from '../mechanics/spectrum/sim';
+import { SpectrumView } from '../mechanics/spectrum/view';
 import { createBackdrop } from '../render/backdrop';
 import { BurstLayer } from '../render/juice';
 import { Hud } from '../render/hud';
@@ -38,9 +40,10 @@ interface RunningLevel {
 
 /** One colour per mechanic, so a level chip says which game you are opening. */
 const TINTS: Record<LevelSpec['mechanic'], number> = {
-  blast: tileColor.coral,
-  'tube-sort': tileColor.teal,
-  ants: tileColor.amber,
+  beam: tileColor.sky,
+  spectrum: tileColor.violet,
+  cascade: tileColor.amber,
+  slide: tileColor.teal,
 };
 
 interface PointerView<S> extends MechanismView<S> {
@@ -116,31 +119,41 @@ function mountSpec(
   onChange: () => void,
 ): RunningLevel {
   switch (spec.mechanic) {
-    case 'blast':
+    case 'beam':
       return mountLevel(
         parent,
-        blastMechanic,
-        (host) => new BlastView(host),
+        beamMechanic,
+        (host) => new BeamView(host),
         spec.options,
         spec.seed,
         onChange,
         shake,
       );
-    case 'tube-sort':
+    case 'spectrum':
       return mountLevel(
         parent,
-        tubeSortMechanic,
-        (host) => new TubeSortView(host),
+        spectrumMechanic,
+        (host) => new SpectrumView(host),
         spec.options,
         spec.seed,
         onChange,
         shake,
       );
-    case 'ants':
+    case 'cascade':
       return mountLevel(
         parent,
-        antsMechanic,
-        (host) => new AntsView(host),
+        cascadeMechanic,
+        (host) => new CascadeView(host),
+        spec.options,
+        spec.seed,
+        onChange,
+        shake,
+      );
+    case 'slide':
+      return mountLevel(
+        parent,
+        slideMechanic,
+        (host) => new SlideView(host),
         spec.options,
         spec.seed,
         onChange,

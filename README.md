@@ -1,10 +1,11 @@
 # Prism Shift
 
 A colour-tile puzzle game where **the mechanic rotates between levels**, all
-under one fantasy: you are light. Level 1 splits a beam into columns
-(*Prism Blast*), level 2 mixes wavelengths in tubes (*Spectrum Mix*), level 3
-sends light-mote carriers to build a crystal (*Light Motes*). Same finger,
-different game.
+under one fantasy: you are light. Four proven puzzle archetypes share one
+finger: *Refraction* routes a beam with mirrors, *Spectrum Mix* blends
+wavelengths to feed every target its exact colour, *Fusion Cascade* drops and
+fuses prisms in cascading chains, and *Prism Slide* sends prisms sliding until
+something stops them. Same finger, different game.
 
 Working title: "Prism Shift" is a placeholder.
 
@@ -29,9 +30,10 @@ src/core/        the shared vocabulary: Colour, Mechanic, Move, GameEvent, RNG
   types.ts       the Mechanic<S> contract every mechanic implements
   session.ts     one playthrough = a mechanic plus the state it owns
 src/mechanics/   one folder per mechanic: sim.ts (rules) + view.ts (pixels)
-  blast/         "Prism Blast": shooters, columns, charges
-  tube-sort/     "Spectrum Mix": tap a tube, tap another, it pours
-  ants/          "Light Motes": a pixel picture, four boxes, one hole
+  beam/          "Refraction": mirrors and splitters route the light
+  spectrum/      "Spectrum Mix": mix red/green/blue to feed each target
+  cascade/       "Fusion Cascade": drop prisms, equal wavelengths fuse
+  slide/         "Prism Slide": tap a prism, it slides until it stops
 src/render/      PixiJS stage, logical layout, backdrop, skin, HUD, menu, overlay
 src/game/        level rotation, progress, the loop that drives everything
 test/            one suite per mechanic, plus the core contract
@@ -91,5 +93,6 @@ storage plugin when you wrap it.
 - No music yet; sound effects are synthesised in `src/game/audio.ts` and can
   be muted from the HUD (the choice persists).
 - Level progression saves the unlocked index, but a finished level is not scored.
-- Sand Flow has no lose state by design: every rock is diggable, so a level is
-  always solvable.
+- Refraction and Spectrum Mix have no lose state by design: every board is
+  solvable by rotating pieces, proven by brute force in
+  `test/game/levels.test.ts`.
