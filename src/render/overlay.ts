@@ -1,7 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, contains, type Point, type Rect } from './layout';
 import { Tween, easing, motion } from './motion';
-import { drawButton, drawPlate } from './skin';
+import { drawButton, drawGlow, drawLitEdges, drawPlate } from './skin';
 import { theme } from './theme';
 
 export type OverlayAction = 'next' | 'menu';
@@ -93,6 +93,17 @@ export class StatusOverlay {
 
     this.art.clear();
     drawPlate(this.art, PANEL, 44, { glass: true, shadow: 1.2 });
+    // A soft bloom behind the title in the outcome colour, then a brighter rim
+    // pass on top so the panel catches the key light like the boards do.
+    drawGlow(
+      this.art,
+      LOGICAL_WIDTH / 2,
+      PANEL.y + 96,
+      190,
+      kind === 'won' ? theme.success : theme.danger,
+      0.45,
+    );
+    drawLitEdges(this.art, PANEL, 44, 0.5);
 
     drawButton(this.art, NEXT_BUTTON, 28, kind === 'won' ? theme.accent : theme.danger);
     if (!final) {

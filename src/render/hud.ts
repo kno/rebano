@@ -2,7 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { Progress } from '../core/types';
 import { LOGICAL_WIDTH, contains, type Point, type Rect } from './layout';
 import { Tween, easing, motion } from './motion';
-import { drawButton } from './skin';
+import { drawButton, drawGlow, drawLitEdges } from './skin';
 import { theme } from './theme';
 
 const BAR_WIDTH = 520;
@@ -15,6 +15,8 @@ export class Hud {
   readonly container = new Container();
 
   private readonly bar = new Graphics();
+  /** Static chrome above the bar: edge stroke, lit edges, counter glow. */
+  private readonly chrome = new Graphics();
   private readonly menuArt = new Graphics();
   private readonly muteArt = new Graphics();
   private readonly levelLabel: Text;
@@ -42,6 +44,7 @@ export class Hud {
 
     this.container.addChild(
       this.bar,
+      this.chrome,
       this.menuArt,
       this.muteArt,
       this.levelLabel,
@@ -49,8 +52,26 @@ export class Hud {
       this.progressLabel,
     );
 
+    this.drawChrome();
     this.drawMenuButton();
     this.drawMuteButton(false);
+  }
+
+  /**
+   * The static furniture: a bright edge and lit rim on the progress track, and
+   * a soft glow behind the counter labels. Lives above `bar` so the lit edges
+   * are never covered by the track fill.
+   */
+  private drawChrome(): void {
+    const x = (LOGICAL_WIDTH - BAR_WIDTH) / 2;
+    const y = 160;
+    const track: Rect = { x, y, width: BAR_WIDTH, height: BAR_HEIGHT };
+
+    drawGlow(this.chrome, x + 90, 96, 100, theme.accent, 0.35);
+    this.chrome
+      .roundRect(track.x, track.y, track.width, track.height, BAR_HEIGHT / 2)
+      .stroke({ width: 2, color: theme.panelEdge, alignment: 1 });
+    drawLitEdges(this.chrome, track, BAR_HEIGHT / 2, 0.3);
   }
 
   private makeText(size: number, fill: number, weight: '600' | '700' | '800' | '900'): Text {
@@ -90,6 +111,16 @@ export class Hud {
 
   private drawMuteButton(muted: boolean): void {
     this.muteArt.clear();
+    // The state colour bleeds out as emitted light: danger when silent, the
+    // accent hum when sound is on.
+    drawGlow(
+      this.muteArt,
+      MUTE_BUTTON.x + MUTE_BUTTON.width / 2,
+      MUTE_BUTTON.y + MUTE_BUTTON.height / 2,
+      44,
+      muted ? theme.danger : theme.accent,
+      muted ? 0.8 : 0.45,
+    );
     drawButton(this.muteArt, MUTE_BUTTON, 14, theme.panel);
 
     const { x, y } = MUTE_BUTTON;
@@ -191,15 +222,16 @@ export class Hud {
       .roundRect(x, y, BAR_WIDTH, BAR_HEIGHT, BAR_HEIGHT / 2)
       .fill({ color: theme.panel, alpha: 0.9 });
     if (this.displayRatio > 0) {
+      const fillWidth = Math.max(BAR_HEIGHT, BAR_WIDTH * this.displayRatio);
       this.bar
-        .roundRect(
-          x,
-          y,
-          Math.max(BAR_HEIGHT, BAR_WIDTH * this.displayRatio),
-          BAR_HEIGHT,
-          BAR_HEIGHT / 2,
-        )
+        .roundRect(x, y, fillWidth, BAR_HEIGHT, BAR_HEIGHT / 2)
         .fill(theme.accent);
+      // Top sheen on the fill, then a glow at the leading edge: the bar reads
+      // as a beam pouring into the level.
+      this.bar
+        .roundRect(x + 3, y + 2.5, fillWidth - 6, BAR_HEIGHT * 0.4, BAR_HEIGHT / 4)
+        .fill({ color: theme.glow, alpha: 0.22 });
+      drawGlow(this.bar, x + fillWidth, y + BAR_HEIGHT / 2, 30, theme.accent, 0.9);
     }
   }
 

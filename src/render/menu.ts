@@ -1,7 +1,7 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { contains, LOGICAL_WIDTH, type Point, type Rect } from './layout';
 import { Tween, easing, motion } from './motion';
-import { drawButton, drawPlate, drawToken } from './skin';
+import { drawButton, drawGlow, drawPlate, drawToken } from './skin';
 import { theme } from './theme';
 
 interface Chip {
@@ -14,6 +14,11 @@ const CHIP = 92;
 const CHIP_GAP = 16;
 const CHIPS_PER_ROW = 4;
 
+/** The hero mark: the logo.svg viewBox is 240, this is the display size. */
+const LOGO_VIEWBOX = 240;
+const LOGO_SIZE = 140;
+const LOGO_Y = 112;
+
 /** Title screen: the game needs a door, not just a level. */
 export class MenuScreen {
   readonly container = new Container();
@@ -22,10 +27,30 @@ export class MenuScreen {
   private chips: Chip[] = [];
   private shown = false;
   private enterTween: Tween | null = null;
+  /** Null until the load succeeds, or forever if it fails: text-only fallback. */
+  private logoTexture: Texture | null = null;
+  private logo: Sprite | null = null;
+  /** Accumulated seconds, so the idle float is deterministic per frame. */
+  private idleTime = 0;
+  private lastUnlocked = 0;
+  private lastTints: readonly number[] = [];
 
   constructor(private readonly onPlay: (index: number) => void) {
     this.container.addChild(this.art);
     this.container.visible = false;
+
+    // Fire-and-forget: a failed load leaves the menu exactly as it was,
+    // text-only. The catch keeps the rejection off the fatal-error banner.
+    Assets.load({ 'prism-logo': '/assets/logo.svg' })
+      .then((bundle) => {
+        this.logoTexture = bundle['prism-logo'] as Texture;
+        if (this.shown) {
+          this.rebuild(this.lastUnlocked, this.lastTints);
+        }
+      })
+      .catch(() => {
+        this.logoTexture = null;
+      });
   }
 
   get isOpen(): boolean {
@@ -33,6 +58,8 @@ export class MenuScreen {
   }
 
   show(unlocked: number, tints: readonly number[]): void {
+    this.lastUnlocked = unlocked;
+    this.lastTints = tints;
     this.shown = true;
     this.container.visible = true;
     this.rebuild(unlocked, tints);
@@ -57,6 +84,18 @@ export class MenuScreen {
 
   update(dtMs: number): void {
     this.enterTween?.update(dtMs);
+
+    // Idle float and shimmer: pure sine waves off accumulated time, so the
+    // same frame budget always yields the same pose.
+    const logo = this.logo;
+    if (!this.shown || !logo) {
+      return;
+    }
+    this.idleTime += dtMs;
+    const t = this.idleTime / 1000;
+    logo.position.y = LOGO_Y + Math.sin(t * 1.1) * 5;
+    logo.rotation = Math.sin(t * 0.6) * 0.035;
+    logo.alpha = 0.92 + 0.08 * Math.sin(t * 1.9 + 0.7);
   }
 
   hide(): void {
@@ -84,6 +123,7 @@ export class MenuScreen {
       }
     }
     this.art.clear();
+    this.logo = null;
     this.chips = [];
   }
 
@@ -109,6 +149,18 @@ export class MenuScreen {
 
   private rebuild(unlocked: number, tints: readonly number[]): void {
     this.clear();
+
+    if (this.logoTexture) {
+      // A soft emitted halo first (it lives in the art layer, so it sits
+      // behind every label), then the hero mark itself.
+      drawGlow(this.art, LOGICAL_WIDTH / 2, LOGO_Y, 110, theme.accent, 0.5);
+      const logo = new Sprite(this.logoTexture);
+      logo.anchor.set(0.5);
+      logo.scale.set(LOGO_SIZE / LOGO_VIEWBOX);
+      logo.position.set(LOGICAL_WIDTH / 2, LOGO_Y);
+      this.logo = logo;
+      this.container.addChild(logo);
+    }
 
     const title = this.label('PRISM SHIFT', theme.type.hero, theme.ink, '900');
     title.position.set(LOGICAL_WIDTH / 2, 236);
