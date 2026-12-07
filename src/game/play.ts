@@ -29,6 +29,8 @@ import { loadMuted, loadProgress, saveMuted, saveProgress } from './progress';
 interface RunningLevel {
   play(move: Move): void;
   tick(dtMs: number): void;
+  /** Presentation only: a finished level keeps animating, the sim stays frozen. */
+  tickView(dtMs: number): void;
   pointer(point: Point): void;
   drag(point: Point): void;
   readonly status: LevelStatus;
@@ -94,6 +96,10 @@ function mountLevel<S>(
       if (events.length > 0) {
         view.sync(session.state, events);
       }
+    },
+    /** Presentation only: lets a finished level's animations finish. */
+    tickView(dtMs: number) {
+      view.tick(dtMs);
     },
     pointer: (point) => view.handlePointer(point),
     drag: (point) => view.handleDrag?.(point),
@@ -332,10 +338,13 @@ export class Play {
       return;
     }
 
-    // A finished level is frozen: no ticking, no input, no HUD churn while
-    // the victory beat and the transition play out.
+    // A finished level is frozen: no simulation tick, no input, no HUD churn
+    // while the victory beat and the transition play out. Presentation keeps
+    // running, though: a victory move's travel/reveal animations must finish
+    // instead of freezing mid-flight under the overlay.
     const status = current.status;
     if (status !== 'playing') {
+      current.tickView(dtMs);
       if (!this.settling) {
         this.beginVictory(status);
       }
