@@ -57,3 +57,7 @@ L5 (user, with two slide screenshots): "hay interlock, pero sigue siendo
 trivial. además el fondo cuadriculado no está bien puesto" — single-lane
 boards have a forced edge-first order, and prisms are drawn outside the
 board plate because piece rows exceed the declared board height.
+L6 (user): "los lasers no se animan, de hecho, no se mueven y te pasas el
+nivel sin que el laser se haya puesto en su lugar" — the victory gate
+froze the view clock at t=0, so winning-move reveals never completed;
+fixed with a presentation-only tickView on finished levels.
