@@ -29,6 +29,11 @@ gráficos más profesionales."
   exiting in one tap (no blocking, no ordering). Replace the vacuous BFS
   depth criterion with start-blocking and dependency-chain criteria.
   commit: 7c8b06d
+- T6 — S1 — slide bounds and decision space: user screenshots show prisms
+  drawn outside the board plate (declared height smaller than piece rows)
+  and single-lane boards whose exit order is forced. Pieces must fit the
+  declared board and boards need crossing lanes with real choices.
+  commit: 5551b27
 
 ## Log
 
@@ -43,3 +48,7 @@ L4 (user, with screenshot of a 5-prism slide board): "este juego no tiene
 ninguna dificultad, igual que el resto" — slide pieces are placed
 independently and all exit in one tap; the T4 depth criterion was vacuous
 (depth ≥ piece count structurally). T5: interlocked construction.
+L5 (user, with two slide screenshots): "hay interlock, pero sigue siendo
+trivial. además el fondo cuadriculado no está bien puesto" — single-lane
+boards have a forced edge-first order, and prisms are drawn outside the
+board plate because piece rows exceed the declared board height.
