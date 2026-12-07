@@ -38,13 +38,20 @@ import type { LevelSpec } from './levels';
  * 4. Spectrum mixing — at least half of the spectrum levels in indices 9-24
  *    have a target whose wants span ≥2 distinct colours, fed by converging
  *    emitters, and carry a split prism.
- * 5. Slide interlock — prisms ramp 4→7 across the pack. Boards are built as
- *    edge-facing lanes so exit paths cross occupied cells: at least 60% of
+ * 5. Slide interlock and decision space (T5/T6) — prisms ramp 4→7 across
+ *    the pack. Every board is built from two perpendicular lanes whose
+ *    travel paths cross at a shared intersection cell: at least 60% of
  *    prisms start with their exit path blocked (`slideStartBlockedFraction`),
- *    and the longest forced-exit-order chain (`slideDependencyDepth` — A's
- *    exit path blocked by B means B must exit before A) reaches ≥3 in pack
- *    positions 9-16 and ≥4 in positions 17-24. BFS solvability (with the
- *    safety valve) still gates every board.
+ *    the longest forced-exit-order chain (`slideDependencyDepth` — A's exit
+ *    path blocked by B means B must exit before A) reaches ≥3 in pack
+ *    positions 9-16 and ≥4 in positions 17-24, and the board solves in
+ *    multiple distinct move sequences (`slideSolutionCount` — DFS over
+ *    legalMoves): ≥2 from position 9, ≥3 from position 17, because the two
+ *    lane chains interleave once the intersection clears. The board is
+ *    sized to contain the constructed lanes by construction: every prism is
+ *    placed on a lane cell inside the declared width/height, so no prism is
+ *    ever drawn beyond the plate the view sizes from state.width/state.height.
+ *    BFS solvability (with the safety valve) still gates every board.
  * 6. Cascade — late indices (17-24) demand tiers ≥5 on height ≥8 boards.
  * 7. Ramp start — index 1 already satisfies necessity with ≥2 solution
  *    pieces; the pack no longer opens at curated difficulty.
@@ -67,6 +74,12 @@ const MAX_CASCADE_DROPS = 400;
  * leave freely has no decisions and is rejected.
  */
 const MIN_SLIDE_BLOCKED_FRACTION = 0.6;
+/**
+ * Cap on the solutions `slideSolutionCount` distinguishes: boards whose
+ * move sequences exceed the cap saturate there ("at least 200"), which is
+ * all the band assertions need and keeps the DFS bounded.
+ */
+const MAX_SLIDE_SOLUTIONS = 200;
 
 /**
  * The minimum forced-exit-order chain length a slide level must carry, by
@@ -84,8 +97,18 @@ function minSlideDependencyDepth(position: number): number {
   return 0;
 }
 
+/**
+ * The minimum number of distinct winning move sequences a slide level must
+ * offer (T6 decision space): a single-lane board has a forced edge-first
+ * exit order and zero decisions, so every board must branch. ≥2 from the
+ * first slide onward (the crossing-lane construction guarantees it
+ * structurally), ≥3 from position 17.
+ */
+function minSlideSolutionCount(position: number): number {
+  return position >= 17 ? 3 : 2;
+}
+
 const SPECTRUM_COLORS: readonly SpectrumColor[] = ['red', 'green', 'blue'];
-const SLIDE_DIRS: readonly SlideDir[] = ['left', 'right', 'up', 'down'];
 const DIRS4: readonly Dir[] = ['up', 'down', 'left', 'right'];
 
 /** Beam and spectrum share the same direction vocabulary. */
@@ -326,6 +349,9 @@ function generateVerified(
     }
     if (mechanic === 'slide' && !slideInterlocked(spec, index)) {
       continue; // unblocked or shallow-chain boards are not levels (T5)
+    }
+    if (mechanic === 'slide' && !slideBranchesEnough(spec, index)) {
+      continue; // forced-order boards are not levels (T6 decision space)
     }
     if (!solutionsAreTight(spec)) {
       continue; // every solution piece must matter; redraw slack solutions
@@ -808,60 +834,185 @@ const SLIDE_DELTAS: Record<SlideDir, readonly [number, number]> = {
   down: [1, 0],
 };
 
+/** A lane's prism split, canonical orientation: [horizontal, above, below]. */
+type SlideLaneSplit = readonly [number, number, number];
+
+/** C(k+w, k): interleavings of a k-chain and a w-chain — the board's branching. */
+function interleavings(k: number, w: number): number {
+  let result = 1;
+  for (let step = 1; step <= k; step += 1) {
+    result = (result * (w + step)) / step;
+  }
+  return result;
+}
+
 /**
- * Interlocked slide construction (T5): prisms are placed in one or two
- * lanes — straight lines running to a board edge — and every lane prism
- * faces along its lane toward the edge. Every non-edge lane prism then has
- * its exit path running through its lane-mates, so prisms must leave in
- * (roughly) lane order instead of all leaving on tap one. Late boards may
- * run two perpendicular lanes, so exit paths also cross the other lane.
- * Random independent placement is never used: a scattered board is exactly
- * the no-decision board this replaces. Collisions between lanes reject the
- * attempt; solvability of the result is gated by the BFS below.
+ * Every prism split (k horizontal, t above the intersection, w below) that
+ * satisfies the pack position's depth and branching bands. The longest
+ * forced chain runs k → 1 → t (horizontal stack, intersection piece, above
+ * stack); once the intersection clears, the k-chain and the w-chain unlock
+ * together and interleave in C(k+w, k) orders.
+ */
+function slideLaneSplits(total: number, minDepth: number, minCount: number): SlideLaneSplit[] {
+  const splits: SlideLaneSplit[] = [];
+  for (let k = 1; k + 2 <= total; k += 1) {
+    for (let t = 1; k + t + 1 <= total; t += 1) {
+      const w = total - k - t;
+      if (w < 1) {
+        continue;
+      }
+      if (k + 1 + t < minDepth || interleavings(k, w) < minCount) {
+        continue;
+      }
+      splits.push([k, t, w]);
+    }
+  }
+  return splits;
+}
+
+function range(limit: number): number[] {
+  return Array.from({ length: limit }, (_, value) => value);
+}
+
+/** Direction transforms of the canonical board under the orientation symmetries. */
+const TRANSPOSE_DIR: Record<SlideDir, SlideDir> = {
+  right: 'down',
+  down: 'right',
+  left: 'up',
+  up: 'left',
+};
+const FLIP_ROWS_DIR: Record<SlideDir, SlideDir> = {
+  up: 'down',
+  down: 'up',
+  left: 'left',
+  right: 'right',
+};
+const FLIP_COLUMNS_DIR: Record<SlideDir, SlideDir> = {
+  left: 'right',
+  right: 'left',
+  up: 'up',
+  down: 'down',
+};
+
+/**
+ * Re-orient a square board through a random symmetry (transpose, row flip,
+ * column flip — any subset), so the canonical construction does not always
+ * exit the same edges. Symmetries preserve every mechanic: blockers stay
+ * blockers, chains stay chains, counts stay counts.
+ */
+function orientSlideBoard(config: SlideConfig, rng: Rng): SlideConfig {
+  const transpose = rng() < 0.5;
+  const flipRows = rng() < 0.5;
+  const flipColumns = rng() < 0.5;
+  const size = config.width;
+  const pieces = config.pieces.map((piece) => {
+    let row = piece.row;
+    let column = piece.column;
+    let dir = piece.dir;
+    if (transpose) {
+      const swapped = row;
+      row = column;
+      column = swapped;
+      dir = TRANSPOSE_DIR[dir];
+    }
+    if (flipRows) {
+      row = size - 1 - row;
+      dir = FLIP_ROWS_DIR[dir];
+    }
+    if (flipColumns) {
+      column = size - 1 - column;
+      dir = FLIP_COLUMNS_DIR[dir];
+    }
+    return { row, column, dir };
+  });
+  return { ...config, pieces };
+}
+
+/**
+ * Interlocked, branching slide construction (T6, refining T5). Every board
+ * is built from exactly two lanes — one horizontal (row `rowLine`), one
+ * vertical (column `columnLine`) — so their travel paths cross at the shared
+ * intersection cell `(rowLine, columnLine)`.
+ *
+ * The intersection is a chokepoint: a prism standing there (canonical build:
+ * from the vertical lane) blocks every prism of the other lane whose exit
+ * path runs through it, and is itself shielded by its own lane's chain —
+ * clearing one lane is a prerequisite for the other. Geometry note: two
+ * perpendicular lines share exactly one cell, and a prism only ever travels
+ * along its own lane, so cross-lane blocking can only ever happen through
+ * that intersection cell; the construction puts the decision there.
+ *
+ * Branching (T6): once the intersection clears, the horizontal chain (k
+ * prisms) and the below-intersection chain (w prisms) unlock together and
+ * their exits interleave freely — C(k+w, k) distinct winning sequences, which
+ * `slideSolutionCount` verifies. Within each lane the order is forced
+ * (edge-first), which is what the dependency-chain band measures.
+ *
+ * Bounds (T6): lanes span the full board, every prism is placed on a lane
+ * cell, and the declared width/height ARE the lane extent — a prism can
+ * never be declared outside the plate the view sizes from state.width/state.
+ * The defensive check below makes the invariant explicit rather than implied.
+ *
+ * Random independent placement is never used: a scattered single-lane board
+ * is exactly the forced-order, no-decision board this replaces.
  */
 function buildSlide(rng: Rng, index: number): SlideConfig | null {
   const size = Math.min(6, 5 + Math.floor(index / 8));
   // Prism count ramps 4 → 7 across the pack.
   const count = Math.min(7, 4 + Math.floor(index / 6));
-  // A single lane only holds `size` prisms, so a full board splits across
-  // two lanes; otherwise half of the six-and-up boards do for variety.
-  const twoLanes = count > size || (count >= 6 && rng() < 0.5);
-  const laneBudgets: readonly number[] = twoLanes
-    ? (() => {
-        const first = randInt(rng, 3, count - 3);
-        return [first, count - first];
-      })()
-    : [Math.min(size, count)];
+  const position = index + 1;
 
-  const occupied = new Set<string>();
+  const splits = slideLaneSplits(
+    count - 1,
+    minSlideDependencyDepth(position),
+    minSlideSolutionCount(position),
+  );
+  if (splits.length === 0) {
+    return null;
+  }
+  const [horizontal, above, below] = pick(splits, rng);
+
+  // The intersection must leave room for every chain: `horizontal` columns
+  // before the vertical line, `above` rows before the horizontal line, and
+  // `below` rows after it.
+  const rowChoices = range(size - 1).filter(
+    (rowLine) => rowLine >= 1 && rowLine <= size - 2 && above <= rowLine && below <= size - 1 - rowLine,
+  );
+  const columnChoices = range(size - 1).filter(
+    (columnLine) => columnLine >= 1 && columnLine <= size - 2 && horizontal <= columnLine,
+  );
+  if (rowChoices.length === 0 || columnChoices.length === 0) {
+    return null;
+  }
+  const rowLine = pick(rowChoices, rng);
+  const columnLine = pick(columnChoices, rng);
+
   const pieces: { row: number; column: number; dir: SlideDir }[] = [];
-  const laneDirs = shuffle([...SLIDE_DIRS], rng).slice(0, laneBudgets.length);
-  for (let lane = 0; lane < laneBudgets.length; lane += 1) {
-    const dir = laneDirs[lane]!;
-    const horizontal = dir === 'left' || dir === 'right';
-    const line = randInt(rng, 0, size - 1);
-    const laneCells: Cell[] = [];
-    for (let step = 0; step < size; step += 1) {
-      laneCells.push(horizontal ? { row: line, column: step } : { row: step, column: line });
-    }
-    let placed = 0;
-    for (const cell of shuffle(laneCells, rng)) {
-      if (placed >= laneBudgets[lane]!) {
-        break;
-      }
-      const key = cellKey(cell.row, cell.column);
-      if (occupied.has(key)) {
-        continue;
-      }
-      occupied.add(key);
-      pieces.push({ row: cell.row, column: cell.column, dir });
-      placed += 1;
-    }
-    if (placed < laneBudgets[lane]!) {
-      return null; // the lanes collided; redraw from a fresh stream position
+  for (const column of shuffle(range(columnLine), rng).slice(0, horizontal)) {
+    pieces.push({ row: rowLine, column, dir: 'right' });
+  }
+  for (const row of shuffle(range(rowLine), rng).slice(0, above)) {
+    pieces.push({ row, column: columnLine, dir: 'up' });
+  }
+  pieces.push({ row: rowLine, column: columnLine, dir: 'up' }); // the chokepoint
+  for (const row of shuffle(range(size - rowLine - 1), rng).slice(0, below)) {
+    pieces.push({ row: rowLine + 1 + row, column: columnLine, dir: 'up' });
+  }
+
+  for (const piece of pieces) {
+    if (piece.row < 0 || piece.row >= size || piece.column < 0 || piece.column >= size) {
+      return null; // defensive: the board must always contain its own lanes
     }
   }
-  return { width: size, height: size, pieces };
+  return orientSlideBoard({ width: size, height: size, pieces }, rng);
+}
+
+/** T6 decision-space gate: the board must solve in more than one move sequence. */
+function slideBranchesEnough(spec: LevelSpec, index: number): boolean {
+  if (spec.mechanic !== 'slide') {
+    return false;
+  }
+  return slideSolutionCount(spec.options) >= minSlideSolutionCount(index + 1);
 }
 
 /** Do the slide interlock gates (blocked fraction + chain band) hold? */
@@ -1016,6 +1167,47 @@ export function slideSolutionDepth(config: SlideConfig): number | null {
 
 function slideSolvable(config: SlideConfig): boolean {
   return slideSolutionDepth(config) !== null;
+}
+
+/**
+ * The number of distinct move sequences that solve the board (T6 decision
+ * space): a DFS over `legalMoves` in the sim's deterministic piece order,
+ * memoised per board state (piece positions only move toward their exit
+ * edge, so the state graph is acyclic) and capped at `MAX_SLIDE_SOLUTIONS`
+ * — a saturated count means "at least the cap", which is all the band
+ * assertions need. Returns 0 for boards that start won, lost or unsolvable.
+ * Exported so tests verify the very same code path the generator gated on.
+ */
+export function slideSolutionCount(config: SlideConfig): number {
+  const start = slideMechanic.create(config, () => 0) as SlideState;
+  if (slideMechanic.status(start) !== 'playing') {
+    return 0;
+  }
+  const memo = new Map<string, number>();
+  const countFrom = (state: SlideState): number => {
+    const key = slideKey(state);
+    const known = memo.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    if (state.pieces.length === 0) {
+      memo.set(key, 1);
+      return 1;
+    }
+    let total = 0;
+    for (const move of slideMechanic.legalMoves(state)) {
+      const next = cloneSlideState(state);
+      slideMechanic.act(next, move);
+      total += countFrom(next);
+      if (total >= MAX_SLIDE_SOLUTIONS) {
+        total = MAX_SLIDE_SOLUTIONS;
+        break;
+      }
+    }
+    memo.set(key, total);
+    return total;
+  };
+  return countFrom(start);
 }
 
 /* ------------------------------------------------------------------ */

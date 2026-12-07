@@ -5,6 +5,7 @@ import {
   isLevelSolvable,
   levelSolution,
   slideDependencyDepth,
+  slideSolutionCount,
   slideSolutionDepth,
   slideStartBlockedFraction,
   solutionsAreTight,
@@ -17,14 +18,17 @@ import { mulberry32 } from '../../src/core/rng';
 import type { LevelSpec } from '../../src/game/levels';
 
 /**
- * The generator contract (T4/T5 of odd/tasks/content-and-visuals-v2.md, S1;
+ * The generator contract (T4-T6 of odd/tasks/content-and-visuals-v2.md, S1;
  * originally T1): deterministic, rotating, difficulty ramping, solvable, and
  * genuinely interesting — tight solutions, decoys, mixed-colour targets,
- * interlocked slide boards, tall late cascades. Solvability, necessity and
- * solution details all go through the generator's own exported verification
- * paths (`isLevelSolvable`, `levelSolution`, `solutionsAreTight`,
- * `slideSolutionDepth`, `slideStartBlockedFraction`, `slideDependencyDepth`)
- * — never through a copy of them.
+ * interlocked slide boards with real branching, tall late cascades. Slide
+ * boards must also fit the board they declare (T6 bounds) and solve in
+ * multiple distinct move sequences (T6 decision space). Solvability,
+ * necessity and solution details all go through the generator's own exported
+ * verification paths (`isLevelSolvable`, `levelSolution`,
+ * `solutionsAreTight`, `slideSolutionDepth`, `slideSolutionCount`,
+ * `slideStartBlockedFraction`, `slideDependencyDepth`) — never through a
+ * copy of them.
  */
 
 const SEEDS = [1, 7, 42, 123, 2024, 987654321];
@@ -308,6 +312,63 @@ describe('slide interlock (criterion 5, T5)', () => {
           expect(depth!, `${label} dependency chain is too short`).toBeGreaterThanOrEqual(4);
         }
       }
+    }
+  });
+});
+
+describe('slide bounds (T6)', () => {
+  it('every prism sits inside the declared board across seeds and counts', () => {
+    // The user screenshots showed prisms drawn beyond the board plate: the
+    // view sizes the plate from state.width/state.height, so a declared
+    // board smaller than the constructed lanes puts prisms outside it. The
+    // generator must never declare a board that cannot contain its pieces.
+    for (const seed of [1, 42, 2024]) {
+      for (const count of [8, 12, 24]) {
+        const levels = generateLevels(count, seed);
+        levels.forEach((spec, index) => {
+          if (spec.mechanic !== 'slide') {
+            return;
+          }
+          const { width, height, pieces } = spec.options;
+          const label = `seed ${seed} level ${index + 1} slide`;
+          expect(pieces.length, label).toBeGreaterThan(0);
+          for (const piece of pieces) {
+            expect(piece.row, `${label} row`).toBeGreaterThanOrEqual(0);
+            expect(piece.row, `${label} row < height`).toBeLessThan(height);
+            expect(piece.column, `${label} column`).toBeGreaterThanOrEqual(0);
+            expect(piece.column, `${label} column < width`).toBeLessThan(width);
+          }
+        });
+      }
+    }
+  });
+});
+
+describe('slide decision space (T6)', () => {
+  it('every slide board solves in multiple distinct move sequences, deepening with position', () => {
+    // A single-lane board has a forced edge-first exit order — zero
+    // decisions. Boards are built from two crossing lanes whose exit paths
+    // share an intersection cell, so the two lane chains interleave once
+    // the intersection clears: slideSolutionCount (the generator's own DFS
+    // over legalMoves) must show real branching, ramping 2 → 3+ across the
+    // pack.
+    for (const seed of INTEREST_SEEDS) {
+      const levels = generateLevels(24, seed);
+      levels.forEach((spec, index) => {
+        if (spec.mechanic !== 'slide') {
+          return;
+        }
+        const position = index + 1;
+        const label = `seed ${seed} level ${position} slide`;
+        const solutions = slideSolutionCount(spec.options);
+        expect(solutions, `${label} is a forced-order board`).toBeGreaterThanOrEqual(2);
+        if (position >= 9 && position <= 16) {
+          expect(solutions, label).toBeGreaterThanOrEqual(2);
+        }
+        if (position >= 17) {
+          expect(solutions, label).toBeGreaterThanOrEqual(3);
+        }
+      });
     }
   });
 });
