@@ -34,6 +34,11 @@ gráficos más profesionales."
   and single-lane boards whose exit order is forced. Pieces must fit the
   declared board and boards need crossing lanes with real choices.
   commit: 5551b27
+- T7 — S1 — user: "ahora añade animaciones a los cubos cuando se mueven o a
+  los lasers cuando cambian de dirección". Slide prisms travel along their
+  lane; cascade orbs drop with gravity; beam/spectrum paths reveal from the
+  emitter on change and mirrors rotate physically. View-only, four writers.
+  Commits: slide 6e54269, spectrum e09b156, cascade c8c4169, beam f46671e.
 
 ## Log
 
