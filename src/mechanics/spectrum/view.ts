@@ -4,9 +4,18 @@ import { HintBar } from '../../render/hint';
 import { BurstLayer } from '../../render/juice';
 import { contains, LOGICAL_HEIGHT, LOGICAL_WIDTH, type Point, type Rect } from '../../render/layout';
 import { drawGlow, drawPlate, drawToken, mix } from '../../render/skin';
+import { easing } from '../../render/motion';
 import { theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
-import { spectrumPieceAt, traceBeams, type SpectrumColor, type SpectrumDir, type SpectrumState } from './sim';
+import {
+  spectrumPieceAt,
+  traceBeams,
+  type SpectrumColor,
+  type SpectrumDir,
+  type SpectrumPiece,
+  type SpectrumSegment,
+  type SpectrumState,
+} from './sim';
 
 const HUD_BOTTOM = 200;
 const SIDE_MARGIN = 44;
@@ -28,6 +37,29 @@ const BEAM_CORE: Record<SpectrumColor, number> = {
   red: mix(tileColor.coral, 0xffffff, 0.55),
   green: mix(tileColor.lime, 0xffffff, 0.55),
   blue: mix(tileColor.sky, 0xffffff, 0.55),
+};
+
+/** A mirror's half turn (ms): the turn must be visible, not a snap. */
+const MIRROR_TURN_MS = 140;
+/** The new path reveals from the emitter along its polyline (ms). */
+const PATH_REVEAL_MS = 180;
+/** The superseded path fades out (ms). */
+const PATH_FADE_MS = 120;
+
+/** Drawn angle of the mirror bar: '/' is −45°, '\' is +45° (screen coords). */
+const MIRROR_ANGLE: Record<0 | 1, number> = { 0: -Math.PI / 4, 1: Math.PI / 4 };
+
+/** One in-flight mirror turn: the bar sweeps from → to over MIRROR_TURN_MS. */
+interface MirrorTurn {
+  readonly from: number;
+  readonly to: number;
+  readonly startMs: number;
+}
+
+/** A traced path in flight: revealing (the new trace) or fading (the old one). */
+interface PathAnim {
+  readonly segments: readonly SpectrumSegment[];
+  readonly startMs: number;
 };
 
 /**
@@ -57,6 +89,65 @@ const DIR_STUB: Record<SpectrumDir, { dx: number; dy: number }> = {
   right: { dx: 1, dy: 0 },
 };
 
+/** Total length of a polyline, in board cells. */
+function polylineLength(points: readonly { x: number; y: number }[]): number {
+  let total = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    total += Math.hypot(
+      points[index]!.x - points[index - 1]!.x,
+      points[index]!.y - points[index - 1]!.y,
+    );
+  }
+  return total;
+}
+
+/**
+ * Clip a polyline to `frac` of its total length, measured from its own
+ * emitter: the result ends on the interpolated point at that distance.
+ */
+function clipPolyline(
+  points: readonly { x: number; y: number }[],
+  frac: number,
+): readonly { x: number; y: number }[] {
+  if (frac >= 1) {
+    return points;
+  }
+  const target = polylineLength(points) * Math.max(0, frac);
+  const out: { x: number; y: number }[] = [points[0]!];
+  let acc = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    const from = points[index - 1]!;
+    const to = points[index]!;
+    const leg = Math.hypot(to.x - from.x, to.y - from.y);
+    if (acc + leg <= target) {
+      out.push(to);
+      acc += leg;
+    } else {
+      const t = leg > 0 ? (target - acc) / leg : 0;
+      out.push({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+      break;
+    }
+  }
+  return out;
+}
+
+/** Point-and-colour equality of two traced beam sets. */
+function sameSegments(
+  a: readonly SpectrumSegment[],
+  b: readonly SpectrumSegment[],
+): boolean {
+  return a.length === b.length && a.every((segment, i) => {
+    const other = b[i]!;
+    return (
+      segment.color === other.color &&
+      segment.points.length === other.points.length &&
+      segment.points.every(
+        (point, j) => other.points[j]!.x === point.x && other.points[j]!.y === point.y,
+      )
+    );
+  });
+}
+
 /** Screen projection of a spectrum board: tap a piece, it rotates. */
 export class SpectrumView implements MechanismView<SpectrumState> {
   readonly container = new Container();
@@ -69,8 +160,19 @@ export class SpectrumView implements MechanismView<SpectrumState> {
 
   private state: SpectrumState | null = null;
   private geo: Geometry = { cell: 100, originX: 0, originY: 0, boardWidth: 0, boardHeight: 0 };
-  /** Accumulated tick time, the only clock the idle shimmer may use. */
+  /** Accumulated tick time: the only clock the idle shimmer may use. */
   private clockMs = 0;
+
+  /** In-flight mirror turns keyed by "row,column"; a newer turn supersedes. */
+  private readonly mirrorTurns = new Map<string, MirrorTurn>();
+  /** At most one reveal (new trace) and one fade (superseded trace) at a time. */
+  private reveal: PathAnim | null = null;
+  private fade: PathAnim | null = null;
+  /** The previous sync's traced paths and board size, for change detection. */
+  private prevSegments: readonly SpectrumSegment[] | null = null;
+  private prevWidth = 0;
+  private prevHeight = 0;
+  private hasPrev = false;
 
   constructor(private readonly host: ViewHost) {
     // Order matters: board under glow under beams under sparks under the hint.
@@ -84,6 +186,28 @@ export class SpectrumView implements MechanismView<SpectrumState> {
     this.state = state;
     this.geo = this.computeGeometry(state);
     this.hint.place(this.geo.originY + this.geo.boardHeight + 40);
+
+    // Orientation changes are caught here, before the first draw of the new
+    // board: the sim emits `rotated` on every turn, and the traced paths are
+    // diffed against the previous sync so a re-trace reads as re-ignition.
+    const { segments } = traceBeams(state);
+    const sizeChanged =
+      !this.hasPrev || this.prevWidth !== state.width || this.prevHeight !== state.height;
+    if (sizeChanged) {
+      // A fresh board (or first level): no ghost of an older path.
+      this.mirrorTurns.clear();
+      this.reveal = null;
+      this.fade = null;
+    } else if (this.prevSegments !== null && !sameSegments(this.prevSegments, segments)) {
+      // Superseded trace fades out fast; the new one reveals per beam.
+      this.reveal = { segments, startMs: this.clockMs };
+      this.fade = { segments: this.prevSegments, startMs: this.clockMs };
+    }
+    this.prevSegments = segments;
+    this.prevWidth = state.width;
+    this.prevHeight = state.height;
+    this.hasPrev = true;
+
     this.redraw();
 
     for (const event of events) {
@@ -95,6 +219,10 @@ export class SpectrumView implements MechanismView<SpectrumState> {
         }
         this.host.shake(6);
       } else if (event.type === 'rotated') {
+        const piece = spectrumPieceAt(state, Number(event.row), Number(event.column));
+        if (piece !== undefined && piece.kind === 'mirror') {
+          this.startMirrorTurn(piece);
+        }
         this.host.shake(2);
       }
     }
@@ -107,9 +235,25 @@ export class SpectrumView implements MechanismView<SpectrumState> {
       return;
     }
     this.clockMs += dtMs;
+    // Retire finished transients so they never replay.
+    for (const [key, turn] of this.mirrorTurns) {
+      if (this.clockMs - turn.startMs >= MIRROR_TURN_MS) {
+        this.mirrorTurns.delete(key);
+      }
+    }
+    if (this.reveal !== null && this.clockMs - this.reveal.startMs >= PATH_REVEAL_MS) {
+      this.reveal = null;
+    }
+    if (this.fade !== null && this.clockMs - this.fade.startMs >= PATH_FADE_MS) {
+      this.fade = null;
+    }
     // Idle life: the glow layer breathes and the beam halos shimmer, both
     // pure functions of the accumulated clock.
     this.drawGlowLayer(state);
+    if (this.mirrorTurns.size > 0) {
+      // A turn is in flight: redraw the board so the glass sweeps visibly.
+      this.drawBoard(state);
+    }
     this.drawBeams(state);
   }
 
@@ -247,7 +391,7 @@ export class SpectrumView implements MechanismView<SpectrumState> {
     }
     for (const piece of state.pieces) {
       if (piece.kind === 'mirror') {
-        this.drawMirror(piece.column, piece.row, piece.orient);
+        this.drawMirror(piece.column, piece.row, this.mirrorAngle(piece));
       } else {
         this.drawSplit(piece.column, piece.row);
       }
@@ -359,16 +503,52 @@ export class SpectrumView implements MechanismView<SpectrumState> {
       .fill({ color: BEAM_CORE[color], alpha: 0.95 });
   }
 
+  /* ---------------------------------------------------------------- *
+   * Direction-change motion
+   * ---------------------------------------------------------------- */
+
+  /**
+   * Start a mirror turn from the sim's `rotated` event. A fast double tap
+   * turns from wherever the glass currently sits, so the newer change
+   * supersedes the older without a snap.
+   */
+  private startMirrorTurn(piece: SpectrumPiece): void {
+    const key = `${piece.row},${piece.column}`;
+    const running = this.mirrorTurns.get(key);
+    const from =
+      running !== undefined
+        ? this.turnAngle(running)
+        : MIRROR_ANGLE[piece.orient === 0 ? 1 : 0];
+    this.mirrorTurns.set(key, {
+      from,
+      to: MIRROR_ANGLE[piece.orient],
+      startMs: this.clockMs,
+    });
+  }
+
+  /** Eased progress of one in-flight turn: 0..1 over MIRROR_TURN_MS. */
+  private turnAngle(turn: MirrorTurn): number {
+    const t = Math.max(0, Math.min(1, (this.clockMs - turn.startMs) / MIRROR_TURN_MS));
+    return turn.from + (turn.to - turn.from) * easing.out(t);
+  }
+
+  /** The drawn angle of a mirror: mid-turn while a rotation is in flight. */
+  private mirrorAngle(piece: SpectrumPiece): number {
+    const turn = this.mirrorTurns.get(`${piece.row},${piece.column}`);
+    return turn === undefined ? MIRROR_ANGLE[piece.orient] : this.turnAngle(turn);
+  }
+
   /** Mirrors are diagonal glass bars: '/' or '\' across the cell, rim-lit from above. */
-  private drawMirror(column: number, row: number, orient: 0 | 1): void {
+  private drawMirror(column: number, row: number, angle: number): void {
     const rect = this.cellRect(column, row, this.geo.cell * 0.18);
-    const x0 = rect.x;
-    const y0 = rect.y;
-    const x1 = rect.x + rect.width;
-    const y1 = rect.y + rect.height;
-    // orient 0 is '/', orient 1 is '\'.
-    const [ax, ay, bx, by] =
-      orient === 0 ? [x0, y1, x1, y0] : [x0, y0, x1, y1];
+    // The bar sweeps about the cell centre; at ±45° its ends land exactly
+    // on the cell corners, matching the axis-aligned drawing.
+    const center = this.cellCenter(column, row);
+    const half = (rect.width / 2) * Math.SQRT2;
+    const ax = center.x - Math.cos(angle) * half;
+    const ay = center.y - Math.sin(angle) * half;
+    const bx = center.x + Math.cos(angle) * half;
+    const by = center.y + Math.sin(angle) * half;
 
     // The face normal pointing up, so the rim light always lands on the top face.
     const dx = bx - ax;
@@ -487,14 +667,37 @@ export class SpectrumView implements MechanismView<SpectrumState> {
   }
 
   /**
-   * The beams themselves: emitted light, not painted lines. A wide outer haze
-   * and a mid halo in the beam's own hue under a hot near-white core, with
-   * glow pools at every lit cell along the path. The halos shimmer slowly.
+   * The beams themselves: emitted light, not painted lines. The superseded
+   * trace fades out underneath while the new one reveals from the emitter;
+   * once revealed, the paths carry their idle shimmer.
    */
   private drawBeams(state: SpectrumState): void {
     this.beams.clear();
     const { segments } = traceBeams(state);
 
+    if (this.fade !== null) {
+      const t = Math.max(0, (this.clockMs - this.fade.startMs) / PATH_FADE_MS);
+      this.strokeSegments(this.fade.segments, Math.max(0, 1 - t));
+    }
+    let reveal: number | undefined;
+    if (this.reveal !== null) {
+      reveal = Math.max(0, Math.min(1, (this.clockMs - this.reveal.startMs) / PATH_REVEAL_MS));
+    }
+    this.strokeSegments(segments, 1, reveal);
+  }
+
+  /**
+   * Stroke one set of coloured beam paths. A wide outer haze and a mid halo
+   * in the beam's own hue sit under a hot near-white core, with glow pools at
+   * every lit cell along the path. `reveal` (0..1) clips every polyline to a
+   * fraction of its length from its own emitter, keeping each beam's hue;
+   * `alphaScale` dims a fading path. All pure functions of the clock.
+   */
+  private strokeSegments(
+    segments: readonly SpectrumSegment[],
+    alphaScale: number,
+    reveal?: number,
+  ): void {
     const core = this.geo.cell * 0.07;
     segments.forEach((segment, segmentIndex) => {
       if (segment.points.length < 2) {
@@ -502,25 +705,53 @@ export class SpectrumView implements MechanismView<SpectrumState> {
       }
       const hue = LIGHT_COLORS[segment.color];
       const shimmer = breathe(this.clockMs, 480, segmentIndex * 1.9);
+      const drawn = reveal === undefined ? segment.points : clipPolyline(segment.points, reveal);
       const passes = [
         { width: core * 4.6, color: hue, alpha: 0.1 + 0.05 * shimmer },
         { width: core * 2.2, color: mix(hue, BEAM_CORE[segment.color], 0.5), alpha: 0.3 + 0.08 * shimmer },
         { width: core, color: BEAM_CORE[segment.color], alpha: 0.95 },
       ];
-      for (const pass of passes) {
-        for (let index = 1; index < segment.points.length; index += 1) {
-          const from = this.cellCenter(segment.points[index - 1]!.x, segment.points[index - 1]!.y);
-          const to = this.cellCenter(segment.points[index]!.x, segment.points[index]!.y);
-          this.beams
-            .moveTo(from.x, from.y)
-            .lineTo(to.x, to.y)
-            .stroke({ width: pass.width, color: pass.color, alpha: pass.alpha, cap: 'round', join: 'round' });
+      if (drawn.length >= 2) {
+        for (const pass of passes) {
+          for (let index = 1; index < drawn.length; index += 1) {
+            const from = this.cellCenter(drawn[index - 1]!.x, drawn[index - 1]!.y);
+            const to = this.cellCenter(drawn[index]!.x, drawn[index]!.y);
+            this.beams
+              .moveTo(from.x, from.y)
+              .lineTo(to.x, to.y)
+              .stroke({ width: pass.width, color: pass.color, alpha: pass.alpha * alphaScale, cap: 'round', join: 'round' });
+          }
         }
       }
-      // Glow cores along the lit path: the beam pools light at every cell it crosses.
-      for (const point of segment.points) {
-        const at = this.cellCenter(point.x, point.y);
+      if (reveal === undefined) {
+        // Glow cores along the lit path: the beam pools light at every cell it crosses.
+        for (const point of segment.points) {
+          const at = this.cellCenter(point.x, point.y);
+          drawGlow(this.beams, at.x, at.y, core * 2.2, hue, 0.24 * alphaScale);
+        }
+        return;
+      }
+      // Mid-reveal: pools light up only once the head has passed the cell.
+      const total = polylineLength(segment.points);
+      let acc = 0;
+      for (let index = 0; index < segment.points.length; index += 1) {
+        if (index > 0) {
+          acc += Math.hypot(
+            segment.points[index]!.x - segment.points[index - 1]!.x,
+            segment.points[index]!.y - segment.points[index - 1]!.y,
+          );
+        }
+        if (acc > reveal * total) {
+          break;
+        }
+        const at = this.cellCenter(segment.points[index]!.x, segment.points[index]!.y);
         drawGlow(this.beams, at.x, at.y, core * 2.2, hue, 0.24);
+      }
+      // The leading edge of a reveal carries a hot spark in the beam's hue.
+      if (reveal < 1 && drawn.length > 0) {
+        const tip = drawn[drawn.length - 1]!;
+        const head = this.cellCenter(tip.x, tip.y);
+        drawGlow(this.beams, head.x, head.y, this.geo.cell * 0.3, BEAM_CORE[segment.color], 0.9);
       }
     });
   }
