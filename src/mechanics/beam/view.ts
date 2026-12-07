@@ -220,6 +220,10 @@ export class BeamView implements MechanismView<BeamState> {
       if (this.fade !== null && this.timeMs - this.fade.startMs >= PATH_FADE_MS) {
         this.fade = null;
       }
+      if (this.mirrorTurns.size > 0) {
+        // A turn is in flight: redraw the board so the glass sweeps visibly.
+        this.redraw();
+      }
       this.drawBeams(this.state);
     }
   }
