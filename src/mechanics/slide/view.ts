@@ -3,6 +3,7 @@ import type { GameEvent, Move } from '../../core/types';
 import { HintBar } from '../../render/hint';
 import { BurstLayer } from '../../render/juice';
 import { contains, LOGICAL_HEIGHT, LOGICAL_WIDTH, type Point, type Rect } from '../../render/layout';
+import { easing, motion } from '../../render/motion';
 import { drawGlow, drawLitEdges, drawPlate, drawShadow, mix } from '../../render/skin';
 import { theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
@@ -15,10 +16,12 @@ import { pieceAt, slideTarget, type SlideDir, type SlideState } from './sim';
  *
  * Prisms are glass tokens: a deep tinted body, a lit inner pane, a facet that
  * catches the light on the exit edge and sinks on the entry edge, and an arrow
- * notch that reads the direction at a glance. A tapped prism lifts and glows
- * as it departs; the board carries a slow shimmer so the glass never sits dead.
- * Every animated value is a pure function of the accumulated clock and cell
- * coordinates — no randomness in the render path.
+ * notch that reads the direction at a glance. A tapped prism visibly travels
+ * along its lane — eased glide, a slight lift and a glow trail behind it —
+ * and a light pulse marks where it came from; the board carries a slow
+ * shimmer so the glass never sits dead. Every animated value is a pure
+ * function of the accumulated clock and cell coordinates — no randomness in
+ * the render path.
  */
 
 const MARGIN = 40;
@@ -26,9 +29,15 @@ const HUD_BOTTOM = 200;
 const BOTTOM_MARGIN = 90;
 const BOARD_PAD = 26;
 
-/** How long a departing prism stays lifted and glowing, ms. */
-const LIFT_MS = 260;
-/** How long a light pulse (departure, exit, frozen tap) lives, ms. */
+/** How long a prism travels from its origin to its destination, ms. */
+const TRAVEL_MS = motion.medium;
+/** How far behind the prism the glow trail dots sit, in travel progress. */
+const TRAIL_STEP = 0.1;
+/** How many glow-trail dots stream behind a travelling prism. */
+const TRAIL_COUNT = 3;
+/** The most travels alive at once; a fast tap burst can never stack beyond it. */
+const MAX_ACTIVE_TRAVELS = 16;
+/** How long a light pulse (departure, landing, exit, frozen tap) lives, ms. */
 const PULSE_MS = 340;
 /** One shimmer sweep across a prism, ms. */
 const SHIMMER_MS = 2600;
@@ -84,15 +93,32 @@ interface Pulse {
   elapsed: number;
 }
 
-/** The one prism that is currently lifting and glowing after a tap. */
-interface Lift {
-  readonly row: number;
-  readonly column: number;
+/**
+ * One prism in flight: interpolated between two cell centres on the shared
+ * clock, keyed by its destination cell so concurrent travels decay
+ * independently. `exits` travels end off the piece list — the prism is gone
+ * from `state.pieces` and is drawn as a ghost until it arrives.
+ */
+interface Travel {
+  readonly fromRow: number;
+  readonly fromColumn: number;
+  readonly toRow: number;
+  readonly toColumn: number;
+  /** Pixel centres of the origin and destination cells. */
+  readonly from: Point;
+  readonly to: Point;
+  readonly exits: boolean;
+  /** The prism's facing; set from the 'exited' event for departing prisms. */
+  dir: SlideDir | null;
   elapsed: number;
 }
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
+}
+
+function lerpPoint(a: Point, b: Point, t: number): Point {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
 export class SlideView implements MechanismView<SlideState> {
@@ -108,7 +134,8 @@ export class SlideView implements MechanismView<SlideState> {
 
   /** Accumulated animation clock; drives the shimmer and every transient. */
   private elapsed = 0;
-  private lift: Lift | null = null;
+  /** Active travels, keyed by destination cell; fast taps stack, not queue. */
+  private readonly travels = new Map<number, Travel>();
   private pulses: Pulse[] = [];
 
   constructor(private readonly host: ViewHost) {
@@ -125,26 +152,49 @@ export class SlideView implements MechanismView<SlideState> {
     this.hint.place(this.geo.board.y + this.geo.board.height + 36);
     this.redraw();
 
+    // Pre-pass: 'exited' events carry the departing prism's direction, and
+    // they arrive right after the 'slid' that launched it.
+    const exitDir = new Map<number, SlideDir>();
     for (const event of events) {
       if (event.type === 'exited') {
-        const center = this.cellCenter(Number(event.row), Number(event.column));
-        this.bursts.spawn(center.x, center.y, theme.accent, 16);
-        this.pulses.push({
-          x: center.x,
-          y: center.y,
-          radius: this.geo.cell * 0.8,
-          color: mix(theme.accent, theme.glow, 0.3),
-          elapsed: 0,
-        });
-        this.host.shake(4);
+        exitDir.set(
+          this.cellKey(Number(event.row), Number(event.column)),
+          event.dir as SlideDir,
+        );
+      }
+    }
+
+    for (const event of events) {
+      if (event.type === 'exited') {
+        const fromRow = Number(event.row);
+        const fromColumn = Number(event.column);
+        const travel = this.travelFrom(fromRow, fromColumn);
+        if (travel !== null) {
+          // The prism is still in flight: its exit burst lands where it
+          // arrives, not where it started.
+          travel.dir = event.dir as SlideDir;
+        } else {
+          // Defensive fallback: nothing launched it, so burst where it sat.
+          const center = this.cellCenter(fromRow, fromColumn);
+          this.bursts.spawn(center.x, center.y, theme.accent, 16);
+          this.pulses.push({
+            x: center.x,
+            y: center.y,
+            radius: this.geo.cell * 0.8,
+            color: mix(theme.accent, theme.glow, 0.3),
+            elapsed: 0,
+          });
+          this.host.shake(4);
+        }
       } else if (event.type === 'slid') {
-        // The tap reads as an activation: the prism lifts and glows where it
-        // landed, and a light pulse marks where it came from.
+        // The tap reads as an activation: a light pulse marks where the prism
+        // came from while it travels to where it landed.
+        const fromRow = Number(event.fromRow);
+        const fromColumn = Number(event.fromColumn);
         const toRow = Number(event.toRow);
         const toColumn = Number(event.toColumn);
-        this.lift = { row: toRow, column: toColumn, elapsed: 0 };
         const moved = pieceAt(state, toRow, toColumn);
-        const from = this.cellCenter(Number(event.fromRow), Number(event.fromColumn));
+        const from = this.cellCenter(fromRow, fromColumn);
         this.pulses.push({
           x: from.x,
           y: from.y,
@@ -152,6 +202,14 @@ export class SlideView implements MechanismView<SlideState> {
           color: moved ? mix(DIR_COLOR[moved.dir], theme.glow, 0.35) : theme.glow,
           elapsed: 0,
         });
+        this.spawnTravel(
+          fromRow,
+          fromColumn,
+          toRow,
+          toColumn,
+          moved === null,
+          moved?.dir ?? exitDir.get(this.cellKey(fromRow, fromColumn)) ?? null,
+        );
         this.host.shake(2);
       } else if (event.type === 'solved') {
         const center = this.cellCenter(0, 0);
@@ -169,12 +227,7 @@ export class SlideView implements MechanismView<SlideState> {
   tick(dtMs: number): void {
     this.elapsed += dtMs;
     this.bursts.update(dtMs);
-    if (this.lift) {
-      this.lift.elapsed += dtMs;
-      if (this.lift.elapsed >= LIFT_MS) {
-        this.lift = null;
-      }
-    }
+    this.updateTravels(dtMs);
     for (const pulse of this.pulses) {
       pulse.elapsed += dtMs;
     }
@@ -225,6 +278,99 @@ export class SlideView implements MechanismView<SlideState> {
     this.host.play(move);
   }
 
+  /** Cells are small; a numeric key keeps the travel map allocation-free. */
+  private cellKey(row: number, column: number): number {
+    return row * 1024 + column;
+  }
+
+  /** Launch a travel; concurrent travels coexist, capped at MAX_ACTIVE_TRAVELS. */
+  private spawnTravel(
+    fromRow: number,
+    fromColumn: number,
+    toRow: number,
+    toColumn: number,
+    exits: boolean,
+    dir: SlideDir | null,
+  ): void {
+    if (this.travels.size >= MAX_ACTIVE_TRAVELS) {
+      const oldest = this.travels.keys().next().value;
+      if (oldest !== undefined) {
+        this.travels.delete(oldest);
+      }
+    }
+    this.travels.set(this.cellKey(toRow, toColumn), {
+      fromRow,
+      fromColumn,
+      toRow,
+      toColumn,
+      from: this.cellCenter(fromRow, fromColumn),
+      to: this.cellCenter(toRow, toColumn),
+      exits,
+      dir,
+      elapsed: 0,
+    });
+  }
+
+  /** The travel a prism launched from the given cell, if one is in flight. */
+  private travelFrom(row: number, column: number): Travel | null {
+    for (const travel of this.travels.values()) {
+      if (travel.fromRow === row && travel.fromColumn === column) {
+        return travel;
+      }
+    }
+    return null;
+  }
+
+  /** Advance every travel; arrivals land, superseded travels decay away. */
+  private updateTravels(dtMs: number): void {
+    if (this.travels.size === 0) {
+      return;
+    }
+    const state = this.state;
+    const arrived: Travel[] = [];
+    for (const [key, travel] of this.travels) {
+      travel.elapsed += dtMs;
+      if (travel.elapsed >= TRAVEL_MS) {
+        this.travels.delete(key);
+        arrived.push(travel);
+      } else if (
+        !travel.exits &&
+        state !== null &&
+        pieceAt(state, travel.toRow, travel.toColumn) === null
+      ) {
+        // A faster follow-up tap moved the prism on: this travel is stale.
+        this.travels.delete(key);
+      }
+    }
+    for (const travel of arrived) {
+      this.arrive(travel);
+    }
+  }
+
+  /** Arrival: a small landing glow, or the exit burst for a departing prism. */
+  private arrive(travel: Travel): void {
+    if (travel.exits) {
+      this.bursts.spawn(travel.to.x, travel.to.y, theme.accent, 16);
+      this.pulses.push({
+        x: travel.to.x,
+        y: travel.to.y,
+        radius: this.geo.cell * 0.8,
+        color: mix(theme.accent, theme.glow, 0.3),
+        elapsed: 0,
+      });
+      this.host.shake(4);
+      return;
+    }
+    const color = travel.dir !== null ? DIR_COLOR[travel.dir] : theme.glow;
+    this.pulses.push({
+      x: travel.to.x,
+      y: travel.to.y,
+      radius: this.geo.cell * 0.5,
+      color: mix(color, theme.glow, 0.4),
+      elapsed: 0,
+    });
+  }
+
   private cellCenter(row: number, column: number): Point {
     return {
       x: this.geo.board.x + BOARD_PAD + column * this.geo.cell + this.geo.cell / 2,
@@ -265,7 +411,7 @@ export class SlideView implements MechanismView<SlideState> {
     this.hint.set('Tap a prism — it slides until something stops it');
   }
 
-  /** The living layer: every prism, the lift, and the light pulses. */
+  /** The living layer: every prism, the travels, and the light pulses. */
   private drawPrisms(): void {
     this.prisms.clear();
 
@@ -275,39 +421,34 @@ export class SlideView implements MechanismView<SlideState> {
     }
 
     const radius = Math.round(this.geo.cell * 0.22);
+    const inset = Math.round(this.geo.cell * 0.1);
 
     for (const piece of state.pieces) {
-      const rect = this.cellRect(piece.row, piece.column);
-      const inset = Math.round(this.geo.cell * 0.1);
-      const token: Rect = {
-        x: rect.x + inset,
-        y: rect.y + inset,
-        width: rect.width - inset * 2,
-        height: rect.height - inset * 2,
-      };
+      const travel = this.travels.get(this.cellKey(piece.row, piece.column)) ?? null;
+      if (travel !== null) {
+        // In flight: drawn at the interpolated position, never at rest at the
+        // destination until the travel completes.
+        this.drawTravelledPrism(piece, travel, radius, inset);
+        continue;
+      }
+
+      const center = this.cellCenter(piece.row, piece.column);
+      const token = this.tokenAt(center, inset);
       const color = DIR_COLOR[piece.dir];
+      drawShadow(this.prisms, token, radius, 1);
+      this.drawGlassPrism(token, piece, color, radius, 0);
+    }
 
-      const lift =
-        this.lift !== null && this.lift.row === piece.row && this.lift.column === piece.column
-          ? Math.sin(Math.PI * clamp01(this.lift.elapsed / LIFT_MS))
-          : 0;
-      const rise = lift * this.geo.cell * 0.14;
-      const raised: Rect = { ...token, y: token.y - rise };
-
-      // The glow sits under the raised token: light pooling where it lifted.
-      if (lift > 0) {
-        drawGlow(
-          this.prisms,
-          raised.x + raised.width / 2,
-          raised.y + raised.height / 2,
-          this.geo.cell * 0.72,
-          mix(color, theme.glow, 0.35),
-          0.5 * lift,
+    // Departing prisms are gone from the state: draw them as ghosts in flight.
+    for (const travel of this.travels.values()) {
+      if (travel.exits) {
+        this.drawTravelledPrism(
+          { row: travel.toRow, column: travel.toColumn, dir: travel.dir ?? 'right' },
+          travel,
+          radius,
+          inset,
         );
       }
-      drawShadow(this.prisms, raised, radius, 1 + lift * 1.5);
-
-      this.drawGlassPrism(raised, piece, color, radius, lift);
     }
 
     for (const pulse of this.pulses) {
@@ -321,6 +462,70 @@ export class SlideView implements MechanismView<SlideState> {
         0.55 * (1 - progress),
       );
     }
+  }
+
+  /** The token rect for a prism whose centre sits at `center`.
+   */
+  private tokenAt(center: Point, inset: number): Rect {
+    const cell = this.geo.cell;
+    return {
+      x: center.x - cell / 2 + inset,
+      y: center.y - cell / 2 + inset,
+      width: cell - inset * 2,
+      height: cell - inset * 2,
+    };
+  }
+
+  /**
+   * A prism mid-travel: glow trail behind it, eased position along the lane,
+   * a slight lift, and the usual glass body riding on top.
+   */
+  private drawTravelledPrism(
+    piece: { row: number; column: number; dir: SlideDir },
+    travel: Travel,
+    radius: number,
+    inset: number,
+  ): void {
+    const t = clamp01(travel.elapsed / TRAVEL_MS);
+    const color = travel.dir !== null ? DIR_COLOR[travel.dir] : theme.glow;
+
+    // The trail: fading pulses streaming along the path behind the prism.
+    for (let i = TRAIL_COUNT; i >= 1; i -= 1) {
+      const trailT = t - i * TRAIL_STEP;
+      if (trailT <= 0) {
+        continue;
+      }
+      const point = lerpPoint(travel.from, travel.to, easing.out(trailT));
+      drawGlow(
+        this.prisms,
+        point.x,
+        point.y,
+        this.geo.cell * (0.42 - i * 0.05),
+        mix(color, theme.glow, 0.3),
+        0.3 * (1 - i / (TRAIL_COUNT + 1)) * (1 - 0.5 * t),
+      );
+    }
+
+    const center = lerpPoint(travel.from, travel.to, easing.out(t));
+    const lift = Math.sin(Math.PI * t);
+    const token = this.tokenAt(center, inset);
+    // The lift raises the token slightly off its lane while it travels.
+    const raised: Rect = { ...token, y: token.y - lift * this.geo.cell * 0.14 };
+
+    // The glow sits under the raised token: light pooling where it travelled.
+    if (lift > 0) {
+      drawGlow(
+        this.prisms,
+        raised.x + raised.width / 2,
+        raised.y + raised.height / 2,
+        this.geo.cell * 0.72,
+        mix(color, theme.glow, 0.35),
+        0.5 * lift,
+      );
+    }
+    drawShadow(this.prisms, raised, radius, 1 + lift * 1.5);
+
+    this.drawGlassPrism(raised, piece, color, radius, lift);
   }
 
   /**
