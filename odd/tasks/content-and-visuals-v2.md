@@ -25,6 +25,10 @@ gráficos más profesionales."
 - T4 — S1 — difficulty and interest pass on the generated pack: tighter
   solutions (every piece necessary), decoys, steeper ramp, mixed-colour
   targets, deeper slide solutions. commit: 5948e87
+- T5 — S1 — slide boards must interlock: user screenshot shows every piece
+  exiting in one tap (no blocking, no ordering). Replace the vacuous BFS
+  depth criterion with start-blocking and dependency-chain criteria.
+  commit: 7c8b06d
 
 ## Log
 
@@ -35,3 +39,7 @@ L2 (user, decision): graphic direction = "Mixto: procedural + assets hero".
 L3 (user): "los niveles no tienen ninguna dificultad, haz que tengan algo de
 interés" — the generated pack starts at curated difficulty and the boards
 lack pressure; T4 adds verifiable interest criteria.
+L4 (user, with screenshot of a 5-prism slide board): "este juego no tiene
+ninguna dificultad, igual que el resto" — slide pieces are placed
+independently and all exit in one tap; the T4 depth criterion was vacuous
+(depth ≥ piece count structurally). T5: interlocked construction.
