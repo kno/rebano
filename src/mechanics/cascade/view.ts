@@ -155,6 +155,11 @@ export class CascadeView implements MechanismView<CascadeState> {
     this.hint.place(this.geo.boardY + state.height * this.geo.cell + 26);
     this.hint.set('Tap a column — equal wavelengths fuse');
 
+    // Gravity compaction moves existing orbs when a fusion opens space below;
+    // those orbs must fall too, not teleport. Spawned before the event loop so
+    // a fresh drop or pop on the same cell still wins.
+    this.spawnDisplacementAnims(previous, state);
+
     for (const event of events) {
       if (event.type === 'dropped') {
         this.startDropAnim(previous, Number(event.column));
@@ -373,6 +378,52 @@ export class CascadeView implements MechanismView<CascadeState> {
       return { row: -1, tier };
     }
     return { row: landing, tier };
+  }
+
+  /**
+   * When a fusion opens space below, gravity compaction moves the orbs above
+   * down. They must fall, not teleport: each column's stack is compared
+   * position-by-position from the bottom, and a same-tier orb whose row
+   * changed gets a fall from its old centre to its new one.
+   */
+  private spawnDisplacementAnims(previous: CascadeState | null, state: CascadeState): void {
+    if (!previous) {
+      return;
+    }
+    for (let column = 0; column < state.width; column += 1) {
+      const before: { readonly row: number; readonly tier: number }[] = [];
+      const after: { readonly row: number; readonly tier: number }[] = [];
+      for (let row = state.height - 1; row >= 0; row -= 1) {
+        const prevTier = previous.grid[row]![column]!;
+        if (prevTier !== null) {
+          before.push({ row, tier: prevTier });
+        }
+        const currTier = state.grid[row]![column]!;
+        if (currTier !== null) {
+          after.push({ row, tier: currTier });
+        }
+      }
+      for (let index = 0; index < Math.min(before.length, after.length); index += 1) {
+        const from = before[index]!;
+        const to = after[index]!;
+        if (from.tier !== to.tier || from.row === to.row) {
+          continue;
+        }
+        const key = cellKey(to.row, column);
+        if (this.anims.has(key)) {
+          continue;
+        }
+        this.anims.set(key, {
+          kind: 'drop',
+          row: to.row,
+          column,
+          tier: to.tier,
+          fromY: this.cellCenter(from.row, column).y,
+          restY: this.cellCenter(to.row, column).y,
+          elapsed: 0,
+        });
+      }
+    }
   }
 
   /** Register the fall of a freshly dropped orb: gravity ease-in, then squash. */
