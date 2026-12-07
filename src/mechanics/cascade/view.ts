@@ -3,10 +3,11 @@ import type { GameEvent, Move } from '../../core/types';
 import { HintBar } from '../../render/hint';
 import { BurstLayer } from '../../render/juice';
 import { contains, LOGICAL_HEIGHT, LOGICAL_WIDTH, type Point, type Rect } from '../../render/layout';
+import { easing } from '../../render/motion';
 import { drawGlow, drawPlate, drawToken, mix } from '../../render/skin';
 import { theme, tileColor } from '../../render/theme';
 import type { MechanismView, ViewHost } from '../../render/types';
-import { canDrop, wavelengthColor, type CascadeState } from './sim';
+import { canDrop, lowestEmptyRow, wavelengthColor, type CascadeState } from './sim';
 
 const HUD_BOTTOM = 200;
 const BOTTOM_MARGIN = 90;
@@ -25,9 +26,42 @@ const FLASH_MS = 420;
 /** Ceiling on simultaneous flashes, so a long chain cannot stack unbounded. */
 const MAX_FLASHES = 24;
 
+/** Fall time from above the column to the resting cell, in ms. */
+const DROP_FALL_MS = 240;
+/** Brief landing squash that follows the fall, in ms. */
+const DROP_SQUASH_MS = 90;
+/** Merge pop: the fused prism scales up and settles, in ms. */
+const POP_MS = 180;
+
+function clamp01(t: number): number {
+  return Math.max(0, Math.min(1, t));
+}
+
 /** Deterministic slow wave from the accumulated clock: no Math.random in render. */
 function breathe(clockMs: number, speedMs: number, phase: number): number {
   return 0.5 + 0.5 * Math.sin(clockMs / speedMs + phase);
+}
+
+/** Stable map key for the cell an animation is bound to. */
+function cellKey(row: number, column: number): string {
+  return `${row}:${column}`;
+}
+
+interface PrismAnim {
+  readonly kind: 'drop' | 'pop';
+  readonly row: number;
+  readonly column: number;
+  readonly tier: number;
+  /** Drop only: the y the orb falls from, above its column. */
+  readonly fromY: number;
+  /** The resting cell's center y; pops also rest here. */
+  readonly restY: number;
+  /** Milliseconds alive on the view's own clock; decays against the durations. */
+  elapsed: number;
+}
+
+function animDuration(anim: PrismAnim): number {
+  return anim.kind === 'drop' ? DROP_FALL_MS + DROP_SQUASH_MS : POP_MS;
 }
 
 interface MergeFlash {
@@ -54,6 +88,7 @@ export class CascadeView implements MechanismView<CascadeState> {
 
   private readonly boardGraphic = new Graphics();
   private readonly glowLayer = new Graphics();
+  private readonly animLayer = new Graphics();
   private readonly bursts = new BurstLayer();
   private readonly hint = new HintBar();
 
@@ -61,6 +96,11 @@ export class CascadeView implements MechanismView<CascadeState> {
   private clockMs = 0;
   /** Live fusion flashes; pure view data, the sim never learns they exist. */
   private readonly flashes: MergeFlash[] = [];
+  /**
+   * Live drop-falls and merge pops, keyed by cell so rapid drops animate
+   * concurrently. Pure view data decayed on the accumulated clock.
+   */
+  private readonly anims = new Map<string, PrismAnim>();
 
   private readonly nowLabel: Text;
   private readonly nextLabel: Text;
@@ -89,10 +129,12 @@ export class CascadeView implements MechanismView<CascadeState> {
     this.nowLabel.anchor.set(0.5, 1);
     this.nextLabel.anchor.set(0.5, 1);
 
-    // Order matters: the prism bodies under the light they emit, then sparks.
+    // Order matters: the prism bodies under the light they emit, then the
+    // orbs in flight, then sparks.
     this.container.addChild(
       this.boardGraphic,
       this.glowLayer,
+      this.animLayer,
       this.bursts.container,
       this.nowLabel,
       this.nextLabel,
@@ -104,14 +146,19 @@ export class CascadeView implements MechanismView<CascadeState> {
   }
 
   sync(state: CascadeState, events: readonly GameEvent[]): void {
+    // The prism that is about to drop is the queue's front *before* the move;
+    // the `dropped` event carries only the column, so the tier is remembered
+    // from the previous sync.
+    const previous = this.state;
     this.state = state;
     this.geo = this.computeGeometry(state);
     this.hint.place(this.geo.boardY + state.height * this.geo.cell + 26);
     this.hint.set('Tap a column — equal wavelengths fuse');
-    this.redraw();
 
     for (const event of events) {
-      if (event.type === 'merged') {
+      if (event.type === 'dropped') {
+        this.startDropAnim(previous, Number(event.column));
+      } else if (event.type === 'merged') {
         const row = Number(event.row);
         const column = Number(event.column);
         const tier = Number(event.tier);
@@ -125,6 +172,7 @@ export class CascadeView implements MechanismView<CascadeState> {
         if (this.flashes.length > MAX_FLASHES) {
           this.flashes.shift();
         }
+        this.startPopAnim(row, column, tier);
         this.host.shake(2 + cascade);
       } else if (event.type === 'solved') {
         const boardHeight = state.height * this.geo.cell;
@@ -143,6 +191,11 @@ export class CascadeView implements MechanismView<CascadeState> {
         });
       }
     }
+
+    // Register animations before the static redraw so the moving orb is never
+    // drawn twice — once at rest, once in flight.
+    this.redraw();
+    this.drawAnimLayer();
   }
 
   tick(dtMs: number): void {
@@ -159,9 +212,23 @@ export class CascadeView implements MechanismView<CascadeState> {
         this.flashes.splice(index, 1);
       }
     }
+    // Drop-falls and merge pops decay on the same clock; when one finishes,
+    // the static board redraws so the resting prism returns.
+    let animFinished = false;
+    for (const [key, anim] of this.anims) {
+      anim.elapsed += dtMs;
+      if (anim.elapsed >= animDuration(anim)) {
+        this.anims.delete(key);
+        animFinished = true;
+      }
+    }
+    if (animFinished) {
+      this.redraw();
+    }
     // Idle life: every prism breathes in its own hue, the queue shimmers and
     // fusion flashes decay — all pure functions of the accumulated clock.
     this.drawGlowLayer(state);
+    this.drawAnimLayer();
   }
 
   handlePointer(point: Point): void {
@@ -241,21 +308,169 @@ export class CascadeView implements MechanismView<CascadeState> {
     size: number,
     tier: number,
   ): void {
+    this.drawPrismScaled(graphics, centerX, centerY, size, tier, 1, 1);
+  }
+
+  /**
+   * The same prism body, scaled for animations. The vertical scale anchors at
+   * the cell's bottom edge, so a squash reads as the orb pressing into the
+   * prism below it rather than sinking through the floor.
+   */
+  private drawPrismScaled(
+    graphics: Graphics,
+    centerX: number,
+    centerY: number,
+    size: number,
+    tier: number,
+    scaleX: number,
+    scaleY: number,
+  ): void {
     const color = tileColor[wavelengthColor(tier)];
-    const x = centerX - size / 2;
-    const y = centerY - size / 2;
+    const width = size * scaleX;
+    const height = size * scaleY;
+    const x = centerX - width / 2;
+    const y = centerY + size / 2 - height;
 
     // A soft halo in the prism's own hue, so the token reads as light rather
     // than as plastic.
-    drawGlow(graphics, centerX, centerY, size * 0.74, color, 0.32);
+    drawGlow(graphics, centerX, y + height / 2, Math.max(width, height) * 0.74, color, 0.32);
 
-    drawToken(graphics, { x, y, width: size, height: size }, Math.max(6, size * 0.3), color, {
+    drawToken(graphics, { x, y, width, height }, Math.max(6, Math.min(width, height) * 0.3), color, {
       gloss: 0.9,
     });
 
     // The liquid core: brighter light pooled just below the specular dot, so
     // the body reads as light held inside glass rather than as flat paint.
-    drawGlow(graphics, centerX, centerY + size * 0.08, size * 0.3, mix(color, theme.glow, 0.45), 0.3);
+    drawGlow(
+      graphics,
+      centerX,
+      y + height * 0.58,
+      Math.min(width, height) * 0.3,
+      mix(color, theme.glow, 0.45),
+      0.3,
+    );
+  }
+
+  /**
+   * Where a dropped orb comes to rest, in the post-move grid. The event only
+   * names the column, so the landing cell is reconstructed from the
+   * pre-move state (the lowest empty cell); if a fusion or later gravity
+   * moved the orb, the nearest cell below that still holds its wavelength
+   * wins. Returns -1 when no such cell exists.
+   */
+  private droppedCellRow(previous: CascadeState | null, column: number): { row: number; tier: number } {
+    const state = this.state!;
+    const tier = previous ? previous.current : state.current;
+    const landing = previous ? lowestEmptyRow(previous, column) : -1;
+    if (landing === -1 || state.grid[landing]![column] !== tier) {
+      // The orb fused away or was pulled lower by gravity: scan below the
+      // landing cell for the closest cell that still holds its wavelength.
+      for (let row = landing + 1; row < state.height; row += 1) {
+        if (state.grid[row]![column] === tier) {
+          return { row, tier };
+        }
+      }
+      return { row: -1, tier };
+    }
+    return { row: landing, tier };
+  }
+
+  /** Register the fall of a freshly dropped orb: gravity ease-in, then squash. */
+  private startDropAnim(previous: CascadeState | null, column: number): void {
+    const state = this.state;
+    if (!state || column < 0 || column >= state.width) {
+      return;
+    }
+    const { row, tier } = this.droppedCellRow(previous, column);
+    if (row === -1) {
+      return;
+    }
+    const center = this.cellCenter(row, column);
+    this.anims.set(cellKey(row, column), {
+      kind: 'drop',
+      row,
+      column,
+      tier,
+      fromY: this.geo.boardY - this.geo.cell,
+      restY: center.y,
+      elapsed: 0,
+    });
+  }
+
+  /**
+   * Register the pop of a fused prism. The event's cell is where the fusion
+   * happened, but gravity may have pulled the fused prism lower afterwards;
+   * fall back to the lowest cell of the column holding the fused wavelength.
+   */
+  private startPopAnim(row: number, column: number, tier: number): void {
+    const state = this.state;
+    if (!state) {
+      return;
+    }
+    let popRow = row;
+    if (state.grid[row]![column] !== tier) {
+      let found = -1;
+      for (let scan = state.height - 1; scan >= 0; scan -= 1) {
+        if (state.grid[scan]![column] === tier) {
+          found = scan;
+          break;
+        }
+      }
+      if (found === -1) {
+        return;
+      }
+      popRow = found;
+    }
+    const center = this.cellCenter(popRow, column);
+    this.anims.set(cellKey(popRow, column), {
+      kind: 'pop',
+      row: popRow,
+      column,
+      tier,
+      fromY: center.y,
+      restY: center.y,
+      elapsed: 0,
+    });
+  }
+
+  /**
+   * The orbs in flight: dropping prisms interpolated from above the column
+   * (ease-in for the gravity feel, glow ramping up as they near the landing)
+   * with a brief bottom-anchored squash, and fused prisms popping up and
+   * settling. Pure functions of each animation's elapsed time.
+   */
+  private drawAnimLayer(): void {
+    this.animLayer.clear();
+    for (const anim of this.anims.values()) {
+      const center = this.cellCenter(anim.row, anim.column);
+      const size = this.prismSize(anim.tier);
+      if (anim.kind === 'drop') {
+        const fallT = clamp01(anim.elapsed / DROP_FALL_MS);
+        const y = anim.fromY + (anim.restY - anim.fromY) * easing.in(fallT);
+        let scaleX = 1;
+        let scaleY = 1;
+        if (anim.elapsed > DROP_FALL_MS) {
+          const squashT = clamp01((anim.elapsed - DROP_FALL_MS) / DROP_SQUASH_MS);
+          const dip = Math.sin(Math.PI * squashT);
+          scaleY = 1 - 0.3 * dip;
+          scaleX = 1 + 0.22 * dip;
+        }
+        // The existing glow treatment, brightening as the orb nears landing.
+        drawGlow(
+          this.animLayer,
+          center.x,
+          y,
+          size * 0.8,
+          tileColor[wavelengthColor(anim.tier)],
+          0.18 + 0.2 * fallT,
+        );
+        this.drawPrismScaled(this.animLayer, center.x, y, size, anim.tier, scaleX, scaleY);
+      } else {
+        const t = clamp01(anim.elapsed / POP_MS);
+        const scale = 1 + 0.45 * Math.sin(Math.PI * easing.out(t));
+        this.drawPrismScaled(this.animLayer, center.x, center.y, size, anim.tier, scale, scale);
+      }
+    }
   }
 
   /**
@@ -273,6 +488,11 @@ export class CascadeView implements MechanismView<CascadeState> {
       for (let column = 0; column < state.width; column += 1) {
         const tier = state.grid[row]![column]!;
         if (tier === null) {
+          continue;
+        }
+        // An orb in flight carries its own glow on the animation layer; the
+        // resting breath would smear it across the board.
+        if (this.anims.get(cellKey(row, column))?.kind === 'drop') {
           continue;
         }
         const center = this.cellCenter(row, column);
@@ -365,6 +585,11 @@ export class CascadeView implements MechanismView<CascadeState> {
       for (let column = 0; column < state.width; column += 1) {
         const tier = state.grid[row]![column]!;
         if (tier === null) {
+          continue;
+        }
+        // Cells with a live animation are drawn on the animation layer instead,
+        // so the orb is never both at rest and in flight.
+        if (this.anims.has(cellKey(row, column))) {
           continue;
         }
         const center = this.cellCenter(row, column);
