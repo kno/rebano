@@ -4,7 +4,9 @@ import {
   generateLevels,
   isLevelSolvable,
   levelSolution,
+  slideDependencyDepth,
   slideSolutionDepth,
+  slideStartBlockedFraction,
   solutionsAreTight,
 } from '../../src/game/generator';
 import { createBeamState } from '../../src/mechanics/beam/sim';
@@ -15,13 +17,14 @@ import { mulberry32 } from '../../src/core/rng';
 import type { LevelSpec } from '../../src/game/levels';
 
 /**
- * The generator contract (T4 of odd/tasks/content-and-visuals-v2.md, S1;
+ * The generator contract (T4/T5 of odd/tasks/content-and-visuals-v2.md, S1;
  * originally T1): deterministic, rotating, difficulty ramping, solvable, and
  * genuinely interesting — tight solutions, decoys, mixed-colour targets,
- * deep slide boards, tall late cascades. Solvability, necessity and solution
- * details all go through the generator's own exported verification paths
- * (`isLevelSolvable`, `levelSolution`, `solutionsAreTight`,
- * `slideSolutionDepth`) — never through a copy of them.
+ * interlocked slide boards, tall late cascades. Solvability, necessity and
+ * solution details all go through the generator's own exported verification
+ * paths (`isLevelSolvable`, `levelSolution`, `solutionsAreTight`,
+ * `slideSolutionDepth`, `slideStartBlockedFraction`, `slideDependencyDepth`)
+ * — never through a copy of them.
  */
 
 const SEEDS = [1, 7, 42, 123, 2024, 987654321];
@@ -269,8 +272,8 @@ describe('spectrum mixing (criterion 4)', () => {
   });
 });
 
-describe('slide depth (criterion 5)', () => {
-  it('prisms ramp 4→7 and BFS solutions stay deep', () => {
+describe('slide interlock (criterion 5, T5)', () => {
+  it('prisms ramp 4→7, start mostly blocked, and force deep exit chains', () => {
     for (const seed of INTEREST_SEEDS) {
       const levels = generateLevels(24, seed);
       const slides = levels
@@ -283,14 +286,26 @@ describe('slide depth (criterion 5)', () => {
       expect(slides[0]!.spec.options.pieces.length).toBe(4);
       expect(slides.at(-1)!.spec.options.pieces.length).toBe(7);
       for (const { spec, index } of slides) {
-        const depth = slideSolutionDepth(spec.options);
-        expect(depth, `seed ${seed} level ${index + 1} slide is unsolvable`).not.toBeNull();
         const position = index + 1;
+        const label = `seed ${seed} level ${position} slide`;
+        // Solvability (with the safety valve) still gates every board.
+        expect(slideSolutionDepth(spec.options), `${label} is unsolvable`).not.toBeNull();
+        // Criterion 1: a board where everything can leave freely is
+        // rejected — at least 60% of prisms start with their exit path
+        // (the straight run to the edge in their facing direction)
+        // blocked by at least one other prism.
+        const fraction = slideStartBlockedFraction(spec);
+        expect(fraction, `${label} blocked fraction`).not.toBeNull();
+        expect(fraction!, `${label} is not interlocked`).toBeGreaterThanOrEqual(0.6);
+        // Criterion 2: the longest forced-exit-order chain (A's exit path
+        // blocked by B means B must exit before A) reaches the band.
+        const depth = slideDependencyDepth(spec);
+        expect(depth, `${label} dependency depth`).not.toBeNull();
         if (position >= 9 && position <= 16) {
-          expect(depth!, `seed ${seed} level ${position} slide is too shallow`).toBeGreaterThanOrEqual(3);
+          expect(depth!, `${label} dependency chain is too short`).toBeGreaterThanOrEqual(3);
         }
         if (position >= 17) {
-          expect(depth!, `seed ${seed} level ${position} slide is too shallow`).toBeGreaterThanOrEqual(5);
+          expect(depth!, `${label} dependency chain is too short`).toBeGreaterThanOrEqual(4);
         }
       }
     }

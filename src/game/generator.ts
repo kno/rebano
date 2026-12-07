@@ -38,8 +38,13 @@ import type { LevelSpec } from './levels';
  * 4. Spectrum mixing — at least half of the spectrum levels in indices 9-24
  *    have a target whose wants span ≥2 distinct colours, fed by converging
  *    emitters, and carry a split prism.
- * 5. Slide depth — prisms ramp 4→7 across the pack; the BFS solution depth
- *    is exported (`slideSolutionDepth`) so tests can assert it.
+ * 5. Slide interlock — prisms ramp 4→7 across the pack. Boards are built as
+ *    edge-facing lanes so exit paths cross occupied cells: at least 60% of
+ *    prisms start with their exit path blocked (`slideStartBlockedFraction`),
+ *    and the longest forced-exit-order chain (`slideDependencyDepth` — A's
+ *    exit path blocked by B means B must exit before A) reaches ≥3 in pack
+ *    positions 9-16 and ≥4 in positions 17-24. BFS solvability (with the
+ *    safety valve) still gates every board.
  * 6. Cascade — late indices (17-24) demand tiers ≥5 on height ≥8 boards.
  * 7. Ramp start — index 1 already satisfies necessity with ≥2 solution
  *    pieces; the pack no longer opens at curated difficulty.
@@ -56,6 +61,28 @@ const MAX_ATTEMPTS_PER_LEVEL = 200;
 const MAX_BFS_STATES = 200_000;
 /** Cap on the scripted cascade playthrough; a decision must arrive well before. */
 const MAX_CASCADE_DROPS = 400;
+/**
+ * Slide interlock (T5): at least this fraction of prisms must start with
+ * their exit path blocked by another prism — a board where everything can
+ * leave freely has no decisions and is rejected.
+ */
+const MIN_SLIDE_BLOCKED_FRACTION = 0.6;
+
+/**
+ * The minimum forced-exit-order chain length a slide level must carry, by
+ * pack position (1-based): ≥3 from position 9, ≥4 from position 17. Early
+ * positions carry no explicit band — the lane construction chains them
+ * anyway, and the start-blocking gate still applies everywhere.
+ */
+function minSlideDependencyDepth(position: number): number {
+  if (position >= 17) {
+    return 4;
+  }
+  if (position >= 9) {
+    return 3;
+  }
+  return 0;
+}
 
 const SPECTRUM_COLORS: readonly SpectrumColor[] = ['red', 'green', 'blue'];
 const SLIDE_DIRS: readonly SlideDir[] = ['left', 'right', 'up', 'down'];
@@ -296,6 +323,9 @@ function generateVerified(
     }
     if (!isLevelSolvable(spec)) {
       continue;
+    }
+    if (mechanic === 'slide' && !slideInterlocked(spec, index)) {
+      continue; // unblocked or shallow-chain boards are not levels (T5)
     }
     if (!solutionsAreTight(spec)) {
       continue; // every solution piece must matter; redraw slack solutions
@@ -771,21 +801,162 @@ function spectrumSolvable(config: SpectrumConfig): boolean {
 /* Slide construction and BFS verification                             */
 /* ------------------------------------------------------------------ */
 
+const SLIDE_DELTAS: Record<SlideDir, readonly [number, number]> = {
+  left: [0, -1],
+  right: [0, 1],
+  up: [-1, 0],
+  down: [1, 0],
+};
+
+/**
+ * Interlocked slide construction (T5): prisms are placed in one or two
+ * lanes — straight lines running to a board edge — and every lane prism
+ * faces along its lane toward the edge. Every non-edge lane prism then has
+ * its exit path running through its lane-mates, so prisms must leave in
+ * (roughly) lane order instead of all leaving on tap one. Late boards may
+ * run two perpendicular lanes, so exit paths also cross the other lane.
+ * Random independent placement is never used: a scattered board is exactly
+ * the no-decision board this replaces. Collisions between lanes reject the
+ * attempt; solvability of the result is gated by the BFS below.
+ */
 function buildSlide(rng: Rng, index: number): SlideConfig | null {
   const size = Math.min(6, 5 + Math.floor(index / 8));
-  // Prism count ramps 4 → 7 across the pack. Every prism needs at least one
-  // move to leave the board, so the BFS solution depth grows with the count.
+  // Prism count ramps 4 → 7 across the pack.
   const count = Math.min(7, 4 + Math.floor(index / 6));
-  const cells = shuffle(allCells(size, size), rng);
-  if (cells.length < count) {
+  // A single lane only holds `size` prisms, so a full board splits across
+  // two lanes; otherwise half of the six-and-up boards do for variety.
+  const twoLanes = count > size || (count >= 6 && rng() < 0.5);
+  const laneBudgets: readonly number[] = twoLanes
+    ? (() => {
+        const first = randInt(rng, 3, count - 3);
+        return [first, count - first];
+      })()
+    : [Math.min(size, count)];
+
+  const occupied = new Set<string>();
+  const pieces: { row: number; column: number; dir: SlideDir }[] = [];
+  const laneDirs = shuffle([...SLIDE_DIRS], rng).slice(0, laneBudgets.length);
+  for (let lane = 0; lane < laneBudgets.length; lane += 1) {
+    const dir = laneDirs[lane]!;
+    const horizontal = dir === 'left' || dir === 'right';
+    const line = randInt(rng, 0, size - 1);
+    const laneCells: Cell[] = [];
+    for (let step = 0; step < size; step += 1) {
+      laneCells.push(horizontal ? { row: line, column: step } : { row: step, column: line });
+    }
+    let placed = 0;
+    for (const cell of shuffle(laneCells, rng)) {
+      if (placed >= laneBudgets[lane]!) {
+        break;
+      }
+      const key = cellKey(cell.row, cell.column);
+      if (occupied.has(key)) {
+        continue;
+      }
+      occupied.add(key);
+      pieces.push({ row: cell.row, column: cell.column, dir });
+      placed += 1;
+    }
+    if (placed < laneBudgets[lane]!) {
+      return null; // the lanes collided; redraw from a fresh stream position
+    }
+  }
+  return { width: size, height: size, pieces };
+}
+
+/** Do the slide interlock gates (blocked fraction + chain band) hold? */
+function slideInterlocked(spec: LevelSpec, index: number): boolean {
+  const fraction = slideStartBlockedFraction(spec);
+  if (fraction === null || fraction < MIN_SLIDE_BLOCKED_FRACTION) {
+    return false;
+  }
+  const depth = slideDependencyDepth(spec);
+  return depth !== null && depth >= minSlideDependencyDepth(index + 1);
+}
+
+/**
+ * For every prism, the indices of the other prisms standing on its exit
+ * path — the straight run from its cell to the board edge in its facing
+ * direction — at the start state. A prism with blockers cannot leave until
+ * at least one blocker has moved.
+ */
+function slideExitBlockers(config: SlideConfig): readonly (readonly number[])[] {
+  const indexAt = new Map<string, number>();
+  config.pieces.forEach((piece, index) => {
+    indexAt.set(cellKey(piece.row, piece.column), index);
+  });
+  return config.pieces.map((piece) => {
+    const [dr, dc] = SLIDE_DELTAS[piece.dir];
+    const blockers: number[] = [];
+    let row = piece.row + dr;
+    let column = piece.column + dc;
+    while (row >= 0 && row < config.height && column >= 0 && column < config.width) {
+      const blocker = indexAt.get(cellKey(row, column));
+      if (blocker !== undefined) {
+        blockers.push(blocker);
+      }
+      row += dr;
+      column += dc;
+    }
+    return blockers;
+  });
+}
+
+/**
+ * The fraction of prisms whose start-state exit path is blocked by at least
+ * one other prism. Null for non-slide levels. This is the generator's own
+ * gate, exported so tests verify the very same code path.
+ */
+export function slideStartBlockedFraction(spec: LevelSpec): number | null {
+  if (spec.mechanic !== 'slide') {
     return null;
   }
-  const pieces = cells.slice(0, count).map((cell) => ({
-    row: cell.row,
-    column: cell.column,
-    dir: pick(SLIDE_DIRS, rng),
-  }));
-  return { width: size, height: size, pieces };
+  const pieces = spec.options.pieces;
+  if (pieces.length === 0) {
+    return null;
+  }
+  const blocked = slideExitBlockers(spec.options).filter(
+    (blockers) => blockers.length > 0,
+  ).length;
+  return blocked / pieces.length;
+}
+
+/**
+ * The longest forced-exit-order chain: an edge A → B wherever B stands on
+ * A's start-state exit path (so B must exit before A can leave), measured
+ * in prisms. A cycle simply ends the chain. Null for non-slide levels.
+ */
+export function slideDependencyDepth(spec: LevelSpec): number | null {
+  if (spec.mechanic !== 'slide') {
+    return null;
+  }
+  const count = spec.options.pieces.length;
+  if (count === 0) {
+    return 0;
+  }
+  const blockers = slideExitBlockers(spec.options);
+  const memo = new Array<number>(count).fill(-1);
+  const onStack = new Array<boolean>(count).fill(false);
+  const chainFrom = (index: number): number => {
+    if (memo[index]! >= 0) {
+      return memo[index]!;
+    }
+    onStack[index] = true;
+    let best = 1;
+    for (const next of blockers[index]!) {
+      if (!onStack[next]) {
+        best = Math.max(best, 1 + chainFrom(next));
+      }
+    }
+    onStack[index] = false;
+    memo[index] = best;
+    return best;
+  };
+  let deepest = 0;
+  for (let index = 0; index < count; index += 1) {
+    deepest = Math.max(deepest, chainFrom(index));
+  }
+  return deepest;
 }
 
 function slideKey(state: SlideState): string {
