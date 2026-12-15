@@ -10,51 +10,51 @@ field = Rect2(70, 130, 580, 940)
 sheep = Array[Dictionary]([{
 "colour": "coral",
 "id": 0,
-"pos": Vector2(220, 700)
+"pos": Vector2(250, 470)
 }, {
 "colour": "coral",
 "id": 1,
-"pos": Vector2(254, 700)
+"pos": Vector2(284, 470)
 }, {
-"colour": "coral",
+"colour": "sky",
 "id": 2,
-"pos": Vector2(220, 734)
+"pos": Vector2(250, 504)
+}, {
+"colour": "sky",
+"id": 3,
+"pos": Vector2(284, 504)
+}, {
+"colour": "lime",
+"id": 4,
+"pos": Vector2(267, 538)
+}, {
+"colour": "lime",
+"id": 5,
+"pos": Vector2(301, 538)
 }, {
 "colour": "coral",
-"id": 3,
-"pos": Vector2(254, 734)
-}, {
-"colour": "sky",
-"id": 4,
-"pos": Vector2(450, 700)
-}, {
-"colour": "sky",
-"id": 5,
-"pos": Vector2(484, 700)
-}, {
-"colour": "sky",
 "id": 6,
-"pos": Vector2(450, 734)
+"pos": Vector2(390, 470)
+}, {
+"colour": "coral",
+"id": 7,
+"pos": Vector2(424, 470)
 }, {
 "colour": "sky",
-"id": 7,
-"pos": Vector2(484, 734)
-}, {
-"colour": "lime",
 "id": 8,
-"pos": Vector2(330, 480)
+"pos": Vector2(390, 504)
 }, {
-"colour": "lime",
+"colour": "sky",
 "id": 9,
-"pos": Vector2(364, 480)
+"pos": Vector2(424, 504)
 }, {
 "colour": "lime",
 "id": 10,
-"pos": Vector2(330, 514)
+"pos": Vector2(407, 538)
 }, {
 "colour": "lime",
 "id": 11,
-"pos": Vector2(364, 514)
+"pos": Vector2(441, 538)
 }])
 pens = Array[Dictionary]([{
 "capacity": 4,
@@ -76,22 +76,22 @@ dogs = Array[Dictionary]([{
 }, {
 "capacity": 3,
 "colour": "coral",
-"gate": Vector2(360, 1070)
-}, {
-"capacity": 2,
-"colour": "sky",
-"gate": Vector2(440, 1070)
-}, {
-"capacity": 2,
-"colour": "sky",
-"gate": Vector2(540, 1070)
-}, {
-"capacity": 2,
-"colour": "lime",
 "gate": Vector2(300, 1070)
 }, {
 "capacity": 2,
+"colour": "sky",
+"gate": Vector2(420, 1070)
+}, {
+"capacity": 2,
+"colour": "sky",
+"gate": Vector2(480, 1070)
+}, {
+"capacity": 2,
 "colour": "lime",
-"gate": Vector2(400, 1070)
+"gate": Vector2(330, 1070)
+}, {
+"capacity": 2,
+"colour": "lime",
+"gate": Vector2(540, 1070)
 }])
-hedges = Array[Rect2]([])
+hedges = Array[Rect2]([Rect2(340, 440, 20, 170)])

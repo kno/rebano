@@ -10,51 +10,51 @@ field = Rect2(70, 130, 580, 940)
 sheep = Array[Dictionary]([{
 "colour": "coral",
 "id": 0,
-"pos": Vector2(300, 460)
-}, {
-"colour": "sky",
-"id": 1,
-"pos": Vector2(334, 460)
-}, {
-"colour": "lime",
-"id": 2,
-"pos": Vector2(368, 460)
+"pos": Vector2(260, 460)
 }, {
 "colour": "coral",
-"id": 3,
-"pos": Vector2(402, 460)
+"id": 1,
+"pos": Vector2(294, 460)
 }, {
 "colour": "sky",
+"id": 2,
+"pos": Vector2(260, 494)
+}, {
+"colour": "sky",
+"id": 3,
+"pos": Vector2(294, 494)
+}, {
+"colour": "lime",
 "id": 4,
-"pos": Vector2(300, 494)
+"pos": Vector2(277, 528)
 }, {
 "colour": "lime",
 "id": 5,
-"pos": Vector2(334, 494)
+"pos": Vector2(311, 528)
 }, {
 "colour": "coral",
 "id": 6,
-"pos": Vector2(368, 494)
-}, {
-"colour": "sky",
-"id": 7,
-"pos": Vector2(402, 494)
-}, {
-"colour": "lime",
-"id": 8,
-"pos": Vector2(317, 528)
+"pos": Vector2(380, 460)
 }, {
 "colour": "coral",
-"id": 9,
-"pos": Vector2(351, 528)
+"id": 7,
+"pos": Vector2(414, 460)
 }, {
 "colour": "sky",
+"id": 8,
+"pos": Vector2(380, 494)
+}, {
+"colour": "sky",
+"id": 9,
+"pos": Vector2(414, 494)
+}, {
+"colour": "lime",
 "id": 10,
-"pos": Vector2(385, 528)
+"pos": Vector2(397, 528)
 }, {
 "colour": "lime",
 "id": 11,
-"pos": Vector2(334, 562)
+"pos": Vector2(431, 528)
 }])
 pens = Array[Dictionary]([{
 "capacity": 4,
@@ -76,7 +76,7 @@ dogs = Array[Dictionary]([{
 }, {
 "capacity": 3,
 "colour": "coral",
-"gate": Vector2(360, 1070)
+"gate": Vector2(300, 1070)
 }, {
 "capacity": 1,
 "colour": "sky",
@@ -88,10 +88,10 @@ dogs = Array[Dictionary]([{
 }, {
 "capacity": 2,
 "colour": "lime",
-"gate": Vector2(300, 1070)
+"gate": Vector2(330, 1070)
 }, {
 "capacity": 2,
 "colour": "lime",
 "gate": Vector2(540, 1070)
 }])
-hedges = Array[Rect2]([])
+hedges = Array[Rect2]([Rect2(344, 430, 20, 180)])
