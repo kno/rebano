@@ -3,13 +3,13 @@
   "chosen": "01-granja-ilustrada.html",
   "handoffs": {
     "01-granja-ilustrada.html": {
-      "status": "in_progress",
+      "status": "implemented",
       "queued": false,
       "sentAt": "2026-12-15T11:14:02.126Z",
       "startedAt": "2026-12-15T11:14:10.862Z",
-      "implementedAt": null,
+      "implementedAt": "2026-12-15T11:33:03.401Z",
       "feature": "odd/tasks/rebano.md",
-      "note": "Implementando pantalla de inicio + selección de niveles en Godot (T9)."
+      "note": "Start + level-select screens implemented in Godot (commit 235dfc3), matched to the artboard."
     }
   }
 }
