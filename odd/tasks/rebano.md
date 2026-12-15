@@ -52,7 +52,8 @@ losses feel fair.
 - T1 — S3,S5 — Godot project scaffold: remove the Pixi/Vite project, add
   project.godot (portrait 720x1280, mobile renderer), folder layout (sim/,
   scenes/, levels/, tools/, test/), vendored gdUnit4, headless test command,
-  .gitignore, README. commit: —
+  .gitignore, README. commit: 9cc7e38 (remove web), c95ffa3 (vendor gdUnit4),
+  694a00c (scaffold)
 - T2 — S4,S5 — flock sim: sheep flocking, flee from dogs, fixed step, seeded
   RNG, determinism tests. commit: —
 - T3 — S4,S5 — dog herding, pens, capacity, line of sight, level sim (act →
@@ -84,3 +85,12 @@ generator changes = discarded; Pixi version tagged `pixi-final` at a2af958.
 
 L5 (decision): install Godot 4 via Homebrew (`brew install --cask godot`),
 GDScript variant.
+
+L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
+tag). Independent verify found README not verbatim and test.sh failing on a
+clean clone; both fixed. Native review of the full commit hit
+lens_context_budget_exceeded; user chose to split it into 3 commits and review
+only the scaffold: approved (lineage review-10e9b9ce52abfc07). Advisory
+follow-ups: tools/test.sh swallows class-cache bootstrap failures and exports an
+empty GODOT_BIN when godot is missing (R2-001, R3-001); smoke test does not
+check stretch/orientation/touch settings (R3-002).
