@@ -139,19 +139,31 @@ func run_to_rest(max_ticks := 8 * (DRIVE_MAX_STEPS + LEAVE_MAX_STEPS + 2)) -> Ar
 func status() -> String:
 	if flock.sheep.is_empty():
 		return WON
-	if _active >= 0 or not _queue.is_empty():
-		return PLAYING
-	# Early loss: every colour still on the field must still have a dog left that can take it.
+	# A colour with sheep on the field that no dog can still act for ends the game now, even if
+	# dogs of OTHER colours are out or queued (they can never save this colour).
 	var colours := {}
 	for s in flock.sheep:
 		colours[s.colour] = true
 	for colour in colours:
-		if not _dog_left_for(colour):
+		if not _dog_can_act_for(colour):
 			return LOST
+	if _active >= 0 or not _queue.is_empty():
+		return PLAYING
 	for i in bench.size():
 		if not _used[i] and _can_ever_take(i):
 			return PLAYING
 	return LOST
+
+# True when a bench dog of `colour` can still act for it: unused, or currently out/queued, with pen room.
+func _dog_can_act_for(colour: String) -> bool:
+	if _room(colour) <= 0:
+		return false
+	for i in bench.size():
+		if bench[i].colour != colour:
+			continue
+		if not _used[i] or i in _queue or i == _active:
+			return true
+	return false
 
 # True when a bench dog of `colour` is still unused and its pen can still hold sheep.
 func _dog_left_for(colour: String) -> bool:

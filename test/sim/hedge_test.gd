@@ -80,3 +80,17 @@ func test_validator_order_matters_because_a_hedge_hides_a_sheep() -> void:
 	assert_bool(won[[0, 1]]).is_true()    # red scares it into view, then blue takes it
 	assert_bool(won[[1, 0]]).is_false()   # blue goes first, sees nothing, is spent
 	assert_int(r["orders_won"]).is_equal(1)
+
+# A colour stranded (its only dog spent, sheep still hidden) ends the game even while a dog of
+# another colour is out or queued; the other colour's dogs can never save it.
+func test_stranded_colour_ends_game_even_with_other_colour_queued() -> void:
+	var sim := LevelSim.new(_hidden_def())
+	sim.act(1)   # blue (hidden) goes out first; it will pen nothing and be spent
+	sim.act(0)   # red queued behind it
+	var guard := 0
+	while sim.snapshot()["active"] != 0 and guard < 800:
+		sim.tick()
+		guard += 1
+	assert_int(sim.snapshot()["active"]).is_equal(0)          # red is now out
+	assert_int(sim.flock.sheep.filter(func(s): return s.colour == "blue").size()).is_equal(1)  # blue sheep remain
+	assert_str(sim.status()).is_equal(LevelSim.LOST)          # blue stranded -> lost now, not when red rests
