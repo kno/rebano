@@ -94,4 +94,4 @@ dogs = Array[Dictionary]([{
 "colour": "lime",
 "gate": Vector2(540, 1070)
 }])
-hedges = Array[Rect2]([Rect2(150, 700, 200, 24)])
+hedges = Array[Rect2]([])
