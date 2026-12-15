@@ -24,6 +24,7 @@ var bench: Array[Dog] = []
 var pens: Dictionary = {}                # colour -> Pen
 var drive_step_limit := DRIVE_MAX_STEPS  # per-instance so tests can shorten it
 
+var _seed: int
 var _used: Array[bool] = []
 var _penned: Dictionary = {}             # colour -> count
 var _total: int
@@ -37,7 +38,8 @@ var _outing_steps := 0
 var _targets: Array[int] = []            # sheep ids still to pen on this outing
 
 func _init(def: Dictionary) -> void:
-	flock = Flock.new(def["field"], def["seed"])
+	_seed = def["seed"]
+	flock = Flock.new(def["field"], _seed)
 	for s in def["sheep"]:
 		flock.add_sheep(s["id"], s["colour"], s["pos"])
 	_total = flock.sheep.size()
@@ -144,6 +146,34 @@ func preview(bench_index: int) -> Array[int]:
 	if bench_index < 0 or bench_index >= bench.size() or _used[bench_index] or status() != PLAYING:
 		return [] as Array[int]
 	return _pick(bench_index)
+
+# Copy of the whole mutable state (bench, pens and tunables are not part of it). `restore` puts a sim built from the
+# same definition back to exactly this point; the copy is not modified by restore, so it can be restored many times.
+func duplicate_state() -> Dictionary:
+	var rows := []
+	for s in flock.sheep:
+		rows.append([s.id, s.colour, s.position, s.velocity])
+	return {
+		"sheep": rows, "rng": flock.rng.state, "used": _used.duplicate(), "penned": _penned.duplicate(),
+		"penned_total": _penned_total, "ticks": _ticks, "queue": _queue.duplicate(), "active": _active,
+		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps, "targets": _targets.duplicate(),
+	}
+
+func restore(state: Dictionary) -> void:
+	flock = Flock.new(flock.field, _seed)
+	for r in state["sheep"]:
+		flock.add_sheep(r[0], r[1], r[2]).velocity = r[3]
+	flock.rng.state = state["rng"]
+	_used = (state["used"] as Array).duplicate()
+	_penned = (state["penned"] as Dictionary).duplicate()
+	_penned_total = state["penned_total"]
+	_ticks = state["ticks"]
+	_queue = (state["queue"] as Array).duplicate()
+	_active = state["active"]
+	_dog_pos = state["dog_pos"]
+	_phase = state["phase"]
+	_outing_steps = state["outing_steps"]
+	_targets = (state["targets"] as Array).duplicate()
 
 # Full observable state, for determinism / unchanged-state checks.
 func snapshot() -> Dictionary:

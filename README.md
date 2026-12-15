@@ -32,7 +32,7 @@ Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-g
 - `sim/` — pure simulation (no drawing)
 - `scenes/` — scenes and rendering: `main.tscn` (project main scene, instances `game/game.tscn`), `game/` (the real game: `game.gd` ticks the sim and publishes its snapshot; `field_view.gd` draws sheep/dog/pens; `bench.gd` (`DogBench`) draws the dog bench and turns taps/long-press into signals; `hud.gd` banner, progress and won/lost overlay), `sandbox/` (throwaway viewer, still used by `tools/measure_pace.gd`)
 - `levels/` — handmade levels as `LevelDef` resources (`level_NN.tres`)
-- `tools/` — utilities (`test.sh`, `measure_pace.gd`)
+- `tools/` — utilities (`test.sh`, `measure_pace.gd`, `validate.gd`)
 - `test/` — gdUnit4 suites
 - `addons/gdUnit4/` — test framework
 - `odd/` — specs and tasks
@@ -57,5 +57,15 @@ Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-g
 `LevelDef` is a plain-data `Resource`: `title`, `field: Rect2`, `seed`, `sheep: [{id, colour, pos}]`, `pens: [{colour, capacity, position}]`, `dogs: [{colour, capacity, gate}]` (bench order = array order). `to_sim_def()` converts it to the Dictionary `LevelSim` takes. The game loads `Game.level_path` (default `res://levels/level_01.tres`).
 
 Add a level: create `levels/level_NN.tres` (copy `level_01.tres`, or save a `LevelDef` from a script) and keep it inside the safe area so nothing is cut: field within x 60..660, y 110..1090 (banner on top, bench from y 1100); pen positions and dog gates on the field edge; sheep inside the field. Colours: `coral`, `sky`, `lime`. One pen per colour. Dogs are laid out evenly on the bench (3-6 fit in 720 px). `test/levels/` checks that `level_01.tres` loads, fits the safe area and plays to rest.
+
+## Validator (`sim/level_validator.gd`, `tools/validate.gd`)
+
+```
+godot --headless -s tools/validate.gd -- levels/level_01.tres [--seeds N] [--list]
+```
+
+Plays every release order of the level's dogs (an order = a permutation of bench indices; each dog goes out after the previous one left, like the queue) and prints dogs, orders, orders won, win ratio, solvable, an example winning order, wins per first dog and elapsed time. `--seeds N` re-runs all orders with the level seed replaced by seed+k and reports how many orders change outcome across seeds (`sensitive orders`: wins depend on flock noise, not only on the order). `--list` prints every order with WIN/LOSE and sheep penned. Exit code: 0 solvable, 1 not solvable, 2 bad input. Up to 8 dogs.
+
+API: `LevelValidator.new().validate(level_def_or_sim_dict, {seeds = 1}) -> Dictionary` (`dogs`, `orders_total`, `orders_won`, `win_ratio`, `solvable`, `example_order`, `wins_by_first_dog`, `outings`, `orders`, `elapsed_ms`; with seeds > 1 also `sensitive_orders`, `sensitive_ratio`, `won_by_seed`). It walks the permutation tree depth-first on one `LevelSim`, restoring the parent state with `LevelSim.duplicate_state()` / `restore(state)` after each outing, and stops a branch once the level is won or lost.
 
 Visual check: `godot --path . --write-movie /tmp/x/f.png --fixed-fps 60 --quit-after 1100 -- --demo` (the demo releases all five dogs; the end overlay shows near frame 1000).

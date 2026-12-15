@@ -72,7 +72,9 @@ losses feel fair.
   the capacity-6 dog often pens only 5; native review not due)
 - T4 — S6 — headless validator over all dog orders + tests. commit: —
 - T5 — S4,S7 — greybox field scene, dog bench tap, long-press preview.
-  commit: —
+  commit: 1939125 (game scene from LevelDef, level_01.tres; 38 tests green;
+  main.tscn instances game.tscn; native review not due). test.sh follow-up:
+  1dd67a1
 - T6 — S7 — 10 handmade levels validated by T4 + minimal level select.
   commit: —
 - T7 — S2,S7 — mobile export presets (Android/iOS) and a device build.
@@ -111,6 +113,8 @@ design yet (all sheep visible, order barely matters); user: "vale,
 trataremos la dificultad más adelante, de momento, veo que las animaciones
 son muy lentas. Además, tengo la duda de si debemos permitir o no lanzar más
 de un perro a la vez". Decision: "Uno a la vez + cola (recomendado)".
+
+L10 (user): "vamos con t4" — resume difficulty work with the validator.
 
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
