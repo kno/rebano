@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebaño — Flat minimal</title>
+<style>
+  :root{
+    --fondo:#f4f1ea; --panel:#ffffff; --tinta:#1f2933; --suave:#6b7280;
+    --acento:#2f9e6e; --acento-osc:#247954;
+    --coral:#ff7f6e; --cielo:#6ec1ff; --lima:#a6e34f;
+    --linea:#e5e1d8;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:#dcd8ce;font-family:ui-sans-serif,system-ui,'Segoe UI',sans-serif;color:var(--tinta);
+       display:flex;gap:28px;justify-content:center;padding:28px;flex-wrap:wrap}
+  .marco{width:360px}
+  .telefono{width:360px;height:640px;border-radius:28px;overflow:hidden;position:relative;
+    background:var(--fondo);box-shadow:0 14px 34px rgba(31,41,51,.18);border:1px solid #cfcabc}
+  .etiqueta{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;
+    color:var(--suave);margin:10px 4px 0}
+  .contenido{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    padding:64px 28px 28px;gap:18px}
+  .marca{display:flex;flex-direction:column;align-items:center;gap:10px}
+  h1{font-size:40px;font-weight:800;letter-spacing:-1px}
+  .sub{color:var(--suave);font-size:15px;text-align:center}
+  .pildora{display:inline-flex;align-items:center;gap:8px;background:var(--panel);
+    border:1px solid var(--linea);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--suave)}
+  .punto{width:10px;height:10px;border-radius:50%}
+  .boton{font:inherit;font-weight:700;font-size:18px;width:100%;color:#fff;background:var(--acento);
+    border:none;border-radius:14px;padding:16px;cursor:pointer}
+  .boton:focus-visible{outline:3px solid #1f6f4d;outline-offset:3px}
+  .boton.sec{background:var(--panel);color:var(--tinta);border:1px solid var(--linea)}
+  .grupo{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:auto}
+  .rejilla{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
+  .nivel{aspect-ratio:1;border-radius:14px;background:var(--panel);border:1px solid var(--linea);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    font-weight:800;font-size:20px}
+  .nivel small{font-size:10px;font-weight:600;color:var(--suave)}
+  .nivel.bloq{background:#eceade;color:#b3ada0}
+  .nivel.hecho{border-color:var(--acento)}
+  .nivel.hecho::after{content:"✓";color:var(--acento);font-size:12px}
+  .titulo-seccion{font-size:20px;font-weight:800}
+  .muestra{width:360px;height:190px;border-radius:20px;overflow:hidden;position:relative;
+    background:#eef3ea;border:1px solid var(--linea);box-shadow:0 8px 18px rgba(31,41,51,.10)}
+</style>
+</head>
+<body>
+  <div class="marco">
+    <div class="telefono">
+      <div class="contenido">
+        <div class="marca">
+          <svg width="96" height="70" viewBox="0 0 96 70" aria-label="Oveja">
+            <circle cx="48" cy="38" r="26" fill="#fff" stroke="#1f2933" stroke-width="3"/>
+            <circle cx="30" cy="26" r="10" fill="#fff" stroke="#1f2933" stroke-width="3"/>
+            <circle cx="66" cy="26" r="10" fill="#fff" stroke="#1f2933" stroke-width="3"/>
+            <circle cx="48" cy="40" r="11" fill="#1f2933"/>
+            <circle cx="44" cy="38" r="1.8" fill="#fff"/><circle cx="52" cy="38" r="1.8" fill="#fff"/>
+          </svg>
+          <h1>Rebaño</h1>
+          <p class="sub">Encierra cada oveja en su redil de color</p>
+          <span class="pildora"><span class="punto" style="background:var(--coral)"></span>
+            <span class="punto" style="background:var(--cielo)"></span>
+            <span class="punto" style="background:var(--lima)"></span> 3 colores</span>
+        </div>
+        <div class="grupo">
+          <button class="boton">Jugar</button>
+          <button class="boton sec">Niveles</button>
+          <button class="boton sec">Opciones</button>
+        </div>
+      </div>
+    </div>
+    <p class="etiqueta">Inicio</p>
+  </div>
+
+  <div class="marco">
+    <div class="telefono">
+      <div class="contenido" style="padding-top:44px">
+        <p class="titulo-seccion">Niveles</p>
+        <div class="rejilla">
+          <div class="nivel hecho">1<small>Primer perro</small></div>
+          <div class="nivel hecho">2<small>Dos de un color</small></div>
+          <div class="nivel hecho">3<small>Un seto</small></div>
+          <div class="nivel">4<small>Tras la valla</small></div>
+          <div class="nivel">5<small>Cada perro a lo suyo</small></div>
+          <div class="nivel">6<small>Un pasillo</small></div>
+          <div class="nivel bloq">7<small>Pasto escondido</small></div>
+          <div class="nivel bloq">8<small>Rodear el seto</small></div>
+          <div class="nivel bloq">9<small>Dos setos</small></div>
+        </div>
+        <button class="boton sec" style="margin-top:auto">← Atrás</button>
+      </div>
+    </div>
+    <p class="etiqueta">Selección de niveles</p>
+    <div class="muestra" aria-label="Muestra del juego">
+      <svg width="100%" height="100%" viewBox="0 0 360 190">
+        <rect width="360" height="190" fill="#eef3ea"/>
+        <rect x="24" y="30" width="80" height="54" rx="10" fill="#fff" stroke="#d8d2c4" stroke-width="3"/>
+        <text x="64" y="62" font-size="15" text-anchor="middle" fill="#6b7280" font-weight="700">2/6</text>
+        <g>
+          <circle cx="190" cy="70" r="18" fill="#fff" stroke="#1f2933" stroke-width="3"/>
+          <circle cx="176" cy="60" r="7" fill="#fff" stroke="#1f2933" stroke-width="3"/>
+          <circle cx="204" cy="60" r="7" fill="#fff" stroke="#1f2933" stroke-width="3"/>
+          <circle cx="190" cy="72" r="7" fill="#1f2933"/>
+        </g>
+        <g>
+          <circle cx="250" cy="110" r="18" fill="#fff" stroke="#1f2933" stroke-width="3"/>
+          <circle cx="236" cy="100" r="7" fill="#fff" stroke="#1f2933" stroke-width="3"/>
+          <circle cx="264" cy="100" r="7" fill="#fff" stroke="#1f2933" stroke-width="3"/>
+          <circle cx="250" cy="112" r="7" fill="#1f2933"/>
+        </g>
+        <ellipse cx="300" cy="150" rx="30" ry="17" fill="#1f2933"/>
+        <circle cx="326" cy="142" r="11" fill="#1f2933"/>
+      </svg>
+    </div>
+    <p class="etiqueta">Muestra en juego</p>
+  </div>
+</body>
+</html>

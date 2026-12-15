@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "dgfpnsrr",
+      "file": "01-granja-ilustrada.html",
+      "selector": "body > div:nth-of-type(1) > div > div:nth-of-type(5) > div:nth-of-type(3) > svg",
+      "excerpt": "",
+      "comment": "las ovejas deben ser los sprites reales de las ovejas",
+      "createdAt": "2026-12-15T10:54:20.662Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T10:55:41.246Z",
+      "resolvedAt": "2026-12-15T10:58:09.760Z",
+      "resolution": "Ovejas sustituidas por el sprite real del juego (field_view.gd); nombres centrados con wrap; estados unificados: check para superado, candado+gris para bloqueado, con leyenda."
+    },
+    {
+      "id": "q1vw8xuy",
+      "file": "01-granja-ilustrada.html",
+      "selector": "body > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(2) > div > div:nth-of-type(2) > small",
+      "excerpt": "Dos de un color",
+      "comment": "hay que asegurarse que los nombres de los niveles aparecen centrados y caben en su contenedor",
+      "createdAt": "2026-12-15T10:54:45.496Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T10:55:41.246Z",
+      "resolvedAt": "2026-12-15T10:58:09.760Z",
+      "resolution": "Ovejas sustituidas por el sprite real del juego (field_view.gd); nombres centrados con wrap; estados unificados: check para superado, candado+gris para bloqueado, con leyenda."
+    },
+    {
+      "id": "1bdgdoqs",
+      "file": "01-granja-ilustrada.html",
+      "selector": "body > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(2) > div",
+      "excerpt": "1 Primer perro 2 Dos de un color 3 Un seto 4 Tras la valla 5 Cada perro a lo suyo 6 Un pasillo 7 Pasto escondido 8 Rodear el seto 9 Dos setos",
+      "comment": "por qué tienen diferentes colores los niveles? si es por si están desbloqueados o no, los colores actuales no lo representan",
+      "createdAt": "2026-12-15T10:55:36.805Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T10:55:41.246Z",
+      "resolvedAt": "2026-12-15T10:58:09.760Z",
+      "resolution": "Ovejas sustituidas por el sprite real del juego (field_view.gd); nombres centrados con wrap; estados unificados: check para superado, candado+gris para bloqueado, con leyenda."
+    },
+    {
+      "id": "wkt20ebj",
+      "file": "01-granja-ilustrada.html",
+      "selector": "body > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1)",
+      "excerpt": "superado",
+      "comment": "no hace falta esta leyenda",
+      "createdAt": "2026-12-15T11:00:56.316Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T11:01:04.678Z",
+      "resolvedAt": "2026-12-15T11:03:02.751Z",
+      "resolution": "Eliminada la leyenda de estados y su CSS; los estados se leen por sí solos (check, normal, candado)."
+    },
+    {
+      "id": "7z2o81tm",
+      "file": "01-granja-ilustrada.html",
+      "selector": "body > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(2) > button",
+      "excerpt": "← Atrás",
+      "comment": "el botón atrás típicamente va arriba en forma de flecha",
+      "createdAt": "2026-12-15T11:01:27.792Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T11:01:28.112Z",
+      "resolvedAt": "2026-12-15T11:03:58.416Z",
+      "resolution": "Botón atrás movido arriba a la izquierda como flecha circular con área táctil de 52px."
+    },
+    {
+      "id": "g67fo7w0",
+      "file": "01-granja-ilustrada.html",
+      "selector": "body > div:nth-of-type(2) > div:nth-of-type(2) > svg > g:nth-of-type(5) > ellipse",
+      "excerpt": "",
+      "comment": "esto no es un perro en absoluto",
+      "createdAt": "2026-12-15T11:02:12.694Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T11:02:12.885Z",
+      "resolvedAt": "2026-12-15T11:04:38.189Z",
+      "resolution": "Perro sustituido por el sprite real de dog_art.gd: collie de lado con cuerpo de tres círculos, cola con punta blanca, patas con huella, oreja, hocico y collar coral."
+    },
+    {
+      "id": "9hf9tobo",
+      "file": "01-granja-ilustrada.html",
+      "selector": "body > div:nth-of-type(1) > div > div:nth-of-type(5) > div:nth-of-type(3)",
+      "excerpt": "",
+      "comment": "sería divertido que estuviesen animadas y se moviesen por la parte disponible de la página, sin pasar por encima de los botones",
+      "createdAt": "2026-12-15T11:02:50.863Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T11:02:51.424Z",
+      "resolvedAt": "2026-12-15T11:05:48.589Z",
+      "resolution": "Las tres ovejas ahora pasean y dan volta en la franja de hierba bajo los botones (cada una en su carril, con vaivén al andar); no tocan los botones y la animación se desactiva con prefers-reduced-motion."
+    },
+    {
+      "id": "jcgh23ap",
+      "file": "01-granja-ilustrada.html",
+      "selector": "body > div:nth-of-type(2) > div:nth-of-type(2) > svg > rect",
+      "excerpt": "",
+      "comment": "quiero ver cómo se mueve el perro, ya que las ovejas ya las veo en la pantalla principal",
+      "createdAt": "2026-12-15T11:07:26.343Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T11:07:26.542Z",
+      "resolvedAt": "2026-12-15T11:07:56.566Z",
+      "resolution": "El perro de la muestra ahora trotando: avanza hacia las ovejas, da la vuelta (se voltea) y vuelve, con un leve salto al andar; quieto con prefers-reduced-motion."
+    },
+    {
+      "id": "xwfzxiy3",
+      "file": "01-granja-ilustrada.html",
+      "selector": "body > div:nth-of-type(2) > div:nth-of-type(2) > svg > rect",
+      "excerpt": "",
+      "comment": "que el perro mueva las piernas y el rabo al andar",
+      "createdAt": "2026-12-15T11:08:37.664Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T11:08:37.711Z",
+      "resolvedAt": "2026-12-15T11:09:21.556Z",
+      "resolution": "Las patas traseras y delanteras balancean en fases opuestas pivotando por la cadera, y la colameneando desde su base; todo con prefers-reduced-motion."
+    },
+    {
+      "id": "bj2m3gsd",
+      "file": "01-granja-ilustrada.html",
+      "selector": "body > div:nth-of-type(1) > div > div:nth-of-type(5)",
+      "excerpt": "Rebaño Lleva cada oveja a su redil Jugar Niveles Opciones",
+      "comment": "las ovejas tienen que tener algo de animación cuando se mueven, además del bamboleo, como movimiento de las orejas y/o los ojos",
+      "createdAt": "2026-12-15T11:11:33.929Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T11:11:34.011Z",
+      "resolvedAt": "2026-12-15T11:12:19.368Z",
+      "resolution": "Las ovejas que pasean sacuden las orejas (giro desde la base) y pestañean los ojos (scaleY), además del bamboleo; se desactiva con prefers-reduced-motion."
+    }
+  ]
+}

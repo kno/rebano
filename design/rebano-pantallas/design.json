@@ -1,0 +1,10 @@
+{
+  "title": "Rebaño — pantallas de inicio y aspecto",
+  "brief": "Direcciones gráficas para la pantalla de inicio, la selección de niveles y el aspecto del juego móvil vertical (720x1280) de un puzle de perros que encierran ovejas por color.",
+  "feature": "odd/tasks/rebano.md",
+  "artboards": [
+    { "file": "01-granja-ilustrada.html", "title": "Granja ilustrada", "tradeoff": "Cálida y con encanto de cuento; más caro de producir como sprites SVG.", "width": 720, "height": 1280 },
+    { "file": "02-flat-minimal.html", "title": "Flat minimal", "tradeoff": "Limpio, rápido de renderizar y legible; menos personalidad.", "width": 720, "height": 1280 },
+    { "file": "03-pixel-arcade.html", "title": "Pixel arcade", "tradeoff": "Identidad retro fuerte y nítida; menos apto para un aire cozy.", "width": 720, "height": 1280 }
+  ]
+}

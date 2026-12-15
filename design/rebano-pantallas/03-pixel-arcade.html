@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebaño — Pixel arcade</title>
+<style>
+  :root{
+    --noche:#1b2340; --panel:#26305a; --tinta:#f4f1e6; --suave:#9aa4c8;
+    --coral:#ff7f6e; --cielo:#6ec1ff; --lima:#a6e34f; --oro:#ffd66b;
+    --borde:#0e1430;
+  }
+  *{box-sizing:border-box;margin:0;image-rendering:pixelated}
+  body{background:#0e1430;font-family:ui-monospace,'Courier New',monospace;color:var(--tinta);
+       display:flex;gap:28px;justify-content:center;padding:28px;flex-wrap:wrap}
+  .marco{width:360px}
+  .telefono{width:360px;height:640px;overflow:hidden;position:relative;
+    background:var(--noche);box-shadow:0 0 0 4px var(--borde),0 16px 34px rgba(0,0,0,.5)}
+  .etiqueta{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+    color:var(--suave);margin:10px 4px 0}
+  .contenido{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    padding-top:70px;gap:16px}
+  h1{font-size:42px;letter-spacing:3px;text-transform:uppercase;color:var(--oro);
+     text-shadow:4px 4px 0 var(--borde),0 0 18px rgba(255,214,107,.4)}
+  .sub{color:var(--suave);font-size:14px;text-align:center;letter-spacing:1px}
+  .estrellas{position:absolute;inset:0;pointer-events:none}
+  .estrella{position:absolute;width:3px;height:3px;background:#fff;opacity:.7}
+  .boton{font:inherit;font-weight:700;font-size:17px;letter-spacing:1px;text-transform:uppercase;
+    color:var(--noche);background:var(--oro);border:none;padding:14px 30px;cursor:pointer;
+    box-shadow:4px 4px 0 var(--borde)}
+  .boton:focus-visible{outline:3px solid var(--cielo);outline-offset:3px}
+  .boton.sec{background:var(--panel);color:var(--tinta);box-shadow:4px 4px 0 var(--borde)}
+  .fila{display:flex;gap:12px}
+  .rejilla{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 24px;width:100%}
+  .nivel{aspect-ratio:1;background:var(--panel);box-shadow:0 0 0 3px var(--borde);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    font-weight:700;font-size:20px;color:var(--tinta)}
+  .nivel small{font-size:9px;color:var(--suave);letter-spacing:.5px}
+  .nivel.bloq{background:#1a2140;color:#4a5578}
+  .nivel.hecho{box-shadow:0 0 0 3px var(--lima)}
+  .titulo-seccion{font-size:20px;letter-spacing:2px;text-transform:uppercase;color:var(--cielo);
+     text-shadow:3px 3px 0 var(--borde)}
+  .muestra{width:360px;height:190px;overflow:hidden;position:relative;background:#243a2c;
+    box-shadow:0 0 0 4px var(--borde)}
+  .hud{position:absolute;top:0;left:0;right:0;background:var(--borde);color:var(--oro);
+    font-size:12px;letter-spacing:1px;padding:6px 10px;display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+  <div class="marco">
+    <div class="telefono">
+      <div class="estrellas" aria-hidden="true">
+        <span class="estrella" style="top:40px;left:60px"></span>
+        <span class="estrella" style="top:90px;left:300px"></span>
+        <span class="estrella" style="top:180px;left:40px"></span>
+        <span class="estrella" style="top:60px;left:180px"></span>
+        <span class="estrella" style="top:240px;left:320px"></span>
+        <span class="estrella" style="top:140px;left:120px"></span>
+      </div>
+      <div class="contenido">
+        <!-- oveja pixel -->
+        <svg width="112" height="84" viewBox="0 0 14 10" shape-rendering="crispEdges" aria-label="Oveja">
+          <g fill="#f4f1e6">
+            <rect x="3" y="2" width="8" height="5"/>
+            <rect x="2" y="3" width="1" height="3"/><rect x="11" y="3" width="1" height="3"/>
+          </g>
+          <rect x="4" y="1" width="2" height="2" fill="#f4f1e6"/><rect x="8" y="1" width="2" height="2" fill="#f4f1e6"/>
+          <rect x="5" y="4" width="4" height="3" fill="#1b2340"/>
+          <rect x="6" y="5" width="1" height="1" fill="#f4f1e6"/><rect x="8" y="5" width="1" height="1" fill="#f4f1e6"/>
+          <rect x="4" y="7" width="1" height="2" fill="#1b2340"/><rect x="9" y="7" width="1" height="2" fill="#1b2340"/>
+        </svg>
+        <h1>Rebaño</h1>
+        <p class="sub">Encierra las ovejas · un perro a la vez</p>
+        <button class="boton">Jugar</button>
+        <div class="fila">
+          <button class="boton sec">Niveles</button>
+          <button class="boton sec">Opciones</button>
+        </div>
+      </div>
+    </div>
+    <p class="etiqueta">Inicio</p>
+  </div>
+
+  <div class="marco">
+    <div class="telefono">
+      <div class="contenido" style="padding-top:40px">
+        <p class="titulo-seccion">Niveles</p>
+        <div class="rejilla">
+          <div class="nivel hecho">1<small>PRIMER PERRO</small></div>
+          <div class="nivel hecho">2<small>DOS DE UN COLOR</small></div>
+          <div class="nivel hecho">3<small>UN SETO</small></div>
+          <div class="nivel">4<small>TRAS LA VALLA</small></div>
+          <div class="nivel">5<small>CADA PERRO A LO SUYO</small></div>
+          <div class="nivel">6<small>UN PASILLO</small></div>
+          <div class="nivel bloq">7<small>PASTO ESCONDIDO</small></div>
+          <div class="nivel bloq">8<small>RODEAR EL SETO</small></div>
+          <div class="nivel bloq">9<small>DOS SETOS</small></div>
+        </div>
+        <button class="boton sec" style="margin-top:18px">← Atrás</button>
+      </div>
+    </div>
+    <p class="etiqueta">Selección de niveles</p>
+    <div class="muestra" aria-label="Muestra del juego">
+      <div class="hud"><span>NIVEL 4/10</span><span>2/18</span></div>
+      <svg width="100%" height="100%" viewBox="0 0 360 190" shape-rendering="crispEdges" style="margin-top:26px">
+        <rect width="360" height="190" fill="#243a2c"/>
+        <rect x="20" y="40" width="70" height="50" fill="#3a2a1a"/>
+        <rect x="26" y="46" width="58" height="38" fill="#5c4326"/>
+        <text x="55" y="70" font-size="13" text-anchor="middle" fill="#ffd66b" font-family="monospace">2/6</text>
+        <g fill="#ff7f6e"><rect x="150" y="60" width="26" height="18"/><rect x="172" y="56" width="10" height="10" fill="#1b2340"/></g>
+        <g fill="#6ec1ff"><rect x="210" y="100" width="26" height="18"/><rect x="232" y="96" width="10" height="10" fill="#1b2340"/></g>
+        <g fill="#a6e34f"><rect x="120" y="130" width="26" height="18"/><rect x="142" y="126" width="10" height="10" fill="#1b2340"/></g>
+        <g><rect x="270" y="140" width="40" height="22" fill="#1b2340"/><rect x="284" y="134" width="22" height="14" fill="#1b2340"/>
+           <rect x="300" y="138" width="4" height="4" fill="#f4f1e6"/><rect x="284" y="140" width="16" height="4" fill="#ff7f6e"/></g>
+      </svg>
+    </div>
+    <p class="etiqueta">Muestra en juego</p>
+  </div>
+</body>
+</html>

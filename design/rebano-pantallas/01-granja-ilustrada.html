@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebaño — Granja ilustrada</title>
+<style>
+  :root{
+    --hierba:#a8d89a; --hierma-oscura:#8fbf82; --hierba-oscura:#8fbf82; --tinta:#241f1a;
+    --coral:#ff7f6e; --cielo:#6ec1ff; --lima:#a6e34f;
+    --madera:#b5885a; --madera-oscura:#8a6238; --crema:#fff6e8;
+    --sombra:rgba(36,31,26,.25);
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:#e9e4da;font-family:ui-rounded,'Segoe UI',system-ui,sans-serif;color:var(--tinta);
+       display:flex;gap:28px;justify-content:center;padding:28px;flex-wrap:wrap}
+  .marco{width:360px}
+  .telefono{width:360px;height:640px;border-radius:36px;overflow:hidden;position:relative;
+    box-shadow:0 18px 40px var(--sombra);border:6px solid #2e2620;background:var(--hierba)}
+  .etiqueta{font-size:13px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;
+    color:#6b6156;margin:10px 4px 0}
+  h1{font-size:44px;text-align:center;color:var(--crema);
+     text-shadow:0 3px 0 var(--madera-oscura),0 6px 12px var(--sombra);letter-spacing:1px}
+  .sub{ text-align:center;color:#3d5237;font-size:15px;margin-top:2px}
+  .cielo{position:absolute;inset:0;background:linear-gradient(#cfe9ff 0%,#e7f5d9 46%,var(--hierba) 46%)}
+  .nube{position:absolute;background:#fff;border-radius:999px;opacity:.9}
+  .sol{position:absolute;top:26px;right:30px;width:54px;height:54px;border-radius:50%;
+       background:#ffd66b;box-shadow:0 0 0 10px rgba(255,214,107,.35)}
+  .contenido{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    padding-top:110px;gap:14px}
+  .logo{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .boton{font:inherit;font-weight:800;font-size:19px;color:var(--crema);background:var(--madera);
+    border:none;border-radius:16px;padding:13px 34px;cursor:pointer;
+    box-shadow:0 5px 0 var(--madera-oscura),0 9px 14px var(--sombra);
+    border:3px solid var(--madera-oscura)}
+  .boton:focus-visible{outline:3px solid #2b6cb0;outline-offset:3px}
+  .boton.sec{background:#e9d9bd;color:#5c4326;box-shadow:0 5px 0 #c7ab84,0 9px 14px var(--sombra);
+    border-color:#c7ab84;font-size:16px;padding:10px 26px}
+  .fila{display:flex;gap:10px}
+  /* prado: las ovejas pasean por la franja libre bajo los botones, sin taparlos */
+  .prado{position:absolute;left:0;right:0;top:452px;bottom:8px;pointer-events:none}
+  .andando{position:absolute;width:88px;height:72px}
+  .o1{top:0;animation:paseo-a 17s linear infinite}
+  .o2{top:56px;animation:paseo-b 23s linear infinite;animation-delay:-8s}
+  .o3{top:112px;animation:paseo-c 29s linear infinite;animation-delay:-4s}
+  .andando svg{animation:balanceo 1.2s ease-in-out infinite}
+  @keyframes paseo-a{
+    0%{transform:translateX(16px) scaleX(1)}
+    46%{transform:translateX(228px) scaleX(1)}
+    50%{transform:translateX(228px) scaleX(-1)}
+    96%{transform:translateX(16px) scaleX(-1)}
+    100%{transform:translateX(16px) scaleX(1)}
+  }
+  @keyframes paseo-b{
+    0%{transform:translateX(236px) scaleX(-1)}
+    44%{transform:translateX(24px) scaleX(-1)}
+    50%{transform:translateX(24px) scaleX(1)}
+    94%{transform:translateX(236px) scaleX(1)}
+    100%{transform:translateX(236px) scaleX(-1)}
+  }
+  @keyframes paseo-c{
+    0%{transform:translateX(60px) scaleX(1)}
+    47%{transform:translateX(196px) scaleX(1)}
+    50%{transform:translateX(196px) scaleX(-1)}
+    97%{transform:translateX(60px) scaleX(-1)}
+    100%{transform:translateX(60px) scaleX(1)}
+  }
+  @keyframes balanceo{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  /* orejas y ojos de las ovejas que pasean: las orejas se sacuden y los ojos pestañean */
+  .andando svg circle[fill="#4d3333"]{transform-box:fill-box;transform-origin:100% 50%;animation:oreja 2.6s ease-in-out infinite}
+  .andando svg circle[r="1.3"]{transform-box:fill-box;transform-origin:center;animation:pestana 4.2s ease-in-out infinite}
+  @keyframes oreja{0%,84%,100%{transform:rotate(0deg)}88%{transform:rotate(-18deg)}92%{transform:rotate(10deg)}96%{transform:rotate(-4deg)}}
+  @keyframes pestana{0%,90%,100%{transform:scaleY(1)}94%{transform:scaleY(.12)}98%{transform:scaleY(1)}}
+  /* el perro trotando en la muestra: va hacia las ovejas, da la vuelta y vuelve */
+  .perro-trotar{transform-box:fill-box;transform-origin:center;animation:trote 7s ease-in-out infinite}
+  @keyframes trote{
+    0%{transform:translateX(-70px) scaleX(1) translateY(0)}
+    22%{transform:translateX(20px) scaleX(1) translateY(-3px)}
+    44%{transform:translateX(110px) scaleX(1) translateY(0)}
+    48%{transform:translateX(110px) scaleX(1) translateY(-3px)}
+    50%{transform:translateX(110px) scaleX(-1) translateY(0)}
+    72%{transform:translateX(20px) scaleX(-1) translateY(-3px)}
+    96%{transform:translateX(-70px) scaleX(-1) translateY(0)}
+    100%{transform:translateX(-70px) scaleX(1) translateY(0)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .perro-trotar{animation:none;transform:translateX(40px)}
+  }
+  /* el perro mueve patas y cola al andar */
+  .rabo{transform-box:fill-box;transform-origin:100% 60%;animation:meneo .5s ease-in-out infinite}
+  .piernas-atras{transform-box:fill-box;transform-origin:50% 0;animation:paso .5s ease-in-out infinite}
+  .piernas-delante{transform-box:fill-box;transform-origin:50% 0;animation:paso .5s ease-in-out infinite;animation-delay:-.25s}
+  @keyframes meneo{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}}
+  @keyframes paso{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}}
+  @media (prefers-reduced-motion:reduce){
+    .rabo,.piernas-atras,.piernas-delante{animation:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .andando,.andando svg{animation:none}
+    .andando svg circle[fill="#4d3333"],.andando svg circle[r="1.3"]{animation:none}
+    .o1{transform:translateX(16px)}.o2{transform:translateX(236px) scaleX(-1)}.o3{transform:translateX(60px)}
+  }
+  /* niveles */
+  .rejilla{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:0 26px;width:100%}
+  .nivel{aspect-ratio:1;border-radius:16px;background:var(--crema);border:3px solid var(--madera-oscura);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    padding:6px;text-align:center;overflow-wrap:anywhere;line-height:1.15;
+    font-weight:800;font-size:24px;color:var(--tinta);box-shadow:0 4px 0 #c7ab84;position:relative}
+  .nivel small{font-size:11px;font-weight:600;color:#6b6156;max-width:100%}
+  /* superado: mismo aspecto que disponible, con sello de check (sin cambiar el color) */
+  .nivel.hecho::after{content:"✓";position:absolute;top:4px;right:8px;font-size:16px;font-weight:900;
+    color:#2e7d32;text-shadow:0 1px 0 #fff}
+  /* bloqueado: gris desaturado con candado */
+  .nivel.bloq{background:#d9d2c4;color:#8f867a;box-shadow:none;border-color:#b6ae9e;border-style:dashed}
+  .nivel.bloq small{color:#8f867a}
+  .nivel.bloq .candado{width:18px;height:18px;fill:#8f867a}
+  .titulo-seccion{font-size:22px;color:var(--crema);text-shadow:0 2px 0 var(--madera-oscura)}
+  .volver{position:absolute;top:14px;left:14px;width:52px;height:52px;border-radius:50%;
+    background:var(--madera);border:3px solid var(--madera-oscura);color:var(--crema);cursor:pointer;
+    box-shadow:0 4px 0 var(--madera-oscura),0 7px 10px var(--sombra);display:flex;align-items:center;justify-content:center}
+  .volver:focus-visible{outline:3px solid #2b6cb0;outline-offset:3px}
+  .volver svg{width:26px;height:26px;fill:var(--crema)}
+  .muestra{width:360px;height:200px;border-radius:20px;overflow:hidden;position:relative;
+    box-shadow:0 10px 22px var(--sombra);background:var(--hierba);border:4px solid #2e2620}
+  @media (prefers-reduced-motion:no-preference){
+    .nube{animation:flota 9s ease-in-out infinite alternate}
+    @keyframes flota{to{transform:translateX(16px)}}
+  }
+</style>
+</head>
+<body>
+  <!-- Sprites reales del juego (field_view.gd _draw_sheep): lana = nube de círculos del color,
+       cabeza y orejas oscuras, 4 patas, brillos. +x es el rumbo. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="oveja-cuerpo">
+        <circle cx="6" cy="10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="10.08" r="3.6" fill="#211a19"/>
+        <circle cx="6" cy="-10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="-10.08" r="3.6" fill="#211a19"/>
+        <circle cx="14.5" cy="0" r="7" fill="#211a19"/>
+        <circle cx="11.5" cy="7.5" r="3.4" fill="#4d3333"/><circle cx="11.5" cy="-7.5" r="3.4" fill="#4d3333"/>
+        <circle cx="17.5" cy="2.6" r="1.3" fill="#fff"/><circle cx="17.5" cy="-2.6" r="1.3" fill="#fff"/>
+        <g class="sombra-lana">
+          <circle cx="-8" cy="0" r="7.2"/><circle cx="-3" cy="8" r="7.2"/><circle cx="-3" cy="-8" r="7.2"/>
+          <circle cx="4" cy="8" r="7.2"/><circle cx="4" cy="-8" r="7.2"/><circle cx="6" cy="0" r="7.2"/>
+          <circle cx="-9" cy="7" r="7.2"/><circle cx="-9" cy="-7" r="7.2"/><circle cx="-1" cy="0" r="11"/>
+        </g>
+        <g class="lana">
+          <circle cx="-8" cy="0" r="5.8"/><circle cx="-3" cy="8" r="5.8"/><circle cx="-3" cy="-8" r="5.8"/>
+          <circle cx="4" cy="8" r="5.8"/><circle cx="4" cy="-8" r="5.8"/><circle cx="6" cy="0" r="5.8"/>
+          <circle cx="-9" cy="7" r="5.8"/><circle cx="-9" cy="-7" r="5.8"/><circle cx="-1" cy="0" r="9.6"/>
+        </g>
+        <circle cx="-3" cy="-3" r="4.5" class="brillo1"/><circle cx="3" cy="4" r="3" class="brillo2"/>
+      </g>
+      <symbol id="oveja-coral" viewBox="-20 -18 44 36">
+        <use href="#oveja-cuerpo" style="--lana:#ff9f92"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="marco">
+    <div class="telefono">
+      <div class="cielo"></div>
+      <div class="sol"></div>
+      <div class="nube" style="top:70px;left:36px;width:78px;height:26px"></div>
+      <div class="nube" style="top:120px;left:210px;width:60px;height:20px;animation-delay:-4s"></div>
+      <div class="contenido">
+        <div class="logo">
+          <!-- logo: sprite real de oveja (coral), como en el juego -->
+          <svg width="132" height="108" viewBox="-20 -18 44 36" role="img" aria-label="Oveja coral">
+            <g fill="#994c42"><circle cx="-8" cy="0" r="7.2"/><circle cx="-3" cy="8" r="7.2"/><circle cx="-3" cy="-8" r="7.2"/><circle cx="4" cy="8" r="7.2"/><circle cx="4" cy="-8" r="7.2"/><circle cx="6" cy="0" r="7.2"/><circle cx="-9" cy="7" r="7.2"/><circle cx="-9" cy="-7" r="7.2"/><circle cx="-1" cy="0" r="11"/></g>
+            <circle cx="6" cy="10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="10.08" r="3.6" fill="#211a19"/>
+            <circle cx="6" cy="-10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="-10.08" r="3.6" fill="#211a19"/>
+            <circle cx="14.5" cy="0" r="7" fill="#211a19"/>
+            <circle cx="11.5" cy="7.5" r="3.4" fill="#4d3333"/><circle cx="11.5" cy="-7.5" r="3.4" fill="#4d3333"/>
+            <circle cx="17.5" cy="2.6" r="1.3" fill="#fff"/><circle cx="17.5" cy="-2.6" r="1.3" fill="#fff"/>
+            <g fill="#ff9f92"><circle cx="-8" cy="0" r="5.8"/><circle cx="-3" cy="8" r="5.8"/><circle cx="-3" cy="-8" r="5.8"/><circle cx="4" cy="8" r="5.8"/><circle cx="4" cy="-8" r="5.8"/><circle cx="6" cy="0" r="5.8"/><circle cx="-9" cy="7" r="5.8"/><circle cx="-9" cy="-7" r="5.8"/><circle cx="-1" cy="0" r="9.6"/></g>
+            <circle cx="-3" cy="-3" r="4.5" fill="#ffaca1"/><circle cx="3" cy="4" r="3" fill="#ff988a"/>
+          </svg>
+          <h1>Rebaño</h1>
+          <p class="sub">Lleva cada oveja a su redil</p>
+        </div>
+        <button class="boton">Jugar</button>
+        <div class="fila">
+          <button class="boton sec">Niveles</button>
+          <button class="boton sec">Opciones</button>
+        </div>
+        <div class="prado" aria-label="Ovejas paseando">
+          <div class="andando o1">
+          <svg width="88" height="72" viewBox="-20 -18 44 36" role="img" aria-label="Oveja coral">
+            <g fill="#994c42"><circle cx="-8" cy="0" r="7.2"/><circle cx="-3" cy="8" r="7.2"/><circle cx="-3" cy="-8" r="7.2"/><circle cx="4" cy="8" r="7.2"/><circle cx="4" cy="-8" r="7.2"/><circle cx="6" cy="0" r="7.2"/><circle cx="-9" cy="7" r="7.2"/><circle cx="-9" cy="-7" r="7.2"/><circle cx="-1" cy="0" r="11"/></g>
+            <circle cx="6" cy="10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="10.08" r="3.6" fill="#211a19"/>
+            <circle cx="6" cy="-10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="-10.08" r="3.6" fill="#211a19"/>
+            <circle cx="14.5" cy="0" r="7" fill="#211a19"/>
+            <circle cx="11.5" cy="7.5" r="3.4" fill="#4d3333"/><circle cx="11.5" cy="-7.5" r="3.4" fill="#4d3333"/>
+            <circle cx="17.5" cy="2.6" r="1.3" fill="#fff"/><circle cx="17.5" cy="-2.6" r="1.3" fill="#fff"/>
+            <g fill="#ff9f92"><circle cx="-8" cy="0" r="5.8"/><circle cx="-3" cy="8" r="5.8"/><circle cx="-3" cy="-8" r="5.8"/><circle cx="4" cy="8" r="5.8"/><circle cx="4" cy="-8" r="5.8"/><circle cx="6" cy="0" r="5.8"/><circle cx="-9" cy="7" r="5.8"/><circle cx="-9" cy="-7" r="5.8"/><circle cx="-1" cy="0" r="9.6"/></g>
+            <circle cx="-3" cy="-3" r="4.5" fill="#ffaca1"/><circle cx="3" cy="4" r="3" fill="#ff988a"/>
+          </svg>
+          </div>
+          <div class="andando o2">
+          <svg width="88" height="72" viewBox="-20 -18 44 36" role="img" aria-label="Oveja azul">
+            <g fill="#427499"><circle cx="-8" cy="0" r="7.2"/><circle cx="-3" cy="8" r="7.2"/><circle cx="-3" cy="-8" r="7.2"/><circle cx="4" cy="8" r="7.2"/><circle cx="4" cy="-8" r="7.2"/><circle cx="6" cy="0" r="7.2"/><circle cx="-9" cy="7" r="7.2"/><circle cx="-9" cy="-7" r="7.2"/><circle cx="-1" cy="0" r="11"/></g>
+            <circle cx="6" cy="10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="10.08" r="3.6" fill="#211a19"/>
+            <circle cx="6" cy="-10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="-10.08" r="3.6" fill="#211a19"/>
+            <circle cx="14.5" cy="0" r="7" fill="#211a19"/>
+            <circle cx="11.5" cy="7.5" r="3.4" fill="#4d3333"/><circle cx="11.5" cy="-7.5" r="3.4" fill="#4d3333"/>
+            <circle cx="17.5" cy="2.6" r="1.3" fill="#fff"/><circle cx="17.5" cy="-2.6" r="1.3" fill="#fff"/>
+            <g fill="#92d1ff"><circle cx="-8" cy="0" r="5.8"/><circle cx="-3" cy="8" r="5.8"/><circle cx="-3" cy="-8" r="5.8"/><circle cx="4" cy="8" r="5.8"/><circle cx="4" cy="-8" r="5.8"/><circle cx="6" cy="0" r="5.8"/><circle cx="-9" cy="7" r="5.8"/><circle cx="-9" cy="-7" r="5.8"/><circle cx="-1" cy="0" r="9.6"/></g>
+            <circle cx="-3" cy="-3" r="4.5" fill="#a1d7ff"/><circle cx="3" cy="4" r="3" fill="#84cfff"/>
+          </svg>
+          </div>
+          <div class="andando o3">
+          <svg width="88" height="72" viewBox="-20 -18 44 36" role="img" aria-label="Oveja verde">
+            <g fill="#64882f"><circle cx="-8" cy="0" r="7.2"/><circle cx="-3" cy="8" r="7.2"/><circle cx="-3" cy="-8" r="7.2"/><circle cx="4" cy="8" r="7.2"/><circle cx="4" cy="-8" r="7.2"/><circle cx="6" cy="0" r="7.2"/><circle cx="-9" cy="7" r="7.2"/><circle cx="-9" cy="-7" r="7.2"/><circle cx="-1" cy="0" r="11"/></g>
+            <circle cx="6" cy="10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="10.08" r="3.6" fill="#211a19"/>
+            <circle cx="6" cy="-10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="-10.08" r="3.6" fill="#211a19"/>
+            <circle cx="14.5" cy="0" r="7" fill="#211a19"/>
+            <circle cx="11.5" cy="7.5" r="3.4" fill="#4d3333"/><circle cx="11.5" cy="-7.5" r="3.4" fill="#4d3333"/>
+            <circle cx="17.5" cy="2.6" r="1.3" fill="#fff"/><circle cx="17.5" cy="-2.6" r="1.3" fill="#fff"/>
+            <g fill="#bcea7b"><circle cx="-8" cy="0" r="5.8"/><circle cx="-3" cy="8" r="5.8"/><circle cx="-3" cy="-8" r="5.8"/><circle cx="4" cy="8" r="5.8"/><circle cx="4" cy="-8" r="5.8"/><circle cx="6" cy="0" r="5.8"/><circle cx="-9" cy="7" r="5.8"/><circle cx="-9" cy="-7" r="5.8"/><circle cx="-1" cy="0" r="9.6"/></g>
+            <circle cx="-3" cy="-3" r="4.5" fill="#c5ed8d"/><circle cx="3" cy="4" r="3" fill="#b4e86b"/>
+          </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="etiqueta">Inicio</p>
+  </div>
+
+  <div class="marco">
+    <div class="telefono">
+      <div class="cielo" style="background:var(--hierba-oscura)"></div>
+      <div class="contenido" style="padding-top:48px">
+        <button class="volver" aria-label="Atrás" title="Atrás">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 L7 12 L15 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--crema)"/></svg>
+        </button>
+        <p class="titulo-seccion">Elige un nivel</p>
+        <div class="rejilla">
+          <div class="nivel hecho">1<small>Primer perro</small></div>
+          <div class="nivel hecho">2<small>Dos de un color</small></div>
+          <div class="nivel hecho">3<small>Un seto</small></div>
+          <div class="nivel">4<small>Tras la valla</small></div>
+          <div class="nivel">5<small>Cada perro a lo suyo</small></div>
+          <div class="nivel">6<small>Un pasillo</small></div>
+          <div class="nivel bloq"><svg class="candado" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h8V7a4 4 0 0 0-8 0v3z"/></svg>7<small>Pasto escondido</small></div>
+          <div class="nivel bloq"><svg class="candado" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h8V7a4 4 0 0 0-8 0v3z"/></svg>8<small>Rodear el seto</small></div>
+          <div class="nivel bloq"><svg class="candado" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h8V7a4 4 0 0 0-8 0v3z"/></svg>9<small>Dos setos</small></div>
+        </div>
+      </div>
+    </div>
+    <p class="etiqueta">Selección de niveles</p>
+    <div class="muestra" aria-label="Muestra del juego">
+      <svg width="100%" height="100%" viewBox="0 0 360 200">
+        <rect width="360" height="200" fill="#a8d89a"/>
+        <!-- redil -->
+        <g>
+          <rect x="20" y="30" width="90" height="60" rx="8" fill="#c9a06a" stroke="#8a6238" stroke-width="4"/>
+          <rect x="30" y="40" width="70" height="40" rx="6" fill="#e8c79a"/>
+          <text x="65" y="66" font-size="16" text-anchor="middle" fill="#5c4326" font-weight="700">2/6</text>
+        </g>
+        <!-- ovejas reales del juego -->
+        <g transform="translate(200,70)">
+          <g fill="#994c42"><circle cx="-8" cy="0" r="7.2"/><circle cx="-3" cy="8" r="7.2"/><circle cx="-3" cy="-8" r="7.2"/><circle cx="4" cy="8" r="7.2"/><circle cx="4" cy="-8" r="7.2"/><circle cx="6" cy="0" r="7.2"/><circle cx="-9" cy="7" r="7.2"/><circle cx="-9" cy="-7" r="7.2"/><circle cx="-1" cy="0" r="11"/></g>
+          <circle cx="6" cy="10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="10.08" r="3.6" fill="#211a19"/>
+          <circle cx="6" cy="-10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="-10.08" r="3.6" fill="#211a19"/>
+          <circle cx="14.5" cy="0" r="7" fill="#211a19"/>
+          <circle cx="11.5" cy="7.5" r="3.4" fill="#4d3333"/><circle cx="11.5" cy="-7.5" r="3.4" fill="#4d3333"/>
+          <circle cx="17.5" cy="2.6" r="1.3" fill="#fff"/><circle cx="17.5" cy="-2.6" r="1.3" fill="#fff"/>
+          <g fill="#ff9f92"><circle cx="-8" cy="0" r="5.8"/><circle cx="-3" cy="8" r="5.8"/><circle cx="-3" cy="-8" r="5.8"/><circle cx="4" cy="8" r="5.8"/><circle cx="4" cy="-8" r="5.8"/><circle cx="6" cy="0" r="5.8"/><circle cx="-9" cy="7" r="5.8"/><circle cx="-9" cy="-7" r="5.8"/><circle cx="-1" cy="0" r="9.6"/></g>
+          <circle cx="-3" cy="-3" r="4.5" fill="#ffaca1"/><circle cx="3" cy="4" r="3" fill="#ff988a"/>
+        </g>
+        <g transform="translate(268,116) rotate(35)">
+          <g fill="#427499"><circle cx="-8" cy="0" r="7.2"/><circle cx="-3" cy="8" r="7.2"/><circle cx="-3" cy="-8" r="7.2"/><circle cx="4" cy="8" r="7.2"/><circle cx="4" cy="-8" r="7.2"/><circle cx="6" cy="0" r="7.2"/><circle cx="-9" cy="7" r="7.2"/><circle cx="-9" cy="-7" r="7.2"/><circle cx="-1" cy="0" r="11"/></g>
+          <circle cx="6" cy="10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="10.08" r="3.6" fill="#211a19"/>
+          <circle cx="6" cy="-10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="-10.08" r="3.6" fill="#211a19"/>
+          <circle cx="14.5" cy="0" r="7" fill="#211a19"/>
+          <circle cx="11.5" cy="7.5" r="3.4" fill="#4d3333"/><circle cx="11.5" cy="-7.5" r="3.4" fill="#4d3333"/>
+          <circle cx="17.5" cy="2.6" r="1.3" fill="#fff"/><circle cx="17.5" cy="-2.6" r="1.3" fill="#fff"/>
+          <g fill="#92d1ff"><circle cx="-8" cy="0" r="5.8"/><circle cx="-3" cy="8" r="5.8"/><circle cx="-3" cy="-8" r="5.8"/><circle cx="4" cy="8" r="5.8"/><circle cx="4" cy="-8" r="5.8"/><circle cx="6" cy="0" r="5.8"/><circle cx="-9" cy="7" r="5.8"/><circle cx="-9" cy="-7" r="5.8"/><circle cx="-1" cy="0" r="9.6"/></g>
+          <circle cx="-3" cy="-3" r="4.5" fill="#a1d7ff"/><circle cx="3" cy="4" r="3" fill="#84cfff"/>
+        </g>
+        <g transform="translate(150,138) rotate(-20)">
+          <g fill="#64882f"><circle cx="-8" cy="0" r="7.2"/><circle cx="-3" cy="8" r="7.2"/><circle cx="-3" cy="-8" r="7.2"/><circle cx="4" cy="8" r="7.2"/><circle cx="4" cy="-8" r="7.2"/><circle cx="6" cy="0" r="7.2"/><circle cx="-9" cy="7" r="7.2"/><circle cx="-9" cy="-7" r="7.2"/><circle cx="-1" cy="0" r="11"/></g>
+          <circle cx="6" cy="10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="10.08" r="3.6" fill="#211a19"/>
+          <circle cx="6" cy="-10.08" r="3.6" fill="#211a19"/><circle cx="-6" cy="-10.08" r="3.6" fill="#211a19"/>
+          <circle cx="14.5" cy="0" r="7" fill="#211a19"/>
+          <circle cx="11.5" cy="7.5" r="3.4" fill="#4d3333"/><circle cx="11.5" cy="-7.5" r="3.4" fill="#4d3333"/>
+          <circle cx="17.5" cy="2.6" r="1.3" fill="#fff"/><circle cx="17.5" cy="-2.6" r="1.3" fill="#fff"/>
+          <g fill="#bcea7b"><circle cx="-8" cy="0" r="5.8"/><circle cx="-3" cy="8" r="5.8"/><circle cx="-3" cy="-8" r="5.8"/><circle cx="4" cy="8" r="5.8"/><circle cx="4" cy="-8" r="5.8"/><circle cx="6" cy="0" r="5.8"/><circle cx="-9" cy="7" r="5.8"/><circle cx="-9" cy="-7" r="5.8"/><circle cx="-1" cy="0" r="9.6"/></g>
+          <circle cx="-3" cy="-3" r="4.5" fill="#c5ed8d"/><circle cx="3" cy="4" r="3" fill="#b4e86b"/>
+        </g>
+        <!-- perro: sprite real del juego (dog_art.gd), border collie de lado; trotando de un lado a otro -->
+        <g class="perro-trotar">
+        <g transform="translate(150,150)">
+          <!-- cola con punta blanca, meneando -->
+          <g class="rabo">
+            <polyline points="-22,-2 -33,-8 -39,2" fill="none" stroke="#1f1f26" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="-39" cy="2" r="3.5" fill="#f7f7f7"/>
+          </g>
+          <!-- patas traseras (balanceo) -->
+          <g class="piernas-atras" stroke="#1f1f26" stroke-width="5" stroke-linecap="round">
+            <line x1="-15" y1="4" x2="-15" y2="18"/><line x1="-8" y1="4" x2="-8" y2="18"/>
+            <circle cx="-15" cy="18" r="3.2" fill="#f7f7f7" stroke="none"/><circle cx="-8" cy="18" r="3.2" fill="#f7f7f7" stroke="none"/>
+          </g>
+          <!-- patas delanteras (fase opuesta) -->
+          <g class="piernas-delante" stroke="#1f1f26" stroke-width="5" stroke-linecap="round">
+            <line x1="12" y1="4" x2="12" y2="18"/><line x1="19" y1="4" x2="19" y2="18"/>
+            <circle cx="12" cy="18" r="3.2" fill="#f7f7f7" stroke="none"/><circle cx="19" cy="18" r="3.2" fill="#f7f7f7" stroke="none"/>
+          </g>
+          <!-- cuerpo: tres círculos oscuros -->
+          <circle cx="-13" cy="0" r="11.5" fill="#1f1f26"/><circle cx="0" cy="0" r="11.5" fill="#1f1f26"/><circle cx="13" cy="0" r="11.5" fill="#1f1f26"/>
+          <!-- pecho blanco -->
+          <circle cx="17" cy="4" r="7" fill="#f7f7f7"/>
+          <!-- cuello y cabeza -->
+          <line x1="19" y1="-6" x2="26" y2="-12" stroke="#1f1f26" stroke-width="11" stroke-linecap="round"/>
+          <circle cx="26" cy="-13" r="9.5" fill="#1f1f26"/>
+          <!-- oreja -->
+          <polygon points="17,-17 21,-30 28,-19" fill="#26262e"/>
+          <!-- hocico, nariz, ojo -->
+          <circle cx="33" cy="-9" r="5.5" fill="#f7f7f7"/>
+          <circle cx="37" cy="-10" r="2.6" fill="#000"/>
+          <circle cx="27" cy="-15" r="2.3" fill="#f7f7f7"/><circle cx="27.6" cy="-15" r="1.1" fill="#000"/>
+          <!-- collar coral -->
+          <line x1="17.5" y1="-6" x2="23.5" y2="0" stroke="#211a19" stroke-width="7" stroke-linecap="round"/>
+          <line x1="17.5" y1="-6" x2="23.5" y2="0" stroke="#ff7f6e" stroke-width="5" stroke-linecap="round"/>
+        </g>
+        </g>
+      </svg>
+    </div>
+    <p class="etiqueta">Muestra en juego</p>
+  </div>
+</body>
+</html>

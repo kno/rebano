@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://sim/level_def.gd" id="1_xsp1e"]
+
+[resource]
+script = ExtResource("1_xsp1e")
+title = "Prueba de derrota temprana"
+seed = 7
+sheep = Array[Dictionary]([{
+"colour": "sky",
+"id": 0,
+"pos": Vector2(360, 900)
+}, {
+"colour": "sky",
+"id": 1,
+"pos": Vector2(300, 600)
+}, {
+"colour": "sky",
+"id": 2,
+"pos": Vector2(420, 600)
+}, {
+"colour": "coral",
+"id": 3,
+"pos": Vector2(200, 400)
+}, {
+"colour": "coral",
+"id": 4,
+"pos": Vector2(520, 400)
+}])
+pens = Array[Dictionary]([{
+"capacity": 3,
+"colour": "sky",
+"position": Vector2(360, 130)
+}, {
+"capacity": 2,
+"colour": "coral",
+"position": Vector2(70, 600)
+}])
+dogs = Array[Dictionary]([{
+"capacity": 1,
+"colour": "sky",
+"gate": Vector2(360, 1070)
+}, {
+"capacity": 2,
+"colour": "coral",
+"gate": Vector2(200, 1070)
+}])

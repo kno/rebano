@@ -36,6 +36,11 @@ S4 — Core rules (accepted plan):
 - Tight capacities (user choice "Perros y rediles justos"): levels are
   designed with no spare capacity — per colour, total dog capacity equals its
   sheep, and some pens hold less than a dog can drive.
+- S9 — User, verbatim: "creo que antes del export, deberíamos trabajar las
+  pantallas de inicio y algo del apartado gráfico, dame un pequeño plan".
+  Plan accepted: T9 start/levels/pause screens + saved progress; T10 SVG
+  sprites, scenery, juice, one type palette. Design directions live in
+  design/rebano-pantallas/.
 - Pace: the user said "las animaciones son muy lentas"; a typical dog outing
   must take about 3-4 s of real time (was up to ~40 s).
 - Win: the field is empty. Lose: no dogs left and sheep remain.
@@ -76,6 +81,12 @@ losses feel fair.
   shows queued dogs. commit: bfbd2ed (32 tests green; avg outing 171 ticks =
   2.8 s, worst 5.2 s; 8 flock sub-steps per tick; sandbox orders: 1 of 4 won,
   the capacity-6 dog often pens only 5; native review not due)
+- T9 — S9 — screens: start, level select (completed/available/locked),
+  saved progress in user://, back buttons on game and end overlays.
+  Handoff of design/rebano-pantallas/01-granja-ilustrada.html (worker
+  in_progress). commit: —
+- T10 — S9 — art pass: SVG sprites (sheep walk, dog run), scenery,
+  juice, single palette + one rounded typeface. commit: —
 - T6c — S4 — early loss when a colour has no dog left (Log L13).
   commit: 4289535
 - T4b — S4 — hedges: LevelDef data, sight from the gate, solid for sheep
@@ -148,6 +159,15 @@ selected "Setos que tapan la vista (recomendado)" and "Perros y rediles
 justos" (not "Menos azar al encerrar").
 
 L12 (user bug): "a veces el perro se queda bloqueado contra el seto".
+
+L14 (plan + decision): user: "arranga gentle design para hacerlas propuestas
+gráficas" — design/rebano-pantallas/ with three directions for the start
+screen and the game look; T7 export comes after T9/T10.
+Canvas: http://127.0.0.1:53222/…/d/rebano-pantallas/ (01 granja ilustrada,
+02 flat minimal, 03 pixel arcade). User comments on 01 applied and resolved
+(real sheep/dog sprites, centred names, unified states, back arrow top-left,
+wandering + animated sheep and trotting dog). L15: user chose 01 via the
+canvas implement handoff; worker implements T9.
 
 L13 (user rule): "la partida debe darse por perdida antes de tiempo: si
 quedan ovejas de un color fuera del redil y no quedan perros de ese color,
