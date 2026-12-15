@@ -9,6 +9,9 @@ const COLOURS := {
 }
 const BG := Color("a8d89a")
 const BENCH_BG := Color("8fbf82")
+# Subtle per-level ground tones so each pasture reads differently while sheep
+# and hedges stay high-contrast. Index by level.
+const GROUNDS := [Color("a8d89a"), Color("b7dd92"), Color("9fd0a8"), Color("c9dc8e")]
 const GRASS := Color("8fbf82")
 const FLOWER_PINK := Color("ff988a")
 const FLOWER_YELLOW := Color("ffd66b")

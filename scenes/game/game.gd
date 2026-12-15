@@ -71,6 +71,7 @@ func _restart() -> void:
 	_frame = 0
 	_held = -1
 	_won_emitted = false
+	field_view.bg_seed = maxi(level_index, 0)
 	field_view.reset(sim)
 	bench.dogs = sim.bench
 	bench.show_hint = true

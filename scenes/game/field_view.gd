@@ -7,6 +7,7 @@ const FLASH_TIME := 0.7
 
 var sim: LevelSim
 var snap: Dictionary = {}               # LevelSim.snapshot(), set by Game
+var bg_seed := 0                        # per-level variation (ground tone + scenery)
 var preview_ids: Array[int] = []
 var _t := 0.0
 var _headings := {}                     # sheep id -> visual angle
@@ -45,8 +46,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 720, 1280), Palette.BG)
-	draw_rect(Rect2(0, 1100, 720, 180), Palette.BENCH_BG)
+	var ground: Color = Palette.GROUNDS[bg_seed % Palette.GROUNDS.size()]
+	draw_rect(Rect2(0, 0, 720, 1280), ground)
+	draw_rect(Rect2(0, 1100, 720, 180), ground.darkened(0.12))
 	_draw_scenery()
 	if sim == null or snap.is_empty():
 		return
@@ -91,7 +93,7 @@ func _draw_active_dog() -> void:
 func _make_scenery() -> void:
 	_scenery.clear()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 20260601
+	rng.seed = 1000 + bg_seed * 7919
 	for i in 30:
 		_scenery.append({
 			"p": Vector2(rng.randf_range(60, 660), rng.randf_range(150, 1060)),
