@@ -55,9 +55,12 @@ losses feel fair.
   .gitignore, README. commit: 9cc7e38 (remove web), c95ffa3 (vendor gdUnit4),
   694a00c (scaffold)
 - T2 — S4,S5 — flock sim: sheep flocking, flee from dogs, fixed step, seeded
-  RNG, determinism tests. commit: —
+  RNG, determinism tests. commit: 6d583b7 (10 tests green; perf 200 sheep x
+  600 steps ~1.1 s headless desktop; native review not due: medium, under
+  budget)
 - T3 — S4,S5 — dog herding, pens, capacity, line of sight, level sim (act →
-  events; playing/won/lost) + tests. commit: —
+  events; playing/won/lost) + tests. commit: c39bfe9 (24 tests green; native
+  review not due: medium, under budget)
 - T4 — S6 — headless validator over all dog orders + tests. commit: —
 - T5 — S4,S7 — greybox field scene, dog bench tap, long-press preview.
   commit: —
@@ -85,6 +88,9 @@ generator changes = discarded; Pixi version tagged `pixi-final` at a2af958.
 
 L5 (decision): install Godot 4 via Homebrew (`brew install --cask godot`),
 GDScript variant.
+
+L7 (user): "me gustaría ver algo antes de seguir" — a throwaway greybox
+sandbox (scenes/sandbox/) shows the flock and the dog/pen loop before T4.
 
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
