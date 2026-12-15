@@ -86,8 +86,11 @@ losses feel fair.
   Handoff of design/rebano-pantallas/01-granja-ilustrada.html (implemented
   inline after the worker wrote nothing). commit: 235dfc3 (72 tests green;
   start + level-select captured and matched against the artboard)
-- T10 — S9 — art pass: SVG sprites (sheep walk, dog run), scenery,
-  juice, single palette + one rounded typeface. commit: —
+- T10 — S9 — art pass: scenery (tufts + flowers), juice (pen puffs, dog
+  gait, logo bob), single palette. commit: baaa638 (72 tests green). Deferred
+  with reason: SVG→texture sprite conversion (code-drawn sprites are already
+  cohesive and match artboard 01) and a bundled rounded typeface (needs a font
+  asset decision).
 - T6c — S4 — early loss when a colour has no dog left (Log L13).
   commit: 4289535
 - T4b — S4 — hedges: LevelDef data, sight from the gate, solid for sheep
@@ -181,6 +184,12 @@ scenes/screens: start_screen, level_select, root router; levels/progress.gd
 (with optional scale); game emits won/back_pressed + start_at; hud back
 button; main.tscn instances root.tscn. commit 235dfc3; 72 tests green; start
 and level-select captured via --write-movie and matched against artboard 01.
+
+L17 (user): "T10" — do the art pass. Implemented inline: scenery (tufts +
+flowers, seeded) on field + start prado, juice (wool puffs on penned, dog leg
+gait, logo bob), shared palette constants (commit baaa638; 72 tests green).
+Deferred with reason: SVG→texture sprites (current code-drawn sprites already
+match artboard 01) and bundled rounded typeface (needs a font asset).
 
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
