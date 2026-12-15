@@ -63,6 +63,14 @@ S8 — Playtest gate (human): with 3-5 people on a phone, continue only if
 levels 1-3 are understood without text, ≥3 people ask for "one more", and
 losses feel fair.
 
+S10 — Level variety (approved plan): redesign levels 4-10 so no two share the
+same gimmick; each level introduces one new idea. Keep per-colour dog capacity
+equal to that colour's sheep count; every level solvable with win ratio in band
+(L4-5 20-60%, L6-10 5-30%); vary field size and pen placement. Gimmicks:
+L4 narrow S-corridor, L5 pens far from the flock, L6 capacity split (one colour
+in two outings) + hedge, L7 intermixed flock, L8 pen gate behind a hedge, L9
+small dense field with six dogs, L10 finale combining corridor + far pen + split.
+
 ## Tasks
 
 - T1 — S3,S5 — Godot project scaffold: remove the Pixi/Vite project, add
@@ -121,6 +129,11 @@ losses feel fair.
 - T7 — S2,S7 — mobile export presets (Android/iOS) and a device build.
   commit: —
 - T8 — S8 — playtest gate (human). Phase 2+ is planned only after it passes.
+
+- T13 — S10 — redesign levels 4-10 per the approved table (one gimmick each);
+  keep L1-3 as tutorial; re-run validate_all and tune positions (never weaken
+  the rules); capture a few levels to confirm they look distinct; commit per
+  level. worker edits levels/*.tres, parent validates and commits.
 
 ## Log
 
