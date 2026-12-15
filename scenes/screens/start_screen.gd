@@ -20,6 +20,7 @@ const BTN_OPTIONS := Rect2(380, 592, 200, 72)
 
 var _t := 0.0
 var _sheep := []   # {x, dir, speed, colour, y, phase}
+var _scenery: Array = []
 
 func _ready() -> void:
 	_sheep = [
@@ -27,6 +28,10 @@ func _ready() -> void:
 		{"x": 420.0, "dir": -1.0, "speed": 32.0, "colour": "sky", "y": 1040.0, "phase": 2.1},
 		{"x": 260.0, "dir": 1.0, "speed": 46.0, "colour": "lime", "y": 1130.0, "phase": 4.2},
 	]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for i in 22:
+		_scenery.append({"p": Vector2(rng.randf_range(50, 670), rng.randf_range(660, 1240)), "k": rng.randi_range(0, 2), "r": rng.randf()})
 
 func _process(delta: float) -> void:
 	_t += delta
@@ -59,13 +64,29 @@ func _draw() -> void:
 		var f := float(i) / float(bands - 1)
 		draw_rect(Rect2(0, horizon * i / bands, 720, horizon / bands + 1), SKY_TOP.lerp(SKY_LOW, f))
 	draw_rect(Rect2(0, horizon, 720, 1280 - horizon), GRASS)
+	for s in _scenery:
+		var p: Vector2 = s["p"]
+		match int(s["k"]):
+			0:
+				var g := Palette.GRASS.darkened(0.12)
+				draw_line(p, p + Vector2(-4, -9), g, 2.5)
+				draw_line(p, p + Vector2(0, -11), g, 2.5)
+				draw_line(p, p + Vector2(4, -9), g, 2.5)
+			1:
+				for a in 5:
+					draw_circle(p + Vector2.from_angle(a * TAU / 5.0 + s["r"] * TAU) * 3.4, 2.6, Palette.FLOWER_PINK)
+				draw_circle(p, 2.2, Palette.FLOWER_YELLOW)
+			2:
+				for a in 5:
+					draw_circle(p + Vector2.from_angle(a * TAU / 5.0 + s["r"] * TAU) * 3.0, 2.2, Palette.FLOWER_WHITE)
+				draw_circle(p, 1.8, Palette.FLOWER_YELLOW)
 	# Sun and clouds.
 	draw_circle(Vector2(620, 120), 46, Color("ffd66b"))
 	draw_circle(Vector2(620, 120), 60, Color(1, 0.84, 0.42, 0.3))
 	_cloud(Vector2(120, 150))
 	_cloud(Vector2(430, 240))
 	# Logo sheep + title.
-	SheepArt.draw(self, Vector2(360, 300), -PI / 2, Palette.COLOURS["coral"].lerp(Color.WHITE, 0.25), 0.0, Vector2(2.6, 2.6))
+	SheepArt.draw(self, Vector2(360, 300), -PI / 2, Palette.COLOURS["coral"].lerp(Color.WHITE, 0.25), sin(_t * 3.0) * 1.5, Vector2(2.6, 2.6))
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(0, 424), "Rebaño", HORIZONTAL_ALIGNMENT_CENTER, 720, 64, Color(WOOD_DARK, 0.9))
 	draw_string(font, Vector2(0, 420), "Rebaño", HORIZONTAL_ALIGNMENT_CENTER, 720, 64, CREAM)

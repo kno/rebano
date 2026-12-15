@@ -2,7 +2,7 @@ class_name DogArt
 extends RefCounted
 ## Border-collie drawing shared by the field and the bench (render only).
 
-static func draw(ci: CanvasItem, pos: Vector2, dir: float, scl: float, colour: Color, grey := false) -> void:
+static func draw(ci: CanvasItem, pos: Vector2, dir: float, scl: float, colour: Color, grey := false, gait := 0.0) -> void:
 	var dark := Color(0.12, 0.12, 0.15)
 	var white := Color(0.97, 0.97, 0.97)
 	var coll := colour
@@ -13,9 +13,12 @@ static func draw(ci: CanvasItem, pos: Vector2, dir: float, scl: float, colour: C
 	ci.draw_set_transform(pos, 0.0, Vector2(dir * scl, scl))
 	ci.draw_polyline(PackedVector2Array([Vector2(-22, -2), Vector2(-33, -8), Vector2(-39, 2)]), dark, 6.0)
 	ci.draw_circle(Vector2(-39, 2), 3.5, white)
+	var leg_i := 0
 	for lx in [-15.0, -8.0, 12.0, 19.0]:
-		ci.draw_line(Vector2(lx, 4), Vector2(lx, 18), dark, 5.0)
-		ci.draw_circle(Vector2(lx, 18), 3.2, white)
+		var sw := sin(gait + float(leg_i) * 2.1) * 2.5
+		ci.draw_line(Vector2(lx + sw, 4), Vector2(lx + sw, 18), dark, 5.0)
+		ci.draw_circle(Vector2(lx + sw, 18), 3.2, white)
+		leg_i += 1
 	for bx in [-13.0, 0.0, 13.0]:
 		ci.draw_circle(Vector2(bx, 0), 11.5, dark)
 	ci.draw_circle(Vector2(17, 4), 7.0, white)

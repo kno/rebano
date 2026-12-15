@@ -9,5 +9,9 @@ const COLOURS := {
 }
 const BG := Color("a8d89a")
 const BENCH_BG := Color("8fbf82")
+const GRASS := Color("8fbf82")
+const FLOWER_PINK := Color("ff988a")
+const FLOWER_YELLOW := Color("ffd66b")
+const FLOWER_WHITE := Color(0.98, 0.97, 0.94)
 const OUTLINE := Color(0.13, 0.1, 0.1)
 const INK := Color(0.1, 0.1, 0.1)

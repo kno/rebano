@@ -14,6 +14,8 @@ var _dog_dir := 1.0                     # 1 faces right, -1 left
 var _last_dog := Vector2.ZERO
 var _flash := {}                        # colour -> seconds left of the counter flash
 var _last_penned := {}
+var _scenery: Array = []                # deterministic tufts/flowers drawn under everything
+var _puffs: Array = []                  # wool puffs when a sheep enters its pen
 
 func reset(p_sim: LevelSim) -> void:
 	sim = p_sim
@@ -22,6 +24,8 @@ func reset(p_sim: LevelSim) -> void:
 	_headings.clear()
 	_flash.clear()
 	_last_penned.clear()
+	_puffs.clear()
+	_make_scenery()
 
 func _process(delta: float) -> void:
 	_t += delta
@@ -30,14 +34,20 @@ func _process(delta: float) -> void:
 	for c in snap["penned"]:
 		if _last_penned.has(c) and snap["penned"][c] > _last_penned[c]:
 			_flash[c] = FLASH_TIME
+			_spawn_puffs(c)
 		_last_penned[c] = snap["penned"][c]
 	for c in _flash.keys():
 		_flash[c] -= delta
+	for i in range(_puffs.size() - 1, -1, -1):
+		_puffs[i]["t"] += delta * 2.2
+		if _puffs[i]["t"] >= 1.0:
+			_puffs.remove_at(i)
 	queue_redraw()
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 720, 1280), Palette.BG)
 	draw_rect(Rect2(0, 1100, 720, 180), Palette.BENCH_BG)
+	_draw_scenery()
 	if sim == null or snap.is_empty():
 		return
 	var font := ThemeDB.fallback_font
@@ -47,6 +57,7 @@ func _draw() -> void:
 		_draw_hedge(h)
 	_draw_sheep()
 	_draw_active_dog()
+	_draw_puffs()
 	for id in preview_ids:
 		for s in sim.flock.sheep:
 			if s.id == id:
@@ -73,7 +84,58 @@ func _draw_active_dog() -> void:
 			draw_dashed_line(dp + dir * 36.0, end, ccol.darkened(0.25), 5.0, 14.0)
 			draw_colored_polygon(PackedVector2Array([end + dir * 22.0, end + dir.orthogonal() * 12.0, end - dir.orthogonal() * 12.0]), ccol.darkened(0.25))
 	draw_arc(dp, Flock.FEAR_RADIUS, 0.0, TAU, 64, Color(0, 0, 0, 0.18), 2.0)
-	DogArt.draw(self, dp, _dog_dir, 1.3, ccol)
+	var gait := _t * 16.0 if snap["phase"] == LevelSim.Phase.DRIVE else 0.0
+	DogArt.draw(self, dp, _dog_dir, 1.3, ccol, false, gait)
+
+# Deterministic scenery: grass tufts and small flowers scattered over the pasture (render only).
+func _make_scenery() -> void:
+	_scenery.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260601
+	for i in 30:
+		_scenery.append({
+			"p": Vector2(rng.randf_range(60, 660), rng.randf_range(150, 1060)),
+			"k": rng.randi_range(0, 2),
+			"r": rng.randf(),
+		})
+
+func _draw_scenery() -> void:
+	for s in _scenery:
+		var p: Vector2 = s["p"]
+		match int(s["k"]):
+			0:  # grass tuft
+				var g := Palette.GRASS.darkened(0.12)
+				draw_line(p, p + Vector2(-4, -9), g, 2.5)
+				draw_line(p, p + Vector2(0, -11), g, 2.5)
+				draw_line(p, p + Vector2(4, -9), g, 2.5)
+			1:  # pink flower
+				for a in 5:
+					var d := Vector2.from_angle(a * TAU / 5.0 + s["r"] * TAU)
+					draw_circle(p + d * 3.4, 2.6, Palette.FLOWER_PINK)
+				draw_circle(p, 2.2, Palette.FLOWER_YELLOW)
+			2:  # white flower
+				for a in 5:
+					var d := Vector2.from_angle(a * TAU / 5.0 + s["r"] * TAU)
+					draw_circle(p + d * 3.0, 2.2, Palette.FLOWER_WHITE)
+				draw_circle(p, 1.8, Palette.FLOWER_YELLOW)
+
+# Wool puffs that expand and fade when a sheep is penned (render only).
+func _spawn_puffs(colour: String) -> void:
+	if sim == null or not sim.pens.has(colour):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(Time.get_ticks_msec()) ^ colour.hash()
+	var base: Vector2 = sim.pens[colour].position
+	for i in 7:
+		_puffs.append({
+			"p": base + Vector2(rng.randf_range(-26, 26), rng.randf_range(-20, 20)),
+			"t": 0.0,
+		})
+
+func _draw_puffs() -> void:
+	for pf in _puffs:
+		var t: float = pf["t"]
+		draw_circle(pf["p"], 5.0 + t * 13.0, Color(1, 1, 1, 0.75 * (1.0 - t)))
 
 # Sheep seen from above: +x is the heading. Wool = tinted cloud of circles, dark head and ears, 4 legs.
 func _draw_sheep() -> void:
