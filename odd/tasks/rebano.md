@@ -1,0 +1,86 @@
+# Rebaño (working title)
+
+Replace the Pixi.js "Prism Shift" rotation with one mobile game in Godot 4:
+tap a sheepdog, it herds the sheep of its colour into its pen, every other
+sheep flees and the field rearranges. Pixi version archived at tag `pixi-final`.
+
+## Specs
+
+S1 — User, verbatim: "este directorio implementa un proyecto con juegos, pero
+los juegos son malísimos. dame una propuesta radical de cambio, probablemente
+incluyendo cambio de motor de juego."
+
+S2 — User, verbatim: "se juega sobre todo en movil." and "me gustan
+especialmente donde tienes que elegir entidades para eliminar otras entidades de
+la pantalla, como el de las hormigas que se llevan granos de arena". Choice:
+"vamos con el 2, dame un plan" (option 2 = Rebaño: sheepdogs and sheep).
+
+S3 — Engine and repo: Godot 4 with GDScript, project in this repo on branch
+`feat/rebano`, replacing the Pixi/Vite/TypeScript project (user choice: "Mismo
+repo, rama nueva (recomendado)"). Portrait logical resolution 720x1280,
+touch-first.
+
+S4 — Core rules (accepted plan):
+- Sheep: has a colour, flocks with the others, flees from any dog nearby.
+- Dog: waits in the bench at the bottom; has a colour, a capacity (how many
+  sheep it can drive per outing) and an entry gate on the field edge.
+- Pen: one per colour on the field edge, with a capacity.
+- Turn: tap a dog; it herds to its pen the sheep of its colour it can see,
+  nearest first, up to its capacity, then leaves. Other sheep flee from it.
+- Win: the field is empty. Lose: no dogs left and sheep remain.
+- Long-press on a dog previews its sight area and which sheep it would take.
+
+S5 — Repo rule kept, verbatim from the old README: "the simulation never draws
+and the renderer never decides." The sim is plain GDScript (RefCounted, no
+scene nodes), fixed timestep, seeded RNG, fully deterministic (no Godot physics
+engine), and tested headless with gdUnit4 (`godot --headless`).
+
+S6 — Validator replaces the generator: a headless tool simulates every dog
+order of a level (≤6 dogs = 720 orders), reports whether it is solvable and how
+many orders win; levels are handmade, never generated.
+
+S7 — Prototype scope (phase 1): greybox only (circles, squares, lines), 10
+handmade levels with only sheep, dogs and pens, playable on a phone. No art,
+no new elements (hedges, rams, lambs, river, wolf) before the playtest gate.
+
+S8 — Playtest gate (human): with 3-5 people on a phone, continue only if
+levels 1-3 are understood without text, ≥3 people ask for "one more", and
+losses feel fair.
+
+## Tasks
+
+- T1 — S3,S5 — Godot project scaffold: remove the Pixi/Vite project, add
+  project.godot (portrait 720x1280, mobile renderer), folder layout (sim/,
+  scenes/, levels/, tools/, test/), vendored gdUnit4, headless test command,
+  .gitignore, README. commit: —
+- T2 — S4,S5 — flock sim: sheep flocking, flee from dogs, fixed step, seeded
+  RNG, determinism tests. commit: —
+- T3 — S4,S5 — dog herding, pens, capacity, line of sight, level sim (act →
+  events; playing/won/lost) + tests. commit: —
+- T4 — S6 — headless validator over all dog orders + tests. commit: —
+- T5 — S4,S7 — greybox field scene, dog bench tap, long-press preview.
+  commit: —
+- T6 — S7 — 10 handmade levels validated by T4 + minimal level select.
+  commit: —
+- T7 — S2,S7 — mobile export presets (Android/iOS) and a device build.
+  commit: —
+- T8 — S8 — playtest gate (human). Phase 2+ is planned only after it passes.
+
+## Log
+
+L1 (user): "este directorio implementa un proyecto con juegos, pero los juegos
+son malísimos. dame una propuesta radical de cambio, probablemente incluyendo
+cambio de motor de juego."
+
+L2 (user): "se juega sobre todo en movil. me gusta más otra mecánicas,
+propónme cosas. me gustan especialmente donde tienes que elegir entidades para
+eliminar otras entidades de la pantalla, como el de las hormigas que se llevan
+granos de arena, pero propónme 5 opciones"
+
+L3 (user): "vamos con el 2, dame un plan"
+
+L4 (decisions): repo = same repo, new branch `feat/rebano`; uncommitted
+generator changes = discarded; Pixi version tagged `pixi-final` at a2af958.
+
+L5 (decision): install Godot 4 via Homebrew (`brew install --cask godot`),
+GDScript variant.

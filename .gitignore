@@ -1,6 +1,11 @@
-node_modules/
-dist/
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Export output
+build/
+
+# gdUnit4 reports
+reports/
+
 .DS_Store
-*.local
-.vite/
-coverage/
