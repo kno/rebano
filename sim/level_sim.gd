@@ -38,6 +38,7 @@ var _active := -1                        # bench index of the dog out on the fie
 var _dog_pos := Vector2.ZERO
 var _phase := Phase.DRIVE
 var _outing_steps := 0
+var _via := Vector2.INF                  # corner the dog is rounding on its way to its goal, or INF
 var _targets: Array[int] = []            # sheep ids still to pen on this outing
 
 func _init(def: Dictionary) -> void:
@@ -83,6 +84,7 @@ func _release(bench_index: int, events: Array[Dictionary]) -> void:
 	_dog_pos = bench[bench_index].gate
 	_phase = Phase.DRIVE
 	_outing_steps = 0
+	_via = Vector2.INF
 	events.append({"type": "dog_released", "dog": bench_index, "targets": _targets.duplicate()})
 
 # Advance one tick = SUBSTEPS fixed steps. The sheep always move; the active dog (if any) is a threat to all of them.
@@ -93,6 +95,7 @@ func tick() -> Array[Dictionary]:
 		_outing_steps += 1
 		if _phase == Phase.DRIVE and (_targets.is_empty() or _outing_steps > drive_step_limit):
 			_phase = Phase.LEAVE
+			_via = Vector2.INF
 			_outing_steps = 0
 	for _k in SUBSTEPS:
 		var threats: Array[Vector2] = []
@@ -161,7 +164,7 @@ func duplicate_state() -> Dictionary:
 	return {
 		"sheep": rows, "rng": flock.rng.state, "used": _used.duplicate(), "penned": _penned.duplicate(),
 		"penned_total": _penned_total, "ticks": _ticks, "queue": _queue.duplicate(), "active": _active,
-		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps, "targets": _targets.duplicate(),
+		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps, "targets": _targets.duplicate(), "via": _via,
 	}
 
 func restore(state: Dictionary) -> void:
@@ -179,6 +182,7 @@ func restore(state: Dictionary) -> void:
 	_phase = state["phase"]
 	_outing_steps = state["outing_steps"]
 	_targets = (state["targets"] as Array).duplicate()
+	_via = state["via"]
 
 # Full observable state, for determinism / unchanged-state checks.
 func snapshot() -> Dictionary:
@@ -240,23 +244,57 @@ func _drive_point() -> Vector2:
 	var dir := away.normalized() if away.length_squared() > 0.0001 else Vector2.RIGHT
 	return lead.position + dir * DRIVE_OFFSET
 
-# The dog walks straight to `point`; if a hedge is in the way it heads for the best visible corner of the hedge
-# (grown by HEDGE_MARGIN), then re-plans from there. It is never left inside a hedge. The drive cap ends stuck outings.
+# The dog walks straight to `point`; if a hedge is in the way it follows the shortest path through the corners of the
+# hedges (grown by HEDGE_MARGIN). The first corner of that path is kept (_via) until the dog reaches it or loses sight
+# of it, so the dog does not flip between corners while the goal moves. The drive cap ends outings that still fail.
 func _move_dog_toward(point: Vector2) -> void:
 	var goal := Flock.push_out(point, _grown_hedges())
 	if Flock.segment_blocked(_dog_pos, goal, _hedges):
-		var best := goal
-		var best_cost := INF
-		for h in _hedges:
-			for corner in _corners(h.grow(HEDGE_MARGIN)):
-				if corner.distance_to(_dog_pos) < 2.0 or Flock.segment_blocked(_dog_pos, corner, _hedges):
-					continue
-				var cost := _dog_pos.distance_to(corner) + corner.distance_to(goal)
-				if cost < best_cost:
-					best_cost = cost
-					best = corner
-		goal = best
+		if _via == Vector2.INF or _dog_pos.distance_to(_via) < 2.0 or Flock.segment_blocked(_dog_pos, _via, _hedges):
+			_via = _first_waypoint(goal)
+		if _via != Vector2.INF:
+			goal = _via
+	else:
+		_via = Vector2.INF
 	_dog_pos = Flock.push_out(_dog_pos.move_toward(goal, DOG_SPEED * Flock.DT), _hedges)
+
+# First corner on the shortest path from the dog to `goal` over the visibility graph of the grown hedges' corners
+# (Dijkstra, ties to the earlier corner); INF if the goal cannot be reached.
+func _first_waypoint(goal: Vector2) -> Vector2:
+	var grown := _grown_hedges()
+	var nodes: Array[Vector2] = [_dog_pos]
+	for g in grown:
+		for corner in _corners(g):
+			if corner.distance_to(_dog_pos) < 2.0 or Flock.push_out(corner, grown) != corner:
+				continue   # where the dog already is, or inside another grown hedge
+			nodes.append(corner)
+	nodes.append(goal)
+	var n := nodes.size()
+	var dist: Array[float] = []
+	var first: Array[int] = []   # first node after the dog on the best path to each node
+	var done: Array[bool] = []
+	for i in n:
+		dist.append(INF)
+		first.append(-1)
+		done.append(false)
+	dist[0] = 0.0
+	for _round in n:
+		var u := -1
+		for i in n:
+			if not done[i] and dist[i] < INF and (u < 0 or dist[i] < dist[u]):
+				u = i
+		if u < 0 or u == n - 1:
+			break
+		done[u] = true
+		for v in n:
+			if done[v] or Flock.segment_blocked(nodes[u], nodes[v], _hedges):
+				continue
+			var d: float = dist[u] + nodes[u].distance_to(nodes[v])
+			if d < dist[v]:
+				dist[v] = d
+				first[v] = v if u == 0 else first[u]
+	var f: int = first[n - 1]
+	return nodes[f] if f > 0 and f < n - 1 else Vector2.INF
 
 func _grown_hedges() -> Array[Rect2]:
 	var out: Array[Rect2] = []
