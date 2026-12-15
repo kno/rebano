@@ -82,7 +82,11 @@ losses feel fair.
   in T6); level_hedge_demo is 0/120 — unsolvable,
   demo only, to be replaced in T6)
 - T4c — S4 — bug L12: the dog gets stuck against a hedge; reproduce
-  headlessly across all levels/orders, fix steering, re-validate. commit: —
+  headlessly across all levels/orders, fix steering, re-validate. commit:
+  8c1b2b0 (stuck episodes 708 -> 0; 65 tests green; re-validation pushed L4,
+  L5, L6, L9 over 10% sensitive and L7 to 4.9% win -> retune T6b).
+- T6b — S4,S6 — retune levels that left their targets after T4c.
+  commit: —
 - T4 — S6 — headless validator over all dog orders + tests. commit: 3208fb6
   (46 tests green; level_01: 112/120 orders win (93.3%), seeds 1-5 win
   112..120, 13 orders (10.8%) flip with flock noise; ~14 s per seed)

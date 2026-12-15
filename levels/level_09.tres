@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_xsp1e")
 title = "Dos setos"
-seed = 32
+seed = 102
 sheep = Array[Dictionary]([{
 "colour": "coral",
 "id": 0,

@@ -9,47 +9,47 @@ seed = 57
 sheep = Array[Dictionary]([{
 "colour": "coral",
 "id": 0,
-"pos": Vector2(200, 800)
+"pos": Vector2(150, 740)
 }, {
 "colour": "coral",
 "id": 1,
-"pos": Vector2(234, 800)
+"pos": Vector2(184, 740)
 }, {
 "colour": "coral",
 "id": 2,
-"pos": Vector2(200, 834)
+"pos": Vector2(150, 774)
 }, {
 "colour": "coral",
 "id": 3,
-"pos": Vector2(234, 834)
+"pos": Vector2(184, 774)
 }, {
 "colour": "sky",
 "id": 4,
-"pos": Vector2(420, 800)
+"pos": Vector2(480, 820)
 }, {
 "colour": "sky",
 "id": 5,
-"pos": Vector2(454, 800)
+"pos": Vector2(514, 820)
 }, {
 "colour": "sky",
 "id": 6,
-"pos": Vector2(420, 834)
+"pos": Vector2(480, 854)
 }, {
 "colour": "sky",
 "id": 7,
-"pos": Vector2(454, 834)
+"pos": Vector2(514, 854)
 }, {
 "colour": "lime",
 "id": 8,
-"pos": Vector2(330, 500)
+"pos": Vector2(300, 560)
 }, {
 "colour": "lime",
 "id": 9,
-"pos": Vector2(364, 500)
+"pos": Vector2(334, 560)
 }, {
 "colour": "lime",
 "id": 10,
-"pos": Vector2(398, 500)
+"pos": Vector2(368, 560)
 }])
 pens = Array[Dictionary]([{
 "capacity": 4,
@@ -85,4 +85,4 @@ dogs = Array[Dictionary]([{
 "colour": "lime",
 "gate": Vector2(592, 1070)
 }])
-hedges = Array[Rect2]([Rect2(130, 720, 250, 24)])
+hedges = Array[Rect2]([Rect2(200, 700, 24, 160)])
