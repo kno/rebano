@@ -21,7 +21,8 @@ func _mixed_def(dog_cap := 2, pen_cap := 5) -> Dictionary:
 		_sheep(3, "red", Vector2(300, 500)),
 		_sheep(4, "blue", Vector2(200, 800)),
 		_sheep(5, "blue", Vector2(520, 600)),
-	], [_red_pen(pen_cap), Pen.new("blue", 5, Vector2(0, 640))], [Dog.new("red", dog_cap, GATE)])
+	], [_red_pen(pen_cap), Pen.new("blue", 5, Vector2(0, 640))],
+		[Dog.new("red", dog_cap, GATE), Dog.new("blue", 2, Vector2(0, 1280))])
 
 func _penned_ids(events: Array) -> Array:
 	var ids := []
@@ -84,8 +85,10 @@ func test_preview_of_unavailable_dog_is_empty() -> void:
 	assert_array(sim.preview(0)).is_empty()
 
 func test_rejected_moves_leave_snapshot_unchanged() -> void:
-	var def := _mixed_def(2)
-	def["dogs"].append(Dog.new("red", 1, GATE))
+	# Red-only, fully playable level with two red dogs so the indices are explicit.
+	var def := _def([_sheep(1, "red", Vector2(300, 900)), _sheep(2, "red", Vector2(420, 700)),
+		_sheep(3, "red", Vector2(300, 500))], [_red_pen()],
+		[Dog.new("red", 2, GATE), Dog.new("red", 1, GATE)])
 	var sim := LevelSim.new(def)
 	var before := sim.snapshot()
 	for bad in [-1, 2, 99]:
@@ -150,6 +153,19 @@ func test_lose_when_no_remaining_dog_can_take_the_rest() -> void:
 	_release_and_rest(sim, 0)
 	assert_str(sim.status()).is_equal(LevelSim.LOST)
 
+func test_lose_early_when_a_colour_loses_its_last_dog() -> void:
+	# A red sheep and a blue sheep are on the field, but only a red dog exists: the blue
+	# sheep can never be penned, so the level is lost before the red dog has even run.
+	var def := _def([_sheep(1, "red", Vector2(300, 700)), _sheep(2, "blue", Vector2(400, 800))],
+		[_red_pen()], [Dog.new("red", 5, GATE)])
+	var sim := LevelSim.new(def)
+	assert_str(sim.status()).is_equal(LevelSim.LOST)
+	var before := sim.snapshot()
+	var r := sim.act(0)
+	assert_bool(r["accepted"]).is_false()
+	assert_str(r["reason"]).is_equal("not_playing")
+	assert_that(sim.snapshot()).is_equal(before)
+
 func test_playing_while_a_remaining_dog_can_still_help() -> void:
 	var def := _def([_sheep(1, "red", Vector2(300, 700)), _sheep(2, "red", Vector2(400, 800))],
 		[_red_pen()], [Dog.new("red", 1, GATE), Dog.new("red", 1, GATE)])
@@ -201,9 +217,10 @@ func test_default_outing_terminates_within_cap() -> void:
 # ---- Queue: one dog out at a time, the rest wait in tap order ----
 
 func _queue_def() -> Dictionary:
+	# Explicit bench so the queue tests can name red=0, blue=1, red1=2 regardless of _mixed_def.
 	var def := _mixed_def(2)
-	def["dogs"].append(Dog.new("blue", 2, Vector2(100, 1280)))
-	def["dogs"].append(Dog.new("red", 1, Vector2(620, 1280)))
+	def["dogs"] = [Dog.new("red", 2, GATE), Dog.new("blue", 2, Vector2(0, 1280)),
+		Dog.new("red", 1, Vector2(620, 1280))]
 	return def
 
 func _types(events: Array) -> Array:

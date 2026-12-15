@@ -86,7 +86,8 @@ losses feel fair.
   8c1b2b0 (stuck episodes 708 -> 0; 65 tests green; re-validation pushed L4,
   L5, L6, L9 over 10% sensitive and L7 to 4.9% win -> retune T6b).
 - T6b — S4,S6 — retune levels that left their targets after T4c.
-  commit: —
+  commit: 5a28015 (all 10 in target; win %: L1 100, L2 100, L3 53.3, L4 58.3,
+  L5 53.3, L6 25.8, L7 5.8, L8 7.1, L9 11.5, L10 5.6; L3-L5 curve is flat)
 - T4 — S6 — headless validator over all dog orders + tests. commit: 3208fb6
   (46 tests green; level_01: 112/120 orders win (93.3%), seeds 1-5 win
   112..120, 13 orders (10.8%) flip with flock noise; ~14 s per seed)

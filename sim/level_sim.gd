@@ -141,10 +141,26 @@ func status() -> String:
 		return WON
 	if _active >= 0 or not _queue.is_empty():
 		return PLAYING
+	# Early loss: every colour still on the field must still have a dog left that can take it.
+	var colours := {}
+	for s in flock.sheep:
+		colours[s.colour] = true
+	for colour in colours:
+		if not _dog_left_for(colour):
+			return LOST
 	for i in bench.size():
 		if not _used[i] and _can_ever_take(i):
 			return PLAYING
 	return LOST
+
+# True when a bench dog of `colour` is still unused and its pen can still hold sheep.
+func _dog_left_for(colour: String) -> bool:
+	for i in bench.size():
+		if bench[i].colour != colour or _used[i]:
+			continue
+		if _room(colour) > 0:
+			return true
+	return false
 
 func progress() -> float:
 	return 1.0 if _total == 0 else float(_penned_total) / float(_total)
