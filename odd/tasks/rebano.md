@@ -67,7 +67,9 @@ losses feel fair.
   events; playing/won/lost) + tests. commit: c39bfe9 (24 tests green; native
   review not due: medium, under budget)
 - T3b — S4 — faster pace (outing ~3-4 s) + dog queue in LevelSim + sandbox
-  shows queued dogs. commit: —
+  shows queued dogs. commit: bfbd2ed (32 tests green; avg outing 171 ticks =
+  2.8 s, worst 5.2 s; 8 flock sub-steps per tick; sandbox orders: 1 of 4 won,
+  the capacity-6 dog often pens only 5; native review not due)
 - T4 — S6 — headless validator over all dog orders + tests. commit: —
 - T5 — S4,S7 — greybox field scene, dog bench tap, long-press preview.
   commit: —

@@ -30,8 +30,8 @@ Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-g
 ## Layout
 
 - `sim/` — pure simulation (no drawing)
-- `scenes/` — scenes and rendering (`main.tscn`)
-- `levels/` — handmade levels
+- `scenes/` — scenes and rendering: `main.tscn` (project main scene, instances `game/game.tscn`), `game/` (the real game: `game.gd` ticks the sim and publishes its snapshot; `field_view.gd` draws sheep/dog/pens; `bench.gd` (`DogBench`) draws the dog bench and turns taps/long-press into signals; `hud.gd` banner, progress and won/lost overlay), `sandbox/` (throwaway viewer, still used by `tools/measure_pace.gd`)
+- `levels/` — handmade levels as `LevelDef` resources (`level_NN.tres`)
 - `tools/` — utilities (`test.sh`, `measure_pace.gd`)
 - `test/` — gdUnit4 suites
 - `addons/gdUnit4/` — test framework
@@ -51,3 +51,11 @@ Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-g
   - `tick() -> events`: one tick = `SUBSTEPS` (8) fixed `Flock` steps, so sim time runs 8x faster than the 60 fps wall clock (pace: a typical sandbox outing is ~3 s, was ~27 s; measure with `godot --headless -s tools/measure_pace.gd`). Per sub-step the dog (speed `DOG_SPEED` = 300) stands `DRIVE_OFFSET` behind the picked sheep closest to the pen, on the far side from the pen, and is a threat to **all** sheep through `Flock.step`, so others are displaced. A picked sheep within `PEN_RADIUS` of its pen is removed from the field and counted. When none are left (or after `DRIVE_MAX_STEPS`) the dog walks back to its gate (at most `LEAVE_MAX_STEPS`) and becomes inactive, so an outing always ends within `DRIVE_MAX_STEPS` (300) `+ LEAVE_MAX_STEPS` (75) ticks, about 6 s at 60 fps. Caps count ticks.
   - `status()`: `playing` (also while the queue is non-empty) / `won` (field empty) / `lost` (no dog is out, none queued and no unused dog has pen room and a sheep of its colour left). `progress()`: penned / total. `preview(i)`: ids the dog would take if released now, also for a queued dog (empty if it is used or the level is over), no mutation. `run_to_rest()`: ticks until no dog is out and the queue is drained (bounded). `snapshot()`: full observable state, for determinism checks.
   - Events (Dictionaries with `type`): `dog_queued`, `dog_released`, `sheep_penned`, `dog_left`, `won`, `lost`.
+
+## Levels (`levels/`, `sim/level_def.gd`)
+
+`LevelDef` is a plain-data `Resource`: `title`, `field: Rect2`, `seed`, `sheep: [{id, colour, pos}]`, `pens: [{colour, capacity, position}]`, `dogs: [{colour, capacity, gate}]` (bench order = array order). `to_sim_def()` converts it to the Dictionary `LevelSim` takes. The game loads `Game.level_path` (default `res://levels/level_01.tres`).
+
+Add a level: create `levels/level_NN.tres` (copy `level_01.tres`, or save a `LevelDef` from a script) and keep it inside the safe area so nothing is cut: field within x 60..660, y 110..1090 (banner on top, bench from y 1100); pen positions and dog gates on the field edge; sheep inside the field. Colours: `coral`, `sky`, `lime`. One pen per colour. Dogs are laid out evenly on the bench (3-6 fit in 720 px). `test/levels/` checks that `level_01.tres` loads, fits the safe area and plays to rest.
+
+Visual check: `godot --path . --write-movie /tmp/x/f.png --fixed-fps 60 --quit-after 1100 -- --demo` (the demo releases all five dogs; the end overlay shows near frame 1000).

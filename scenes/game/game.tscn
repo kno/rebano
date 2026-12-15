@@ -1,0 +1,18 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scenes/game/game.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/game/field_view.gd" id="2"]
+[ext_resource type="Script" path="res://scenes/game/bench.gd" id="3"]
+[ext_resource type="Script" path="res://scenes/game/hud.gd" id="4"]
+
+[node name="Game" type="Node2D"]
+script = ExtResource("1")
+
+[node name="FieldView" type="Node2D" parent="."]
+script = ExtResource("2")
+
+[node name="Bench" type="Node2D" parent="."]
+script = ExtResource("3")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+script = ExtResource("4")

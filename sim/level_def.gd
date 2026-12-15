@@ -1,0 +1,21 @@
+class_name LevelDef
+extends Resource
+## A level as plain data (saved as levels/*.tres). `to_sim_def()` builds the Dictionary LevelSim takes.
+## sheep: [{id: int, colour: String, pos: Vector2}], pens: [{colour, capacity: int, position: Vector2}],
+## dogs: [{colour, capacity: int, gate: Vector2}] (bench order = array order).
+
+@export var title := ""
+@export var field := Rect2(70, 130, 580, 940)
+@export var seed := 1
+@export var sheep: Array[Dictionary] = []
+@export var pens: Array[Dictionary] = []
+@export var dogs: Array[Dictionary] = []
+
+func to_sim_def() -> Dictionary:
+	var sim_pens: Array[Pen] = []
+	for p in pens:
+		sim_pens.append(Pen.new(p["colour"], p["capacity"], p["position"]))
+	var sim_dogs: Array[Dog] = []
+	for d in dogs:
+		sim_dogs.append(Dog.new(d["colour"], d["capacity"], d["gate"]))
+	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs}
