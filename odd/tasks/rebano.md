@@ -92,6 +92,11 @@ GDScript variant.
 L7 (user): "me gustaría ver algo antes de seguir" — a throwaway greybox
 sandbox (scenes/sandbox/) shows the flock and the dog/pen loop before T4.
 
+L8 (user, after playing the sandbox 9249c04): "no se cual es el objetivo del
+juego, no veo al perro y las imágenes que representan las ovejas son
+círculos..." — sandbox gets a goal banner, visible dog sprites (bench +
+field), sheep-shaped sheep and fenced pens, verified via --write-movie frames.
+
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
 clean clone; both fixed. Native review of the full commit hit
