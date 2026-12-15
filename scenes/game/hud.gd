@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Banner, progress line and end overlay. Emits `action_pressed` when the overlay button is pressed.
 
 signal action_pressed
+signal back_pressed
 
 var _banner_title: Label
 var _banner_hint: Label
@@ -23,6 +24,14 @@ func _ready() -> void:
 	_banner_title.text = "Lleva cada oveja a su redil del mismo color"
 	_banner_hint = _label(banner, Vector2(0, 34), 17, Color(0.85, 1.0, 0.85))
 	_banner_hint.text = "Toca un perro para soltarlo · mantén pulsado para ver a quién se llevará"
+	var back := Button.new()
+	back.position = Vector2(10, 7)
+	back.size = Vector2(48, 48)
+	back.text = "←"
+	back.add_theme_font_size_override("font_size", 26)
+	back.focus_mode = Control.FOCUS_NONE
+	back.pressed.connect(func(): back_pressed.emit())
+	add_child(back)
 	_progress = _label(self, Vector2(16, 1248), 20, Color(0.1, 0.2, 0.1))
 	_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_overlay = ColorRect.new()

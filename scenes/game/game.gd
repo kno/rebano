@@ -1,7 +1,11 @@
+class_name Game
 extends Node2D
 ## Plays a LevelDef: ticks LevelSim from _physics_process and hands its state to the views. It only draws and asks.
 
 @export_file("*.tres") var level_path := "res://levels/level_01.tres"
+
+signal won(index: int)
+signal back_pressed
 
 const DEMO_ACTS := {20: 0, 30: 1, 40: 2, 50: 3, 60: 4}   # frame -> bench index (the rest queue)
 
@@ -11,6 +15,7 @@ var sim: LevelSim
 var _demo := false
 var _frame := 0
 var _held := -1
+var _won_emitted := false
 
 @onready var field_view: FieldView = $FieldView
 @onready var bench: DogBench = $Bench
@@ -34,6 +39,13 @@ func _ready() -> void:
 	bench.hold_started.connect(func(i: int): _held = i)
 	bench.hold_ended.connect(func(): _held = -1; field_view.preview_ids = [] as Array[int])
 	hud.action_pressed.connect(_on_action)
+	hud.back_pressed.connect(func(): back_pressed.emit())
+	_restart()
+
+# Start playing the level at `index` (used by Root when a screen asks for it).
+func start_at(index: int) -> void:
+	level_index = index
+	_load_level()
 	_restart()
 
 # Loads the level at level_index (or level_path when -1). False if it is not a LevelDef.
@@ -58,6 +70,7 @@ func _restart() -> void:
 	sim = LevelSim.new(def.to_sim_def())
 	_frame = 0
 	_held = -1
+	_won_emitted = false
 	field_view.reset(sim)
 	bench.dogs = sim.bench
 	bench.show_hint = true
@@ -84,6 +97,9 @@ func _publish() -> void:
 	bench.playing = snap["status"] == LevelSim.PLAYING
 	hud.show_progress(_level_label(), snap["penned_total"], def.sheep.size())
 	hud.show_status(snap["status"], _is_last())
+	if snap["status"] == LevelSim.WON and not _won_emitted:
+		_won_emitted = true
+		won.emit(level_index)
 
 func _is_last() -> bool:
 	return Progression.is_last(level_index)

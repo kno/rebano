@@ -85,27 +85,7 @@ func _draw_sheep() -> void:
 		_headings[s.id] = h
 		var col: Color = Palette.COLOURS[s.colour].lerp(Color.WHITE, 0.25)
 		var bob := sin(_t * 16.0 + s.id) * 2.0 if moving else 0.0
-		draw_set_transform(s.position, h)
-		for k in 4:
-			var lx := 6.0 if k < 2 else -6.0
-			var ly := 9.0 if k % 2 == 0 else -9.0
-			var off := bob if (k == 0 or k == 3) else -bob
-			draw_circle(Vector2(lx + off, ly * 1.12), 3.6, Palette.OUTLINE)
-		draw_circle(Vector2(14.5, 0), 7.0, Palette.OUTLINE)
-		draw_circle(Vector2(11.5, 7.5), 3.4, Color(0.3, 0.2, 0.2))
-		draw_circle(Vector2(11.5, -7.5), 3.4, Color(0.3, 0.2, 0.2))
-		draw_circle(Vector2(17.5, 2.6), 1.3, Color.WHITE)
-		draw_circle(Vector2(17.5, -2.6), 1.3, Color.WHITE)
-		var puffs := [Vector2(-8, 0), Vector2(-3, 8), Vector2(-3, -8), Vector2(4, 8), Vector2(4, -8), Vector2(6, 0), Vector2(-9, 7), Vector2(-9, -7)]
-		for pf in puffs:
-			draw_circle(pf, 7.2, col.darkened(0.4))
-		draw_circle(Vector2(-1, 0), 11.0, col.darkened(0.4))
-		for pf in puffs:
-			draw_circle(pf, 5.8, col)
-		draw_circle(Vector2(-1, 0), 9.6, col)
-		draw_circle(Vector2(-3, -3), 4.5, col.lightened(0.35))
-		draw_circle(Vector2(3, 4), 3.0, col.lightened(0.2))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		SheepArt.draw(self, s.position, h, col, bob)
 
 # Dark-green hedge: a row of overlapping round bushes along the rectangle (outline, body, highlight).
 func _draw_hedge(h: Rect2) -> void:
