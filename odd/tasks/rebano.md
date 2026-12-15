@@ -76,6 +76,8 @@ losses feel fair.
   shows queued dogs. commit: bfbd2ed (32 tests green; avg outing 171 ticks =
   2.8 s, worst 5.2 s; 8 flock sub-steps per tick; sandbox orders: 1 of 4 won,
   the capacity-6 dog often pens only 5; native review not due)
+- T6c — S4 — early loss when a colour has no dog left (Log L13).
+  commit: 4289535
 - T4b — S4 — hedges: LevelDef data, sight from the gate, solid for sheep
   and dogs, drawn on the field, preview honours them. commit: 2dde3e2 (52 tests
   green; the old level_01 still 112/120 at that commit (level_01 was rewritten
@@ -146,6 +148,11 @@ selected "Setos que tapan la vista (recomendado)" and "Perros y rediles
 justos" (not "Menos azar al encerrar").
 
 L12 (user bug): "a veces el perro se queda bloqueado contra el seto".
+
+L13 (user rule): "la partida debe darse por perdida antes de tiempo: si
+quedan ovejas de un color fuera del redil y no quedan perros de ese color,
+se ha perdido la partida" — early loss per colour (commit 4289535); 66 tests
+green; all 10 levels still solvable with the same win ratios.
 
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
