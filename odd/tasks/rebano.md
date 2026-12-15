@@ -224,6 +224,12 @@ de un color con ovejas pendientes se habían acabado, porque el otros perros
 estaban en la cola, y otros de dificultad, los niveles se medio repiten. Dame
 un plan para atajar todos estos problemas de forma ordenada."
 
+L21 (implementation, T13): worker hit a 429 rate limit, so levels 4-10 were
+redesigned inline per S10. All 10 solvable. Win %: L1 100, L2 100, L3 53.3,
+L4 100, L5 100, L6 100, L7 3.3, L8 4.4, L9 100, L10 4.0. Deviations from the
+planned bands are large (L4-L6/L9 too easy at 100%, L7/L8/L10 too hard at ~4%);
+a difficulty tuning pass is the natural follow-up. commit 9311341.
+
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
 clean clone; both fixed. Native review of the full commit hit
