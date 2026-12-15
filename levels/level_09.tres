@@ -74,7 +74,7 @@ dogs = Array[Dictionary]([{
 "colour": "coral",
 "gate": Vector2(180, 1000)
 }, {
-"capacity": 2,
+"capacity": 3,
 "colour": "coral",
 "gate": Vector2(240, 1000)
 }, {
@@ -82,7 +82,7 @@ dogs = Array[Dictionary]([{
 "colour": "sky",
 "gate": Vector2(480, 1000)
 }, {
-"capacity": 2,
+"capacity": 3,
 "colour": "sky",
 "gate": Vector2(540, 1000)
 }, {
@@ -90,7 +90,7 @@ dogs = Array[Dictionary]([{
 "colour": "lime",
 "gate": Vector2(330, 1000)
 }, {
-"capacity": 2,
+"capacity": 3,
 "colour": "lime",
 "gate": Vector2(390, 1000)
 }])
