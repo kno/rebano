@@ -236,6 +236,11 @@ the hedge (d2aaacc). validate_all all solvable; win %: 100,100,53,100,100,100,
 100,4.4,100,4.0. L8 and L10 remain the hard outliers; tuning awaits playtest
 feedback.
 
+L23 (user): 7/8 identical, 9 trivial, 10 copies 8. Redesigned: L7 vertical
+columns (42.4%), L8 horizontal rows (82.5%), L9 three intermixed columns
+(17.8%), L10 far-pen vertical-split finale (22.8%). All solvable, each with a
+distinct geometry. commits a28e088, 63cce9c, 7615a6e.
+
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
 clean clone; both fixed. Native review of the full commit hit
