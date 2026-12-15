@@ -36,3 +36,12 @@ Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-g
 - `test/` — gdUnit4 suites
 - `addons/gdUnit4/` — test framework
 - `odd/` — specs and tasks
+
+## Sim API (`sim/`)
+
+- `Sheep` (`sim/sheep.gd`): `id: int`, `colour: String`, `position: Vector2`, `velocity: Vector2`.
+- `Flock` (`sim/flock.gd`): `Flock.new(field: Rect2, seed: int)`, `add_sheep(id, colour, pos) -> Sheep`, `step(threats: Array[Vector2])`, `sheep: Array[Sheep]`.
+  - `step()` advances exactly one fixed timestep (`Flock.DT` = 1/60 s). Field and positions are in logical units.
+  - Behaviour: separation, cohesion, alignment, seeded wander, flee from every threat within `FEAR_RADIUS` (stronger when closer), speed cap, hard `MIN_DISTANCE` between sheep, sheep clamped inside the field. All tunables are constants at the top of `sim/flock.gd`.
+  - Deterministic: same seed, same sheep (same insertion order) and same threat sequence give bit-identical state. The only randomness is the flock's own `RandomNumberGenerator`.
+  - Neighbour lookup uses a uniform grid (cell = `NEIGHBOR_RADIUS`) with preallocated buffers; 200 sheep × 600 steps takes about 1.1 s headless.
