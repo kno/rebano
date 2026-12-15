@@ -191,6 +191,11 @@ gait, logo bob), shared palette constants (commit baaa638; 72 tests green).
 Deferred with reason: SVG→texture sprites (current code-drawn sprites already
 match artboard 01) and bundled rounded typeface (needs a font asset).
 
+L18 (user feedback): "el fondo siempre igual no me gusta" — per-level
+background: Palette.GROUNDS (4 subtle tones) cycled by level index +
+per-level scenery seed (commit 66e3225); level 1 vs level 4 captured and
+visibly different.
+
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
 clean clone; both fixed. Native review of the full commit hit
