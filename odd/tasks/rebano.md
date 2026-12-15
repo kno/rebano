@@ -204,6 +204,13 @@ android_debug.apk template. Signed debug APK at build/rebano-debug.apk
 (56.5 MB), export exit 0 (commits a0f8acf, 237a537). T8 playtest pending: no
 adb device connected.
 
+L20 (user, after playtesting the APK): "ya lo he instalado y hay varios
+problemas, algunos de diseño, que no se ajusta correctamente a la pantalla,
+otros de jugabilidad, no se ha terminado la partida a pesar de que los perros
+de un color con ovejas pendientes se habían acabado, porque el otros perros
+estaban en la cola, y otros de dificultad, los niveles se medio repiten. Dame
+un plan para atajar todos estos problemas de forma ordenada."
+
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
 clean clone; both fixed. Native review of the full commit hit
