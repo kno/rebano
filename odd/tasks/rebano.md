@@ -230,6 +230,12 @@ L4 100, L5 100, L6 100, L7 3.3, L8 4.4, L9 100, L10 4.0. Deviations from the
 planned bands are large (L4-L6/L9 too easy at 100%, L7/L8/L10 too hard at ~4%);
 a difficulty tuning pass is the natural follow-up. commit 9311341.
 
+L22 (user bug + fix): level 7's cap-1 red dog was blind (its gate's line of
+sight to the flock crossed the hedge), so releasing it wasted the dog. Removed
+the hedge (d2aaacc). validate_all all solvable; win %: 100,100,53,100,100,100,
+100,4.4,100,4.0. L8 and L10 remain the hard outliers; tuning awaits playtest
+feedback.
+
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
 clean clone; both fixed. Native review of the full commit hit
