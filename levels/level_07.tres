@@ -4,56 +4,57 @@
 
 [resource]
 script = ExtResource("1_xsp1e")
-title = "Pasto escondido"
-seed = 102
+title = "Rebaño entremezclado"
+seed = 44
+field = Rect2(70, 130, 580, 940)
 sheep = Array[Dictionary]([{
 "colour": "coral",
 "id": 0,
-"pos": Vector2(200, 560)
+"pos": Vector2(300, 460)
 }, {
-"colour": "coral",
+"colour": "sky",
 "id": 1,
-"pos": Vector2(234, 560)
+"pos": Vector2(334, 460)
 }, {
-"colour": "coral",
+"colour": "lime",
 "id": 2,
-"pos": Vector2(200, 594)
+"pos": Vector2(368, 460)
 }, {
 "colour": "coral",
 "id": 3,
-"pos": Vector2(234, 594)
+"pos": Vector2(402, 460)
 }, {
 "colour": "sky",
 "id": 4,
-"pos": Vector2(430, 800)
+"pos": Vector2(300, 494)
 }, {
-"colour": "sky",
+"colour": "lime",
 "id": 5,
-"pos": Vector2(464, 800)
+"pos": Vector2(334, 494)
 }, {
-"colour": "sky",
+"colour": "coral",
 "id": 6,
-"pos": Vector2(430, 834)
+"pos": Vector2(368, 494)
 }, {
 "colour": "sky",
 "id": 7,
-"pos": Vector2(464, 834)
+"pos": Vector2(402, 494)
 }, {
 "colour": "lime",
 "id": 8,
-"pos": Vector2(330, 450)
+"pos": Vector2(317, 528)
 }, {
-"colour": "lime",
+"colour": "coral",
 "id": 9,
-"pos": Vector2(364, 450)
+"pos": Vector2(351, 528)
 }, {
-"colour": "lime",
+"colour": "sky",
 "id": 10,
-"pos": Vector2(330, 484)
+"pos": Vector2(385, 528)
 }, {
 "colour": "lime",
 "id": 11,
-"pos": Vector2(364, 484)
+"pos": Vector2(334, 562)
 }])
 pens = Array[Dictionary]([{
 "capacity": 4,
@@ -71,26 +72,26 @@ pens = Array[Dictionary]([{
 dogs = Array[Dictionary]([{
 "capacity": 1,
 "colour": "coral",
-"gate": Vector2(118.3, 1070)
+"gate": Vector2(240, 1070)
 }, {
 "capacity": 3,
 "colour": "coral",
-"gate": Vector2(215, 1070)
-}, {
-"capacity": 3,
-"colour": "sky",
-"gate": Vector2(311.7, 1070)
+"gate": Vector2(360, 1070)
 }, {
 "capacity": 1,
 "colour": "sky",
-"gate": Vector2(408.3, 1070)
+"gate": Vector2(420, 1070)
 }, {
 "capacity": 3,
-"colour": "lime",
-"gate": Vector2(505, 1070)
+"colour": "sky",
+"gate": Vector2(480, 1070)
 }, {
-"capacity": 1,
+"capacity": 2,
 "colour": "lime",
-"gate": Vector2(601.7, 1070)
+"gate": Vector2(300, 1070)
+}, {
+"capacity": 2,
+"colour": "lime",
+"gate": Vector2(540, 1070)
 }])
-hedges = Array[Rect2]([Rect2(380, 730, 100, 24)])
+hedges = Array[Rect2]([Rect2(150, 700, 200, 24)])

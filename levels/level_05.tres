@@ -4,85 +4,86 @@
 
 [resource]
 script = ExtResource("1_xsp1e")
-title = "Cada perro a lo suyo"
-seed = 57
+title = "Rediles lejos"
+seed = 42
+field = Rect2(70, 130, 580, 940)
 sheep = Array[Dictionary]([{
 "colour": "coral",
 "id": 0,
-"pos": Vector2(150, 740)
+"pos": Vector2(200, 900)
 }, {
 "colour": "coral",
 "id": 1,
-"pos": Vector2(184, 740)
+"pos": Vector2(234, 900)
 }, {
 "colour": "coral",
 "id": 2,
-"pos": Vector2(150, 774)
+"pos": Vector2(200, 934)
 }, {
 "colour": "coral",
 "id": 3,
-"pos": Vector2(184, 774)
+"pos": Vector2(234, 934)
 }, {
 "colour": "sky",
 "id": 4,
-"pos": Vector2(480, 820)
+"pos": Vector2(450, 900)
 }, {
 "colour": "sky",
 "id": 5,
-"pos": Vector2(514, 820)
+"pos": Vector2(484, 900)
 }, {
 "colour": "sky",
 "id": 6,
-"pos": Vector2(480, 854)
+"pos": Vector2(450, 934)
 }, {
 "colour": "sky",
 "id": 7,
-"pos": Vector2(514, 854)
+"pos": Vector2(484, 934)
 }, {
 "colour": "lime",
 "id": 8,
-"pos": Vector2(300, 560)
+"pos": Vector2(330, 800)
 }, {
 "colour": "lime",
 "id": 9,
-"pos": Vector2(334, 560)
+"pos": Vector2(364, 800)
 }, {
 "colour": "lime",
 "id": 10,
-"pos": Vector2(368, 560)
+"pos": Vector2(330, 834)
 }])
 pens = Array[Dictionary]([{
 "capacity": 4,
 "colour": "coral",
-"position": Vector2(70, 600)
+"position": Vector2(120, 180)
 }, {
 "capacity": 4,
 "colour": "sky",
-"position": Vector2(650, 600)
+"position": Vector2(600, 180)
 }, {
 "capacity": 3,
 "colour": "lime",
-"position": Vector2(360, 130)
+"position": Vector2(360, 180)
 }])
 dogs = Array[Dictionary]([{
-"capacity": 1,
+"capacity": 2,
 "colour": "coral",
-"gate": Vector2(128, 1070)
+"gate": Vector2(200, 1070)
 }, {
-"capacity": 3,
+"capacity": 2,
 "colour": "coral",
-"gate": Vector2(244, 1070)
+"gate": Vector2(320, 1070)
 }, {
 "capacity": 2,
 "colour": "sky",
-"gate": Vector2(360, 1070)
+"gate": Vector2(420, 1070)
 }, {
 "capacity": 2,
 "colour": "sky",
-"gate": Vector2(476, 1070)
+"gate": Vector2(520, 1070)
 }, {
 "capacity": 3,
 "colour": "lime",
-"gate": Vector2(592, 1070)
+"gate": Vector2(360, 1070)
 }])
-hedges = Array[Rect2]([Rect2(200, 700, 24, 160)])
+hedges = Array[Rect2]([])

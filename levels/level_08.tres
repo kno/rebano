@@ -4,56 +4,57 @@
 
 [resource]
 script = ExtResource("1_xsp1e")
-title = "Rodear el seto"
-seed = 18
+title = "Redil tras seto"
+seed = 45
+field = Rect2(70, 130, 580, 940)
 sheep = Array[Dictionary]([{
 "colour": "coral",
 "id": 0,
-"pos": Vector2(200, 560)
+"pos": Vector2(220, 700)
 }, {
 "colour": "coral",
 "id": 1,
-"pos": Vector2(234, 560)
+"pos": Vector2(254, 700)
 }, {
 "colour": "coral",
 "id": 2,
-"pos": Vector2(200, 594)
+"pos": Vector2(220, 734)
 }, {
 "colour": "coral",
 "id": 3,
-"pos": Vector2(234, 594)
+"pos": Vector2(254, 734)
 }, {
 "colour": "sky",
 "id": 4,
-"pos": Vector2(430, 800)
+"pos": Vector2(450, 700)
 }, {
 "colour": "sky",
 "id": 5,
-"pos": Vector2(464, 800)
+"pos": Vector2(484, 700)
 }, {
 "colour": "sky",
 "id": 6,
-"pos": Vector2(430, 834)
+"pos": Vector2(450, 734)
 }, {
 "colour": "sky",
 "id": 7,
-"pos": Vector2(464, 834)
+"pos": Vector2(484, 734)
 }, {
 "colour": "lime",
 "id": 8,
-"pos": Vector2(330, 450)
+"pos": Vector2(330, 480)
 }, {
 "colour": "lime",
 "id": 9,
-"pos": Vector2(364, 450)
+"pos": Vector2(364, 480)
 }, {
 "colour": "lime",
 "id": 10,
-"pos": Vector2(330, 484)
+"pos": Vector2(330, 514)
 }, {
 "colour": "lime",
 "id": 11,
-"pos": Vector2(364, 484)
+"pos": Vector2(364, 514)
 }])
 pens = Array[Dictionary]([{
 "capacity": 4,
@@ -71,26 +72,26 @@ pens = Array[Dictionary]([{
 dogs = Array[Dictionary]([{
 "capacity": 1,
 "colour": "coral",
-"gate": Vector2(118.3, 1070)
+"gate": Vector2(240, 1070)
 }, {
 "capacity": 3,
 "colour": "coral",
-"gate": Vector2(215, 1070)
+"gate": Vector2(360, 1070)
 }, {
-"capacity": 3,
+"capacity": 2,
 "colour": "sky",
-"gate": Vector2(311.7, 1070)
+"gate": Vector2(440, 1070)
 }, {
-"capacity": 1,
+"capacity": 2,
 "colour": "sky",
-"gate": Vector2(408.3, 1070)
+"gate": Vector2(540, 1070)
 }, {
 "capacity": 2,
 "colour": "lime",
-"gate": Vector2(505, 1070)
+"gate": Vector2(300, 1070)
 }, {
 "capacity": 2,
 "colour": "lime",
-"gate": Vector2(601.7, 1070)
+"gate": Vector2(400, 1070)
 }])
-hedges = Array[Rect2]([Rect2(380, 730, 100, 24)])
+hedges = Array[Rect2]([Rect2(280, 240, 160, 24)])
