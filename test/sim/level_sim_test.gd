@@ -96,10 +96,11 @@ func test_rejected_moves_leave_snapshot_unchanged() -> void:
 	# A dog still active.
 	assert_bool(sim.act(0)["accepted"]).is_true()
 	sim.tick()
-	var mid := sim.snapshot()
-	var r2 := sim.act(1)
-	assert_bool(r2["accepted"]).is_false()
-	assert_that(sim.snapshot()).is_equal(mid)
+	# Dog already queued.
+	assert_bool(sim.act(1)["accepted"]).is_true()
+	var queued := sim.snapshot()
+	assert_bool(sim.act(1)["accepted"]).is_false()
+	assert_that(sim.snapshot()).is_equal(queued)
 	# Dog already used.
 	sim.run_to_rest()
 	var rest := sim.snapshot()
@@ -196,3 +197,105 @@ func test_default_outing_terminates_within_cap() -> void:
 		sim.tick()
 		n += 1
 	assert_int(n).is_less_equal(LevelSim.DRIVE_MAX_STEPS + LevelSim.LEAVE_MAX_STEPS + 1)
+
+# ---- Queue: one dog out at a time, the rest wait in tap order ----
+
+func _queue_def() -> Dictionary:
+	var def := _mixed_def(2)
+	def["dogs"].append(Dog.new("blue", 2, Vector2(100, 1280)))
+	def["dogs"].append(Dog.new("red", 1, Vector2(620, 1280)))
+	return def
+
+func _types(events: Array) -> Array:
+	return events.map(func(e): return e["type"])
+
+func test_act_while_a_dog_is_out_queues_it_with_its_position() -> void:
+	var sim := LevelSim.new(_queue_def())
+	assert_bool(sim.act(0)["accepted"]).is_true()
+	sim.tick()
+	var r2 := sim.act(2)
+	assert_bool(r2["accepted"]).is_true()
+	assert_array(_types(r2["events"])).is_equal(["dog_queued"])
+	assert_int(r2["events"][0]["dog"]).is_equal(2)
+	assert_int(r2["events"][0]["position"]).is_equal(1)
+	var r3 := sim.act(1)
+	assert_int(r3["events"][0]["position"]).is_equal(2)
+	assert_array(sim.snapshot()["queue"]).is_equal([2, 1])
+	assert_str(sim.status()).is_equal(LevelSim.PLAYING)
+
+func test_queue_rejections_leave_snapshot_unchanged() -> void:
+	var sim := LevelSim.new(_queue_def())
+	sim.act(0)
+	sim.tick()
+	sim.act(2)
+	var before := sim.snapshot()
+	var queued := sim.act(2)
+	assert_bool(queued["accepted"]).is_false()
+	assert_str(queued["reason"]).is_equal("dog_queued")
+	assert_that(sim.snapshot()).is_equal(before)
+	var active := sim.act(0)
+	assert_bool(active["accepted"]).is_false()
+	assert_str(active["reason"]).is_equal("dog_used")
+	assert_that(sim.snapshot()).is_equal(before)
+	sim.run_to_rest()
+	var rest := sim.snapshot()
+	var used := sim.act(2)
+	assert_str(used["reason"]).is_equal("dog_used")
+	assert_that(sim.snapshot()).is_equal(rest)
+
+func test_queued_dogs_are_released_automatically_in_tap_order() -> void:
+	var sim := LevelSim.new(_queue_def())
+	var events: Array = sim.act(1)["events"].duplicate()
+	events.append_array(sim.act(2)["events"])
+	events.append_array(sim.act(0)["events"])
+	events.append_array(sim.run_to_rest())
+	var released := events.filter(func(e): return e["type"] == "dog_released").map(func(e): return e["dog"])
+	assert_array(released).is_equal([1, 2, 0])
+	assert_array(sim.snapshot()["queue"]).is_empty()
+	assert_int(sim.snapshot()["active"]).is_equal(-1)
+
+func test_queued_dog_picks_its_sheep_at_release_time() -> void:
+	var sim := LevelSim.new(_queue_def())
+	sim.act(0)             # red dog, takes 2 of 3 red sheep
+	sim.act(2)             # red dog capacity 1, queued
+	var events := sim.run_to_rest()
+	var released := events.filter(func(e): return e["type"] == "dog_released")
+	assert_array(released[0]["targets"]).is_equal([3])
+	assert_array(_penned_ids(events)).contains_exactly_in_any_order([1, 2, 3])
+
+func test_preview_of_a_queued_dog_shows_what_it_would_take_now() -> void:
+	var sim := LevelSim.new(_queue_def())
+	sim.act(0)
+	sim.act(2)
+	var snap := sim.snapshot()
+	assert_array(sim.preview(2)).is_equal([1])
+	assert_that(sim.snapshot()).is_equal(snap)
+
+func test_status_stays_playing_while_the_queue_is_not_empty() -> void:
+	var sim := LevelSim.new(_queue_def())
+	sim.act(0)
+	sim.act(1)
+	while sim.snapshot()["active"] == 0:
+		assert_str(sim.status()).is_equal(LevelSim.PLAYING)
+		sim.tick()
+	assert_int(sim.snapshot()["active"]).is_equal(1)
+
+func test_queued_run_equals_the_same_order_played_one_by_one() -> void:
+	var queued := LevelSim.new(_queue_def())
+	for i in [1, 0, 2]:
+		queued.act(i)
+	queued.run_to_rest()
+	var serial := LevelSim.new(_queue_def())
+	for i in [1, 0, 2]:
+		serial.act(i)
+		serial.run_to_rest()
+	assert_that(queued.snapshot()).is_equal(serial.snapshot())
+
+func test_outing_is_a_few_seconds_at_60_fps() -> void:
+	var sim := LevelSim.new(_mixed_def(3))
+	sim.act(0)
+	var n := 0
+	while sim.snapshot()["active"] >= 0 and n < 10000:
+		sim.tick()
+		n += 1
+	assert_int(n).is_less_equal(60 * 6)

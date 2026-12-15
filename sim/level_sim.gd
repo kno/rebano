@@ -3,17 +3,19 @@ extends RefCounted
 ## One level: a Flock plus a bench of dogs and one pen per colour. Plain data + fixed steps, no nodes.
 ## Level definition (Dictionary): {field: Rect2, seed: int, sheep: [{id, colour, pos}], pens: [Pen], dogs: [Dog]}.
 ## The dog bench order is the definition order; a move is the bench index to release.
-## Events are Dictionaries with a "type": dog_released, sheep_penned, dog_left, won, lost.
+## One dog is out at a time; acting on another dog meanwhile queues it (released in tap order when the active one leaves).
+## Events are Dictionaries with a "type": dog_queued, dog_released, sheep_penned, dog_left, won, lost.
 
 const PLAYING := "playing"
 const WON := "won"
 const LOST := "lost"
 
-const DOG_SPEED := 240.0            # logical units per second (sheep cap at Flock.MAX_SPEED)
+const SUBSTEPS := 8                 # Flock/dog sub-steps per tick(): sim time runs this much faster than real time
+const DOG_SPEED := 360.0            # logical units per second of sim time, per sub-step (sheep cap at Flock.MAX_SPEED)
 const DRIVE_OFFSET := 50.0          # the dog stands this far behind its sheep, on the far side from the pen
 const PEN_RADIUS := 50.0            # a targeted sheep this close to its pen's opening is penned
-const DRIVE_MAX_STEPS := 2400       # hard cap on the driving part of an outing
-const LEAVE_MAX_STEPS := 600        # hard cap on the walk back to the gate
+const DRIVE_MAX_STEPS := 300        # hard cap (ticks) on the driving part of an outing (5 s at 60 fps)
+const LEAVE_MAX_STEPS := 75         # hard cap (ticks) on the walk back to the gate
 
 enum Phase { DRIVE, LEAVE }
 
@@ -27,6 +29,7 @@ var _penned: Dictionary = {}             # colour -> count
 var _total: int
 var _penned_total := 0
 var _ticks := 0
+var _queue: Array[int] = []              # bench indices waiting for the field, in tap order
 var _active := -1                        # bench index of the dog out on the field, or -1
 var _dog_pos := Vector2.ZERO
 var _phase := Phase.DRIVE
@@ -45,57 +48,77 @@ func _init(def: Dictionary) -> void:
 		bench.append(d)
 		_used.append(false)
 
-# Release the dog at bench index. Rejected moves change nothing.
+# Release the dog at bench index, or queue it if a dog is out. Rejected moves change nothing.
 func act(bench_index: int) -> Dictionary:
 	var reason := ""
 	if bench_index < 0 or bench_index >= bench.size():
 		reason = "bad_index"
 	elif status() != PLAYING:
 		reason = "not_playing"
-	elif _active >= 0:
-		reason = "dog_active"
 	elif _used[bench_index]:
 		reason = "dog_used"
+	elif bench_index in _queue:
+		reason = "dog_queued"
 	if reason != "":
 		return {"accepted": false, "events": [] as Array[Dictionary], "reason": reason}
+	var events: Array[Dictionary] = []
+	if _active >= 0:
+		_queue.append(bench_index)
+		events.append({"type": "dog_queued", "dog": bench_index, "position": _queue.size()})
+	else:
+		_release(bench_index, events)
+	return {"accepted": true, "events": events, "reason": ""}
+
+func _release(bench_index: int, events: Array[Dictionary]) -> void:
 	_targets = _pick(bench_index)
 	_used[bench_index] = true
 	_active = bench_index
 	_dog_pos = bench[bench_index].gate
 	_phase = Phase.DRIVE
 	_outing_steps = 0
-	var events: Array[Dictionary] = [{"type": "dog_released", "dog": bench_index, "targets": _targets.duplicate()}]
-	return {"accepted": true, "events": events, "reason": ""}
+	events.append({"type": "dog_released", "dog": bench_index, "targets": _targets.duplicate()})
 
-# Advance one fixed step. The sheep always move; the active dog (if any) is a threat to all of them.
+# Advance one tick = SUBSTEPS fixed steps. The sheep always move; the active dog (if any) is a threat to all of them.
 func tick() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	_ticks += 1
-	var threats: Array[Vector2] = []
 	if _active >= 0:
 		_outing_steps += 1
 		if _phase == Phase.DRIVE and (_targets.is_empty() or _outing_steps > drive_step_limit):
 			_phase = Phase.LEAVE
 			_outing_steps = 0
-		if _phase == Phase.DRIVE:
-			_move_dog_toward(_drive_point())
-		else:
-			_move_dog_toward(bench[_active].gate)
-		threats.append(_dog_pos)
-	flock.step(threats)
-	if _active >= 0:
-		if _phase == Phase.DRIVE:
-			_pen_arrivals(events)
-		elif _dog_pos == bench[_active].gate or _outing_steps >= LEAVE_MAX_STEPS:
-			events.append({"type": "dog_left", "dog": _active})
-			_active = -1
-			_targets.clear()
-			if status() == LOST:
-				events.append({"type": "lost"})
+	for _k in SUBSTEPS:
+		var threats: Array[Vector2] = []
+		if _active >= 0:
+			if _phase == Phase.DRIVE:
+				if not _targets.is_empty():
+					_move_dog_toward(_drive_point())
+			else:
+				_move_dog_toward(bench[_active].gate)
+			threats.append(_dog_pos)
+		flock.step(threats)
+		if _active >= 0:
+			if _phase == Phase.DRIVE:
+				_pen_arrivals(events)
+			elif _dog_pos == bench[_active].gate or _outing_steps >= LEAVE_MAX_STEPS:
+				_finish_outing(events)
+				break
 	return events
 
+# The dog leaves; the next queued dog (if the level goes on) is released in the same tick.
+func _finish_outing(events: Array[Dictionary]) -> void:
+	events.append({"type": "dog_left", "dog": _active})
+	_active = -1
+	_targets.clear()
+	if flock.sheep.is_empty():
+		_queue.clear()
+	elif not _queue.is_empty():
+		_release(_queue.pop_front(), events)
+	if status() == LOST:
+		events.append({"type": "lost"})
+
 # Ticks until no dog is out (bounded); returns all events.
-func run_to_rest(max_ticks := DRIVE_MAX_STEPS + LEAVE_MAX_STEPS + 2) -> Array[Dictionary]:
+func run_to_rest(max_ticks := 8 * (DRIVE_MAX_STEPS + LEAVE_MAX_STEPS + 2)) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	var n := 0
 	while _active >= 0 and n < max_ticks:
@@ -106,7 +129,7 @@ func run_to_rest(max_ticks := DRIVE_MAX_STEPS + LEAVE_MAX_STEPS + 2) -> Array[Di
 func status() -> String:
 	if flock.sheep.is_empty():
 		return WON
-	if _active >= 0:
+	if _active >= 0 or not _queue.is_empty():
 		return PLAYING
 	for i in bench.size():
 		if not _used[i] and _can_ever_take(i):
@@ -116,9 +139,9 @@ func status() -> String:
 func progress() -> float:
 	return 1.0 if _total == 0 else float(_penned_total) / float(_total)
 
-# The sheep ids (nearest first) that this dog would take if released now. Pure.
+# The sheep ids (nearest first) that this dog would take if released now (also for a queued dog). Pure.
 func preview(bench_index: int) -> Array[int]:
-	if bench_index < 0 or bench_index >= bench.size() or _used[bench_index] or _active >= 0 or status() != PLAYING:
+	if bench_index < 0 or bench_index >= bench.size() or _used[bench_index] or status() != PLAYING:
 		return [] as Array[int]
 	return _pick(bench_index)
 
@@ -128,7 +151,7 @@ func snapshot() -> Dictionary:
 	for s in flock.sheep:
 		rows.append([s.id, s.colour, s.position, s.velocity])
 	return {
-		"ticks": _ticks, "status": status(), "active": _active, "used": _used.duplicate(),
+		"ticks": _ticks, "status": status(), "active": _active, "queue": _queue.duplicate(), "used": _used.duplicate(),
 		"penned": _penned.duplicate(), "penned_total": _penned_total, "sheep": rows,
 		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps,
 		"targets": _targets.duplicate(), "rng": flock.rng.state,

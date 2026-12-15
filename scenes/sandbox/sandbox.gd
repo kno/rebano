@@ -100,7 +100,8 @@ func _build_free() -> void:
 		var p := c + Vector2(r.randf_range(-70, 70), r.randf_range(-70, 70))
 		flock.add_sheep(i, names[r.randi() % names.size()], p)
 
-func _build_level() -> void:
+# Definición del nivel (estática: la usa también tools/measure_pace.gd).
+static func level_def() -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = SEED
 	var names := COLOURS.keys()
@@ -119,10 +120,11 @@ func _build_level() -> void:
 		Dog.new("coral", 3, Vector2(550, 1100)),
 		Dog.new("lime", 3, Vector2(650, 1100)),
 	]
-	level = LevelSim.new({"field": LEVEL_FIELD, "seed": SEED, "sheep": sheep, "pens": pens, "dogs": dogs})
+	return {"field": LEVEL_FIELD, "seed": SEED, "sheep": sheep, "pens": pens, "dogs": dogs}
+
+func _build_level() -> void:
+	level = LevelSim.new(level_def())
 	flock = level.flock
-	if demo:
-		level.drive_step_limit = 110   # solo demo: el perro 0 termina pronto y se ve la vista previa del perro 1
 
 func _dog_at(p: Vector2) -> int:
 	for i in level.bench.size():
@@ -158,12 +160,13 @@ func _physics_process(delta: float) -> void:
 	frame += 1
 	t += delta
 	if demo and level_mode:
-		if frame == 30:
+		if frame == 20:
 			tapped = true
 			level.act(0)
-		if frame >= 200 and press_dog < 0 and level.status() == LevelSim.PLAYING and level.snapshot()["active"] < 0:
-			press_dog = 1
-			hold = HOLD_TIME
+		elif frame == 30:
+			level.act(2)    # el perro 0 sigue fuera: se encola (1º)
+		elif frame == 40:
+			level.act(4)    # 2º en la cola
 	if level_mode:
 		if press_dog >= 0:
 			hold += delta
@@ -375,12 +378,20 @@ func _draw_level(font: Font) -> void:
 		_xf_off()
 		if not used and not tapped and level.status() == LevelSim.PLAYING:
 			draw_arc(c + Vector2(0, 8), 46.0 + pulse * 8.0, 0.0, TAU, 32, Color(1, 1, 1, 0.9 - pulse * 0.5), 4.0)
+		var qpos: int = snap["queue"].find(i)
+		if qpos >= 0:
+			draw_arc(c + Vector2(0, 8), 50.0, 0.0, TAU, 32, Color(1, 0.95, 0.4, 0.55 + 0.35 * pulse), 4.0)
 		var sit := 0.0 if not used else 4.0
 		_draw_dog(c + Vector2(0, 2 + sit), 1.0, 0.95, col, used)
 		var bc := c + Vector2(30, -34)
 		draw_circle(bc, 15.0, Color(0.1, 0.1, 0.1) if not used else Color(0.45, 0.45, 0.45))
 		draw_circle(bc, 12.5, Color.WHITE)
 		draw_string(font, bc + Vector2(-15, 8), str(d.capacity), HORIZONTAL_ALIGNMENT_CENTER, 30, 22, Color(0.1, 0.1, 0.1))
+		if qpos >= 0:
+			var qb := c + Vector2(-30, -34)
+			draw_circle(qb, 18.0, Color(0.1, 0.1, 0.1))
+			draw_circle(qb, 15.5, Color(1, 0.92, 0.35))
+			draw_string(font, qb + Vector2(-18, 7), "%dº" % (qpos + 1), HORIZONTAL_ALIGNMENT_CENTER, 36, 20, Color(0.1, 0.1, 0.1))
 	if not tapped and level.status() == LevelSim.PLAYING:
 		draw_string(font, Vector2(0, 1120), "¡Toca un perro!", HORIZONTAL_ALIGNMENT_CENTER, 720, 28, Color(0.1, 0.25, 0.1, 0.6 + 0.4 * pulse))
 	var total := 18

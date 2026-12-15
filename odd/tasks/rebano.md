@@ -27,6 +27,11 @@ S4 — Core rules (accepted plan):
 - Pen: one per colour on the field edge, with a capacity.
 - Turn: tap a dog; it herds to its pen the sheep of its colour it can see,
   nearest first, up to its capacity, then leaves. Other sheep flee from it.
+- One dog on the field at a time, with a queue (user choice: "Uno a la vez +
+  cola (recomendado)"): tapping a dog while another is out queues it; it is
+  released automatically, in tap order, as soon as the previous dog leaves.
+- Pace: the user said "las animaciones son muy lentas"; a typical dog outing
+  must take about 3-4 s of real time (was up to ~40 s).
 - Win: the field is empty. Lose: no dogs left and sheep remain.
 - Long-press on a dog previews its sight area and which sheep it would take.
 
@@ -61,6 +66,8 @@ losses feel fair.
 - T3 — S4,S5 — dog herding, pens, capacity, line of sight, level sim (act →
   events; playing/won/lost) + tests. commit: c39bfe9 (24 tests green; native
   review not due: medium, under budget)
+- T3b — S4 — faster pace (outing ~3-4 s) + dog queue in LevelSim + sandbox
+  shows queued dogs. commit: —
 - T4 — S6 — headless validator over all dog orders + tests. commit: —
 - T5 — S4,S7 — greybox field scene, dog bench tap, long-press preview.
   commit: —
@@ -96,6 +103,12 @@ L8 (user, after playing the sandbox 9249c04): "no se cual es el objetivo del
 juego, no veo al perro y las imágenes que representan las ovejas son
 círculos..." — sandbox gets a goal banner, visible dog sprites (bench +
 field), sheep-shaped sheep and fenced pens, verified via --write-movie frames.
+
+L9 (user): "cual es la dificultad del juego?" — answered: almost none by
+design yet (all sheep visible, order barely matters); user: "vale,
+trataremos la dificultad más adelante, de momento, veo que las animaciones
+son muy lentas. Además, tengo la duda de si debemos permitir o no lanzar más
+de un perro a la vez". Decision: "Uno a la vez + cola (recomendado)".
 
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
