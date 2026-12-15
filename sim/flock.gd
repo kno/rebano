@@ -19,6 +19,7 @@ const FLEE_ACCEL := 1200.0           # at distance 0; falls off linearly to 0 at
 const RELAX_ITERATIONS := 3          # hard overlap-resolution passes per step
 
 var field: Rect2
+var hedges: Array[Rect2] = []   # static solid obstacles (axis-aligned, inside the field); sheep never end a step in one
 var sheep: Array[Sheep] = []
 var rng := RandomNumberGenerator.new()
 
@@ -29,8 +30,9 @@ var _cell_start := PackedInt32Array()   # per cell: start offset into _order (si
 var _order := PackedInt32Array()        # sheep indices grouped by cell, ascending within a cell
 var _accel := PackedVector2Array()      # per sheep scratch
 
-func _init(p_field: Rect2, p_seed: int) -> void:
+func _init(p_field: Rect2, p_seed: int, p_hedges: Array[Rect2] = []) -> void:
 	field = p_field
+	hedges = p_hedges
 	rng.seed = p_seed
 	_cols = maxi(1, ceili(field.size.x / NEIGHBOR_RADIUS))
 	_rows = maxi(1, ceili(field.size.y / NEIGHBOR_RADIUS))
@@ -58,6 +60,7 @@ func step(threats: Array[Vector2]) -> void:
 	for _k in RELAX_ITERATIONS:
 		_relax()
 	for s in sheep:
+		_push_out_of_hedges(s)
 		_clamp_to_field(s)
 
 func _cell_index(p: Vector2) -> int:
@@ -157,6 +160,61 @@ func _clamp_to_field(s: Sheep) -> void:
 	if s.position.y < lo.y or s.position.y > hi.y:
 		s.position.y = clampf(s.position.y, lo.y, hi.y)
 		s.velocity.y = 0.0
+
+# Hedges are solid: a sheep strictly inside one is moved to the nearest edge and loses the velocity going into it.
+func _push_out_of_hedges(s: Sheep) -> void:
+	var moved := push_out(s.position, hedges)
+	if moved != s.position:
+		var n := (moved - s.position).normalized()
+		s.position = moved
+		var into := s.velocity.dot(n)
+		if into < 0.0:
+			s.velocity -= n * into
+
+# `p` moved to the nearest edge of every hedge that strictly contains it (p unchanged if it is in none).
+static func push_out(p: Vector2, hs: Array[Rect2]) -> Vector2:
+	for h in hs:
+		if p.x > h.position.x and p.x < h.end.x and p.y > h.position.y and p.y < h.end.y:
+			var dl := p.x - h.position.x
+			var dr := h.end.x - p.x
+			var dt := p.y - h.position.y
+			var db := h.end.y - p.y
+			var m := minf(minf(dl, dr), minf(dt, db))
+			if m == dl:
+				p.x = h.position.x
+			elif m == dr:
+				p.x = h.end.x
+			elif m == dt:
+				p.y = h.position.y
+			else:
+				p.y = h.end.y
+	return p
+
+# True if the closed segment a-b touches any hedge (Liang-Barsky slab clip).
+static func segment_blocked(a: Vector2, b: Vector2, hs: Array[Rect2]) -> bool:
+	for h in hs:
+		var t0 := 0.0
+		var t1 := 1.0
+		var hit := true
+		for axis in 2:
+			var d := b[axis] - a[axis]
+			var lo := h.position[axis] - a[axis]
+			var hi := h.end[axis] - a[axis]
+			if absf(d) < 0.000001:
+				if lo > 0.0 or hi < 0.0:
+					hit = false
+					break
+			else:
+				var ta := lo / d
+				var tb := hi / d
+				t0 = maxf(t0, minf(ta, tb))
+				t1 = minf(t1, maxf(ta, tb))
+				if t0 > t1:
+					hit = false
+					break
+		if hit:
+			return true
+	return false
 
 # Removes the sheep with this id from the field (e.g. when penned). Order of the rest is kept.
 func remove_sheep(id: int) -> void:

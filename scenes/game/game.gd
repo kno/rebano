@@ -18,6 +18,10 @@ var _held := -1
 func _ready() -> void:
 	Engine.physics_ticks_per_second = 60
 	_demo = "--demo" in OS.get_cmdline_user_args()
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--level")
+	if at >= 0 and at + 1 < args.size():
+		level_path = args[at + 1]
 	def = load(level_path) as LevelDef
 	bench.tapped.connect(_on_tapped)
 	bench.hold_started.connect(func(i: int): _held = i)

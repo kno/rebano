@@ -3,6 +3,7 @@ extends Resource
 ## A level as plain data (saved as levels/*.tres). `to_sim_def()` builds the Dictionary LevelSim takes.
 ## sheep: [{id: int, colour: String, pos: Vector2}], pens: [{colour, capacity: int, position: Vector2}],
 ## dogs: [{colour, capacity: int, gate: Vector2}] (bench order = array order).
+## hedges: axis-aligned Rect2 in field coordinates, inside the field: block a dog's sight and are solid (none by default).
 
 @export var title := ""
 @export var field := Rect2(70, 130, 580, 940)
@@ -10,6 +11,7 @@ extends Resource
 @export var sheep: Array[Dictionary] = []
 @export var pens: Array[Dictionary] = []
 @export var dogs: Array[Dictionary] = []
+@export var hedges: Array[Rect2] = []
 
 func to_sim_def() -> Dictionary:
 	var sim_pens: Array[Pen] = []
@@ -18,4 +20,4 @@ func to_sim_def() -> Dictionary:
 	var sim_dogs: Array[Dog] = []
 	for d in dogs:
 		sim_dogs.append(Dog.new(d["colour"], d["capacity"], d["gate"]))
-	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs}
+	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs, "hedges": hedges.duplicate()}

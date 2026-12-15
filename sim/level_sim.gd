@@ -1,7 +1,8 @@
 class_name LevelSim
 extends RefCounted
 ## One level: a Flock plus a bench of dogs and one pen per colour. Plain data + fixed steps, no nodes.
-## Level definition (Dictionary): {field: Rect2, seed: int, sheep: [{id, colour, pos}], pens: [Pen], dogs: [Dog]}.
+## Level definition (Dictionary): {field: Rect2, seed: int, sheep: [{id, colour, pos}], pens: [Pen], dogs: [Dog],
+## hedges: [Rect2] (optional, default none)}. Hedges are static: they block a dog's sight and are solid for sheep and dog.
 ## The dog bench order is the definition order; a move is the bench index to release.
 ## One dog is out at a time; acting on another dog meanwhile queues it (released in tap order when the active one leaves).
 ## Events are Dictionaries with a "type": dog_queued, dog_released, sheep_penned, dog_left, won, lost.
@@ -16,6 +17,7 @@ const DRIVE_OFFSET := 50.0          # the dog stands this far behind its sheep, 
 const PEN_RADIUS := 50.0            # a targeted sheep this close to its pen's opening is penned
 const DRIVE_MAX_STEPS := 300        # hard cap (ticks) on the driving part of an outing (5 s at 60 fps)
 const LEAVE_MAX_STEPS := 75         # hard cap (ticks) on the walk back to the gate
+const HEDGE_MARGIN := 6.0           # the dog rounds a hedge this far outside its corners
 
 enum Phase { DRIVE, LEAVE }
 
@@ -25,6 +27,7 @@ var pens: Dictionary = {}                # colour -> Pen
 var drive_step_limit := DRIVE_MAX_STEPS  # per-instance so tests can shorten it
 
 var _seed: int
+var _hedges: Array[Rect2] = []
 var _used: Array[bool] = []
 var _penned: Dictionary = {}             # colour -> count
 var _total: int
@@ -39,7 +42,9 @@ var _targets: Array[int] = []            # sheep ids still to pen on this outing
 
 func _init(def: Dictionary) -> void:
 	_seed = def["seed"]
-	flock = Flock.new(def["field"], _seed)
+	for h in def.get("hedges", []):
+		_hedges.append(h)
+	flock = Flock.new(def["field"], _seed, _hedges)
 	for s in def["sheep"]:
 		flock.add_sheep(s["id"], s["colour"], s["pos"])
 	_total = flock.sheep.size()
@@ -160,7 +165,7 @@ func duplicate_state() -> Dictionary:
 	}
 
 func restore(state: Dictionary) -> void:
-	flock = Flock.new(flock.field, _seed)
+	flock = Flock.new(flock.field, _seed, _hedges)
 	for r in state["sheep"]:
 		flock.add_sheep(r[0], r[1], r[2]).velocity = r[3]
 	flock.rng.state = state["rng"]
@@ -187,9 +192,9 @@ func snapshot() -> Dictionary:
 		"targets": _targets.duplicate(), "rng": flock.rng.state,
 	}
 
-# Line-of-sight hook: no obstacles exist yet, so everything is visible.
-func _sees(_from: Vector2, _s: Sheep) -> bool:
-	return true
+# Sight: the segment from the gate to the sheep's centre (the sheep's size is ignored) must not touch a hedge.
+func _sees(from: Vector2, s: Sheep) -> bool:
+	return not Flock.segment_blocked(from, s.position, _hedges)
 
 func _room(colour: String) -> int:
 	return pens[colour].capacity - _penned[colour] if pens.has(colour) else 0
@@ -235,8 +240,32 @@ func _drive_point() -> Vector2:
 	var dir := away.normalized() if away.length_squared() > 0.0001 else Vector2.RIGHT
 	return lead.position + dir * DRIVE_OFFSET
 
+# The dog walks straight to `point`; if a hedge is in the way it heads for the best visible corner of the hedge
+# (grown by HEDGE_MARGIN), then re-plans from there. It is never left inside a hedge. The drive cap ends stuck outings.
 func _move_dog_toward(point: Vector2) -> void:
-	_dog_pos = _dog_pos.move_toward(point, DOG_SPEED * Flock.DT)
+	var goal := Flock.push_out(point, _grown_hedges())
+	if Flock.segment_blocked(_dog_pos, goal, _hedges):
+		var best := goal
+		var best_cost := INF
+		for h in _hedges:
+			for corner in _corners(h.grow(HEDGE_MARGIN)):
+				if corner.distance_to(_dog_pos) < 2.0 or Flock.segment_blocked(_dog_pos, corner, _hedges):
+					continue
+				var cost := _dog_pos.distance_to(corner) + corner.distance_to(goal)
+				if cost < best_cost:
+					best_cost = cost
+					best = corner
+		goal = best
+	_dog_pos = Flock.push_out(_dog_pos.move_toward(goal, DOG_SPEED * Flock.DT), _hedges)
+
+func _grown_hedges() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for h in _hedges:
+		out.append(h.grow(HEDGE_MARGIN))
+	return out
+
+func _corners(r: Rect2) -> Array[Vector2]:
+	return [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
 
 func _pen_arrivals(events: Array[Dictionary]) -> void:
 	var colour := bench[_active].colour

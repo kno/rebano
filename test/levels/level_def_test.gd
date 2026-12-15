@@ -77,3 +77,12 @@ func test_level_01_is_playable_with_a_scripted_release_order() -> void:
 	assert_str(sim.status()).is_not_equal(LevelSim.PLAYING)
 	assert_int(events.filter(func(e): return e["type"] == "dog_left").size()).is_greater(0)
 	assert_int(events.filter(func(e): return e["type"] == "sheep_penned").size()).is_greater(0)
+
+func test_hedges_round_trip_into_the_sim_and_default_to_none() -> void:
+	var d := _def()
+	assert_array(d.hedges).is_empty()
+	assert_array(d.to_sim_def()["hedges"]).is_empty()
+	d.hedges = [Rect2(200, 500, 80, 30), Rect2(300, 700, 40, 90)] as Array[Rect2]
+	var sim := LevelSim.new(d.to_sim_def())
+	assert_array(d.to_sim_def()["hedges"]).contains_exactly([Rect2(200, 500, 80, 30), Rect2(300, 700, 40, 90)])
+	assert_array(sim.flock.hedges).contains_exactly([Rect2(200, 500, 80, 30), Rect2(300, 700, 40, 90)])

@@ -43,6 +43,8 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	for colour in sim.pens:
 		_draw_pen(colour, sim.pens[colour], font)
+	for h in sim.flock.hedges:
+		_draw_hedge(h)
 	_draw_sheep()
 	_draw_active_dog()
 	for id in preview_ids:
@@ -104,6 +106,28 @@ func _draw_sheep() -> void:
 		draw_circle(Vector2(-3, -3), 4.5, col.lightened(0.35))
 		draw_circle(Vector2(3, 4), 3.0, col.lightened(0.2))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+# Dark-green hedge: a row of overlapping round bushes along the rectangle (outline, body, highlight).
+func _draw_hedge(h: Rect2) -> void:
+	var r := minf(minf(h.size.x, h.size.y) * 0.5, 22.0)
+	var along_x := h.size.x >= h.size.y
+	var length := h.size.x if along_x else h.size.y
+	var n := maxi(2, int(length / (r * 1.1)))
+	var shades := [Color(0.11, 0.33, 0.14), Color(0.15, 0.42, 0.18), Color(0.2, 0.5, 0.22)]
+	draw_rect(h.grow(-r * 0.4), shades[0])
+	for pass_i in 3:
+		for k in n:
+			var f := (float(k) + 0.5) / n
+			var c := Vector2(h.position.x + r + (h.size.x - 2.0 * r) * f, h.get_center().y) if along_x \
+				else Vector2(h.get_center().x, h.position.y + r + (h.size.y - 2.0 * r) * f)
+			var wob := 1.0 + 0.12 * sin(float(k) * 2.3)
+			var rr := r * wob
+			if pass_i == 0:
+				draw_circle(c, rr + 2.5, Palette.OUTLINE)
+			elif pass_i == 1:
+				draw_circle(c, rr, shades[1])
+			else:
+				draw_circle(c + Vector2(-rr * 0.25, -rr * 0.3), rr * 0.5, shades[2])
 
 func _draw_fence(a: Vector2, b: Vector2, col: Color) -> void:
 	var wood := col.darkened(0.45)

@@ -30,6 +30,12 @@ S4 — Core rules (accepted plan):
 - One dog on the field at a time, with a queue (user choice: "Uno a la vez +
   cola (recomendado)"): tapping a dog while another is out queues it; it is
   released automatically, in tap order, as soon as the previous dog leaves.
+- Hedges (user choice "Setos que tapan la vista (recomendado)"): a dog takes
+  only the sheep of its colour it can see from its gate at release time;
+  hedges block that sight and are solid for sheep and dogs.
+- Tight capacities (user choice "Perros y rediles justos"): levels are
+  designed with no spare capacity — per colour, total dog capacity equals its
+  sheep, and some pens hold less than a dog can drive.
 - Pace: the user said "las animaciones son muy lentas"; a typical dog outing
   must take about 3-4 s of real time (was up to ~40 s).
 - Win: the field is empty. Lose: no dogs left and sheep remain.
@@ -70,7 +76,11 @@ losses feel fair.
   shows queued dogs. commit: bfbd2ed (32 tests green; avg outing 171 ticks =
   2.8 s, worst 5.2 s; 8 flock sub-steps per tick; sandbox orders: 1 of 4 won,
   the capacity-6 dog often pens only 5; native review not due)
-- T4 — S6 — headless validator over all dog orders + tests. commit: —
+- T4b — S4 — hedges: LevelDef data, sight from the gate, solid for sheep
+  and dogs, drawn on the field, preview honours them. commit: —
+- T4 — S6 — headless validator over all dog orders + tests. commit: 3208fb6
+  (46 tests green; level_01: 112/120 orders win (93.3%), seeds 1-5 win
+  112..120, 13 orders (10.8%) flip with flock noise; ~14 s per seed)
 - T5 — S4,S7 — greybox field scene, dog bench tap, long-press preview.
   commit: 1939125 (game scene from LevelDef, level_01.tres; 38 tests green;
   main.tscn instances game.tscn; native review not due). test.sh follow-up:
@@ -115,6 +125,11 @@ son muy lentas. Además, tengo la duda de si debemos permitir o no lanzar más
 de un perro a la vez". Decision: "Uno a la vez + cola (recomendado)".
 
 L10 (user): "vamos con t4" — resume difficulty work with the validator.
+
+L11 (evidence + decision): validator on level_01 = 93.3% of orders win,
+10.8% flip with flock noise → the level is trivial. Asked what to add; user
+selected "Setos que tapan la vista (recomendado)" and "Perros y rediles
+justos" (not "Menos azar al encerrar").
 
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
