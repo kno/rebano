@@ -83,8 +83,9 @@ losses feel fair.
   the capacity-6 dog often pens only 5; native review not due)
 - T9 — S9 — screens: start, level select (completed/available/locked),
   saved progress in user://, back buttons on game and end overlays.
-  Handoff of design/rebano-pantallas/01-granja-ilustrada.html (worker
-  in_progress). commit: —
+  Handoff of design/rebano-pantallas/01-granja-ilustrada.html (implemented
+  inline after the worker wrote nothing). commit: 235dfc3 (72 tests green;
+  start + level-select captured and matched against the artboard)
 - T10 — S9 — art pass: SVG sprites (sheep walk, dog run), scenery,
   juice, single palette + one rounded typeface. commit: —
 - T6c — S4 — early loss when a colour has no dog left (Log L13).
@@ -173,6 +174,13 @@ L13 (user rule): "la partida debe darse por perdida antes de tiempo: si
 quedan ovejas de un color fuera del redil y no quedan perros de ese color,
 se ha perdido la partida" — early loss per colour (commit 4289535); 66 tests
 green; all 10 levels still solvable with the same win ratios.
+
+L16 (implementation): T9 screens implemented inline (worker wrote nothing).
+scenes/screens: start_screen, level_select, root router; levels/progress.gd
+(pure logic + tolerant user:// save, 6 tests); SheepArt extracted and shared
+(with optional scale); game emits won/back_pressed + start_at; hud back
+button; main.tscn instances root.tscn. commit 235dfc3; 72 tests green; start
+and level-select captured via --write-movie and matched against artboard 01.
 
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
