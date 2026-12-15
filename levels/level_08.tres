@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_xsp1e")
-title = "Redil tras seto"
+title = "Seis perros"
 seed = 45
 field = Rect2(70, 130, 580, 940)
 sheep = Array[Dictionary]([{
@@ -94,4 +94,4 @@ dogs = Array[Dictionary]([{
 "colour": "lime",
 "gate": Vector2(400, 1070)
 }])
-hedges = Array[Rect2]([Rect2(280, 240, 160, 24)])
+hedges = Array[Rect2]([])
