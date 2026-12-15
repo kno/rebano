@@ -157,3 +157,13 @@ func _clamp_to_field(s: Sheep) -> void:
 	if s.position.y < lo.y or s.position.y > hi.y:
 		s.position.y = clampf(s.position.y, lo.y, hi.y)
 		s.velocity.y = 0.0
+
+# Removes the sheep with this id from the field (e.g. when penned). Order of the rest is kept.
+func remove_sheep(id: int) -> void:
+	for i in sheep.size():
+		if sheep[i].id == id:
+			sheep.remove_at(i)
+			break
+	_cell_of.resize(sheep.size())
+	_order.resize(sheep.size())
+	_accel.resize(sheep.size())

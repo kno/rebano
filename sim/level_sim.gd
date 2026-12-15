@@ -1,0 +1,200 @@
+class_name LevelSim
+extends RefCounted
+## One level: a Flock plus a bench of dogs and one pen per colour. Plain data + fixed steps, no nodes.
+## Level definition (Dictionary): {field: Rect2, seed: int, sheep: [{id, colour, pos}], pens: [Pen], dogs: [Dog]}.
+## The dog bench order is the definition order; a move is the bench index to release.
+## Events are Dictionaries with a "type": dog_released, sheep_penned, dog_left, won, lost.
+
+const PLAYING := "playing"
+const WON := "won"
+const LOST := "lost"
+
+const DOG_SPEED := 240.0            # logical units per second (sheep cap at Flock.MAX_SPEED)
+const DRIVE_OFFSET := 50.0          # the dog stands this far behind its sheep, on the far side from the pen
+const PEN_RADIUS := 50.0            # a targeted sheep this close to its pen's opening is penned
+const DRIVE_MAX_STEPS := 2400       # hard cap on the driving part of an outing
+const LEAVE_MAX_STEPS := 600        # hard cap on the walk back to the gate
+
+enum Phase { DRIVE, LEAVE }
+
+var flock: Flock
+var bench: Array[Dog] = []
+var pens: Dictionary = {}                # colour -> Pen
+var drive_step_limit := DRIVE_MAX_STEPS  # per-instance so tests can shorten it
+
+var _used: Array[bool] = []
+var _penned: Dictionary = {}             # colour -> count
+var _total: int
+var _penned_total := 0
+var _ticks := 0
+var _active := -1                        # bench index of the dog out on the field, or -1
+var _dog_pos := Vector2.ZERO
+var _phase := Phase.DRIVE
+var _outing_steps := 0
+var _targets: Array[int] = []            # sheep ids still to pen on this outing
+
+func _init(def: Dictionary) -> void:
+	flock = Flock.new(def["field"], def["seed"])
+	for s in def["sheep"]:
+		flock.add_sheep(s["id"], s["colour"], s["pos"])
+	_total = flock.sheep.size()
+	for p in def["pens"]:
+		pens[p.colour] = p
+		_penned[p.colour] = 0
+	for d in def["dogs"]:
+		bench.append(d)
+		_used.append(false)
+
+# Release the dog at bench index. Rejected moves change nothing.
+func act(bench_index: int) -> Dictionary:
+	var reason := ""
+	if bench_index < 0 or bench_index >= bench.size():
+		reason = "bad_index"
+	elif status() != PLAYING:
+		reason = "not_playing"
+	elif _active >= 0:
+		reason = "dog_active"
+	elif _used[bench_index]:
+		reason = "dog_used"
+	if reason != "":
+		return {"accepted": false, "events": [] as Array[Dictionary], "reason": reason}
+	_targets = _pick(bench_index)
+	_used[bench_index] = true
+	_active = bench_index
+	_dog_pos = bench[bench_index].gate
+	_phase = Phase.DRIVE
+	_outing_steps = 0
+	var events: Array[Dictionary] = [{"type": "dog_released", "dog": bench_index, "targets": _targets.duplicate()}]
+	return {"accepted": true, "events": events, "reason": ""}
+
+# Advance one fixed step. The sheep always move; the active dog (if any) is a threat to all of them.
+func tick() -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	_ticks += 1
+	var threats: Array[Vector2] = []
+	if _active >= 0:
+		_outing_steps += 1
+		if _phase == Phase.DRIVE and (_targets.is_empty() or _outing_steps > drive_step_limit):
+			_phase = Phase.LEAVE
+			_outing_steps = 0
+		if _phase == Phase.DRIVE:
+			_move_dog_toward(_drive_point())
+		else:
+			_move_dog_toward(bench[_active].gate)
+		threats.append(_dog_pos)
+	flock.step(threats)
+	if _active >= 0:
+		if _phase == Phase.DRIVE:
+			_pen_arrivals(events)
+		elif _dog_pos == bench[_active].gate or _outing_steps >= LEAVE_MAX_STEPS:
+			events.append({"type": "dog_left", "dog": _active})
+			_active = -1
+			_targets.clear()
+			if status() == LOST:
+				events.append({"type": "lost"})
+	return events
+
+# Ticks until no dog is out (bounded); returns all events.
+func run_to_rest(max_ticks := DRIVE_MAX_STEPS + LEAVE_MAX_STEPS + 2) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var n := 0
+	while _active >= 0 and n < max_ticks:
+		events.append_array(tick())
+		n += 1
+	return events
+
+func status() -> String:
+	if flock.sheep.is_empty():
+		return WON
+	if _active >= 0:
+		return PLAYING
+	for i in bench.size():
+		if not _used[i] and _can_ever_take(i):
+			return PLAYING
+	return LOST
+
+func progress() -> float:
+	return 1.0 if _total == 0 else float(_penned_total) / float(_total)
+
+# The sheep ids (nearest first) that this dog would take if released now. Pure.
+func preview(bench_index: int) -> Array[int]:
+	if bench_index < 0 or bench_index >= bench.size() or _used[bench_index] or _active >= 0 or status() != PLAYING:
+		return [] as Array[int]
+	return _pick(bench_index)
+
+# Full observable state, for determinism / unchanged-state checks.
+func snapshot() -> Dictionary:
+	var rows := []
+	for s in flock.sheep:
+		rows.append([s.id, s.colour, s.position, s.velocity])
+	return {
+		"ticks": _ticks, "status": status(), "active": _active, "used": _used.duplicate(),
+		"penned": _penned.duplicate(), "penned_total": _penned_total, "sheep": rows,
+		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps,
+		"targets": _targets.duplicate(), "rng": flock.rng.state,
+	}
+
+# Line-of-sight hook: no obstacles exist yet, so everything is visible.
+func _sees(_from: Vector2, _s: Sheep) -> bool:
+	return true
+
+func _room(colour: String) -> int:
+	return pens[colour].capacity - _penned[colour] if pens.has(colour) else 0
+
+func _pick(bench_index: int) -> Array[int]:
+	var dog := bench[bench_index]
+	var room := mini(dog.capacity, _room(dog.colour))
+	var cands: Array = []
+	for s in flock.sheep:
+		if s.colour == dog.colour and _sees(dog.gate, s):
+			cands.append([dog.gate.distance_squared_to(s.position), s.id])
+	cands.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var ids: Array[int] = []
+	for k in mini(room, cands.size()):
+		ids.append(cands[k][1])
+	return ids
+
+func _can_ever_take(bench_index: int) -> bool:
+	var colour := bench[bench_index].colour
+	if _room(colour) <= 0:
+		return false
+	for s in flock.sheep:
+		if s.colour == colour:
+			return true
+	return false
+
+func _sheep_by_id(id: int) -> Sheep:
+	for s in flock.sheep:
+		if s.id == id:
+			return s
+	return null
+
+# Behind the target closest to the pen (drive one sheep home at a time, so the dog never
+# has to cross the group), on the side away from the pen.
+func _drive_point() -> Vector2:
+	var pen_pos: Vector2 = pens[bench[_active].colour].position
+	var lead: Sheep = null
+	for id in _targets:
+		var s := _sheep_by_id(id)
+		if lead == null or s.position.distance_squared_to(pen_pos) < lead.position.distance_squared_to(pen_pos):
+			lead = s
+	var away := lead.position - pen_pos
+	var dir := away.normalized() if away.length_squared() > 0.0001 else Vector2.RIGHT
+	return lead.position + dir * DRIVE_OFFSET
+
+func _move_dog_toward(point: Vector2) -> void:
+	_dog_pos = _dog_pos.move_toward(point, DOG_SPEED * Flock.DT)
+
+func _pen_arrivals(events: Array[Dictionary]) -> void:
+	var colour := bench[_active].colour
+	var pen_pos: Vector2 = pens[colour].position
+	for id in _targets.duplicate():
+		var s := _sheep_by_id(id)
+		if s.position.distance_to(pen_pos) <= PEN_RADIUS:
+			flock.remove_sheep(id)
+			_targets.erase(id)
+			_penned[colour] += 1
+			_penned_total += 1
+			events.append({"type": "sheep_penned", "sheep": id, "colour": colour})
+			if flock.sheep.is_empty():
+				events.append({"type": "won"})
