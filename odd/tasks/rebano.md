@@ -196,6 +196,14 @@ background: Palette.GROUNDS (4 subtle tones) cycled by level index +
 per-level scenery seed (commit 66e3225); level 1 vs level 4 captured and
 visibly different.
 
+L19 (user): chose Android after "sigue" — T7 export. Installed the 4.8 export
+templates; pointed android sdk/keystore/JDK at real paths (gradle 8.14 rejects
+Java 27, so a Temurin 17 tarball under ~/jdk17). The gradle build failed at
+packaging (libs/debug), so the preset uses the non-gradle prebuilt
+android_debug.apk template. Signed debug APK at build/rebano-debug.apk
+(56.5 MB), export exit 0 (commits a0f8acf, 237a537). T8 playtest pending: no
+adb device connected.
+
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
 clean clone; both fixed. Native review of the full commit hit
