@@ -21,24 +21,36 @@ func _ready() -> void:
 	_demo = "--demo" in OS.get_cmdline_user_args()
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--level")
-	if at >= 0 and at + 1 < args.size():
-		level_path = args[at + 1]
-	level_index = Levels.PATHS.find(level_path)
-	_load_level()
+	var arg_path: String = args[at + 1] if at >= 0 and at + 1 < args.size() else ""
+	level_index = Progression.start_index(arg_path)
+	if level_index < 0:
+		level_path = arg_path   # outside the list: played alone
+		if not _load_level():
+			printerr("error: --level is not a LevelDef: ", arg_path, " (starting at level 1)")
+			level_index = 0
+	if level_index >= 0:
+		_load_level()
 	bench.tapped.connect(_on_tapped)
 	bench.hold_started.connect(func(i: int): _held = i)
 	bench.hold_ended.connect(func(): _held = -1; field_view.preview_ids = [] as Array[int])
 	hud.action_pressed.connect(_on_action)
 	_restart()
 
-func _load_level() -> void:
-	level_path = Levels.PATHS[level_index] if level_index >= 0 else level_path
-	def = load(level_path) as LevelDef
+# Loads the level at level_index (or level_path when -1). False if it is not a LevelDef.
+func _load_level() -> bool:
+	if level_index >= 0:
+		level_path = Levels.PATHS[level_index]
+	var loaded = load(level_path) if ResourceLoader.exists(level_path) else null
+	if not loaded is LevelDef:
+		return false
+	def = loaded
+	return true
 
 # Overlay button: "Siguiente" after a win (wraps after the last level), "Reintentar" after a loss.
 func _on_action() -> void:
-	if sim.status() == LevelSim.WON:
-		level_index = Levels.next_index(level_index)
+	var next := Progression.next_level(level_index, sim.status() == LevelSim.WON)
+	if next != level_index:
+		level_index = next
 		_load_level()
 	_restart()
 
@@ -74,7 +86,7 @@ func _publish() -> void:
 	hud.show_status(snap["status"], _is_last())
 
 func _is_last() -> bool:
-	return level_index == Levels.PATHS.size() - 1
+	return Progression.is_last(level_index)
 
 func _level_label() -> String:
 	if level_index < 0:

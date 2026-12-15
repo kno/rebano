@@ -32,7 +32,7 @@ Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-g
 - `sim/` — pure simulation (no drawing)
 - `scenes/` — scenes and rendering: `main.tscn` (project main scene, instances `game/game.tscn`), `game/` (the real game: `game.gd` ticks the sim and publishes its snapshot; `field_view.gd` draws sheep/dog/pens; `bench.gd` (`DogBench`) draws the dog bench and turns taps/long-press into signals; `hud.gd` banner, progress and won/lost overlay), `sandbox/` (throwaway viewer, still used by `tools/measure_pace.gd`)
 - `levels/` — handmade levels as `LevelDef` resources (`level_NN.tres`)
-- `tools/` — utilities (`test.sh`, `measure_pace.gd`, `validate.gd`)
+- `tools/` — utilities (`test.sh`, `validate_all.sh`, `measure_pace.gd`, `validate.gd`)
 - `test/` — gdUnit4 suites
 - `addons/gdUnit4/` — test framework
 - `odd/` — specs and tasks
@@ -57,11 +57,11 @@ Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-g
 
 `LevelDef` is a plain-data `Resource`: `title`, `field: Rect2`, `seed`, `sheep: [{id, colour, pos}]`, `pens: [{colour, capacity, position}]`, `dogs: [{colour, capacity, gate}]` (bench order = array order), `hedges: Array[Rect2]` (default empty; keep them inside the field, away from gates and pens, thicker than ~8 units). `to_sim_def()` converts it to the Dictionary `LevelSim` takes. The game starts at level 1 and follows `Levels.PATHS` (`levels/levels.gd`): "Siguiente" loads the next level (after level 10 it shows "¡Has terminado!" and goes back to 1), "Reintentar" reloads the current one; the HUD shows `Nivel N/10 · title`. Override the start with `-- --level res://levels/x.tres` (a path outside the list works; "Siguiente" then goes to level 1).
 
-Add a level: create `levels/level_NN.tres` (copy `level_01.tres`, or save a `LevelDef` from a script) and keep it inside the safe area so nothing is cut: field within x 60..660, y 110..1090 (banner on top, bench from y 1100); pen positions and dog gates on the field edge; sheep inside the field. Colours: `coral`, `sky`, `lime`. One pen per colour. Dogs are laid out evenly on the bench (3-6 fit in 720 px). `test/levels/` checks that `level_01.tres` loads, fits the safe area and plays to rest, and that every level in the list loads, has 2-6 dogs, tight capacity per colour and sane hedges (no validator run in the suite: too slow).
+Add a level: add an entry to `levels/level_specs.py`, run `python3 levels/gen_levels.py N` to write `levels/level_NN.tres`, add the path to `Levels.PATHS` (`levels/levels.gd`) and validate it (below). Don't hand-edit the `.tres`. Keep it inside the safe area so nothing is cut: field within x 60..660, y 110..1090 (banner on top, bench from y 1100); pen positions and dog gates on the field edge; sheep inside the field. Colours: `coral`, `sky`, `lime`. One pen per colour. Dogs are laid out evenly on the bench (3-6 fit in 720 px). `test/levels/` checks that `level_01.tres` loads, fits the safe area and plays to rest, and that every level in the list loads, has 2-6 dogs, tight capacity per colour and sane hedges (no validator run in the suite: too slow).
 
 ### Level list and design rules
 
-Levels are authored in `levels/level_specs.py` and written with `python3 levels/gen_levels.py [N ...]` (pens/gates use fixed positions; one `.tres` per level). Validate every level after editing (below).
+Levels are authored in `levels/level_specs.py` and written with `python3 levels/gen_levels.py [N ...]` (pens/gates use fixed positions; one `.tres` per level). `gen_levels.py --out DIR` writes to another directory; a test checks the committed `.tres` equal the generator output (skipped if `python3` is missing). Validate every level after editing (below); `tools/validate_all.sh` (opt-in, ~3.5 min, not in `tools/test.sh`) runs `validate.gd --seeds 1` on every level in `Levels.PATHS` and fails if any is unsolvable.
 
 | N | Title | Dogs | Colours | Hedges |
 |---|-------|------|---------|--------|

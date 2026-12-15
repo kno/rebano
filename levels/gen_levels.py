@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Authoring helper: writes levels/level_NN.tres from the compact specs in level_specs.py.
 
-Usage: python3 levels/gen_levels.py [N ...]   (no args = all). Then validate (see README).
+Usage: python3 levels/gen_levels.py [--out DIR] [N ...]   (no N = all; DIR defaults to levels/).
+Then validate (see README).
 """
 import os
 import sys
 
 from level_specs import LEVELS
 
+# Pen position per colour: on the field edge, away from the dog gates (y 1070) and the sheep.
 PENS = {"coral": (70, 600), "sky": (650, 600), "lime": (360, 130)}
 
 
@@ -39,11 +41,19 @@ def tres(title, seed, sheep, dogs, hedges=()):
 
 
 def main(argv):
-    here = os.path.dirname(os.path.abspath(__file__))
+    out_dir = os.path.dirname(os.path.abspath(__file__))
+    args = list(argv)
+    if "--out" in args:
+        at = args.index("--out")
+        if at + 1 >= len(args):
+            print("error: --out needs a directory", file=sys.stderr)
+            return 2
+        out_dir = args[at + 1]
+        del args[at:at + 2]
     try:
-        nums = [int(a) for a in argv] or sorted(LEVELS)
+        nums = [int(a) for a in args] or sorted(LEVELS)
         for num in nums:
-            path = os.path.join(here, f"level_{num:02d}.tres")
+            path = os.path.join(out_dir, f"level_{num:02d}.tres")
             with open(path, "w", encoding="utf-8") as f:
                 f.write(tres(*LEVELS[num]))
     except (ValueError, KeyError, OSError) as e:

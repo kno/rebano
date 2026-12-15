@@ -78,8 +78,11 @@ losses feel fair.
   the capacity-6 dog often pens only 5; native review not due)
 - T4b — S4 — hedges: LevelDef data, sight from the gate, solid for sheep
   and dogs, drawn on the field, preview honours them. commit: 2dde3e2 (52 tests
-  green; level_01 still 112/120; level_hedge_demo is 0/120 — unsolvable,
+  green; the old level_01 still 112/120 at that commit (level_01 was rewritten
+  in T6); level_hedge_demo is 0/120 — unsolvable,
   demo only, to be replaced in T6)
+- T4c — S4 — bug L12: the dog gets stuck against a hedge; reproduce
+  headlessly across all levels/orders, fix steering, re-validate. commit: —
 - T4 — S6 — headless validator over all dog orders + tests. commit: 3208fb6
   (46 tests green; level_01: 112/120 orders win (93.3%), seeds 1-5 win
   112..120, 13 orders (10.8%) flip with flock noise; ~14 s per seed)
@@ -88,7 +91,11 @@ losses feel fair.
   main.tscn instances game.tscn; native review not due). test.sh follow-up:
   1dd67a1
 - T6 — S7 — 10 handmade levels validated by T4 + minimal level select.
-  commit: —
+  commit: 1b08ba1 (56 tests green; all 10 solvable, sensitive orders <=10%;
+  win %: 100,100,45.8,20.8,18.3,7.5,5.0,7.4,10.0,5.6. Deviations: hedges from
+  L3 because tight capacities without hedges = 100% wins; L5 at 18.3% below
+  its 20-60% target; "pen smaller than its dog" rule is impossible with tight
+  capacities. L3-L6 and L7-L10 share sheep layouts — variety is thin)
 - T7 — S2,S7 — mobile export presets (Android/iOS) and a device build.
   commit: —
 - T8 — S8 — playtest gate (human). Phase 2+ is planned only after it passes.
@@ -132,6 +139,8 @@ L11 (evidence + decision): validator on level_01 = 93.3% of orders win,
 10.8% flip with flock noise → the level is trivial. Asked what to add; user
 selected "Setos que tapan la vista (recomendado)" and "Perros y rediles
 justos" (not "Menos azar al encerrar").
+
+L12 (user bug): "a veces el perro se queda bloqueado contra el seto".
 
 L6 (evidence, T1): Godot 4.8 + gdUnit4 v6.2.3 (byte-identical to the official
 tag). Independent verify found README not verbatim and test.sh failing on a
