@@ -55,15 +55,39 @@ Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-g
 
 ## Levels (`levels/`, `sim/level_def.gd`)
 
-`LevelDef` is a plain-data `Resource`: `title`, `field: Rect2`, `seed`, `sheep: [{id, colour, pos}]`, `pens: [{colour, capacity, position}]`, `dogs: [{colour, capacity, gate}]` (bench order = array order), `hedges: Array[Rect2]` (default empty; keep them inside the field, away from gates and pens, thicker than ~8 units). `to_sim_def()` converts it to the Dictionary `LevelSim` takes. The game loads `Game.level_path` (default `res://levels/level_01.tres`; override with `-- --level res://levels/x.tres`). `levels/level_hedge_demo.tres` is level 1 plus two hedges, for visual checks.
+`LevelDef` is a plain-data `Resource`: `title`, `field: Rect2`, `seed`, `sheep: [{id, colour, pos}]`, `pens: [{colour, capacity, position}]`, `dogs: [{colour, capacity, gate}]` (bench order = array order), `hedges: Array[Rect2]` (default empty; keep them inside the field, away from gates and pens, thicker than ~8 units). `to_sim_def()` converts it to the Dictionary `LevelSim` takes. The game starts at level 1 and follows `Levels.PATHS` (`levels/levels.gd`): "Siguiente" loads the next level (after level 10 it shows "¡Has terminado!" and goes back to 1), "Reintentar" reloads the current one; the HUD shows `Nivel N/10 · title`. Override the start with `-- --level res://levels/x.tres` (a path outside the list works; "Siguiente" then goes to level 1).
 
-Add a level: create `levels/level_NN.tres` (copy `level_01.tres`, or save a `LevelDef` from a script) and keep it inside the safe area so nothing is cut: field within x 60..660, y 110..1090 (banner on top, bench from y 1100); pen positions and dog gates on the field edge; sheep inside the field. Colours: `coral`, `sky`, `lime`. One pen per colour. Dogs are laid out evenly on the bench (3-6 fit in 720 px). `test/levels/` checks that `level_01.tres` loads, fits the safe area and plays to rest.
+Add a level: create `levels/level_NN.tres` (copy `level_01.tres`, or save a `LevelDef` from a script) and keep it inside the safe area so nothing is cut: field within x 60..660, y 110..1090 (banner on top, bench from y 1100); pen positions and dog gates on the field edge; sheep inside the field. Colours: `coral`, `sky`, `lime`. One pen per colour. Dogs are laid out evenly on the bench (3-6 fit in 720 px). `test/levels/` checks that `level_01.tres` loads, fits the safe area and plays to rest, and that every level in the list loads, has 2-6 dogs, tight capacity per colour and sane hedges (no validator run in the suite: too slow).
+
+### Level list and design rules
+
+Levels are authored in `levels/level_specs.py` and written with `python3 levels/gen_levels.py [N ...]` (pens/gates use fixed positions; one `.tres` per level). Validate every level after editing (below).
+
+| N | Title | Dogs | Colours | Hedges |
+|---|-------|------|---------|--------|
+| 1 | Primer perro | 2 | 2 | 0 |
+| 2 | Dos de un color | 3 | 2 | 0 |
+| 3 | Un seto | 5 | 3 | 1 |
+| 4 | Tras la valla | 5 | 3 | 1 |
+| 5 | Cada perro a lo suyo | 5 | 3 | 1 |
+| 6 | El seto | 5 | 3 | 1 |
+| 7 | Pasto escondido | 6 | 3 | 1 |
+| 8 | Rodear el seto | 6 | 3 | 1 |
+| 9 | Dos setos | 6 | 3 | 2 |
+| 10 | El laberinto | 6 | 3 | 2 |
+
+- Tight capacities: per colour, total dog capacity == sheep of that colour == pen capacity.
+- Without hedges every dog always fills its capacity (all sheep visible), so order only matters through flock noise; from level 3 on hedges (which hide sheep from a dog's gate) are what make the release order matter.
+- At most 6 dogs (validator cost); hedges inside the field, away from gates and pens, thicker than ~8 units.
+- Targets: L1-2 at least one winning order; L3-5 win ratio 20-60%; L6-10 5-30%; every level solvable with seed 1 and sensitive orders <= 10% with `--seeds 3`.
 
 ## Validator (`sim/level_validator.gd`, `tools/validate.gd`)
 
 ```
 godot --headless -s tools/validate.gd -- levels/level_01.tres [--seeds N] [--list]
 ```
+
+To validate a level run it with `--seeds 3` (6 dogs take about 2 minutes) and check `solvable: true`, the win ratio and `sensitive orders` <= 10%.
 
 Plays every release order of the level's dogs (an order = a permutation of bench indices; each dog goes out after the previous one left, like the queue) and prints dogs, orders, orders won, win ratio, solvable, an example winning order, wins per first dog and elapsed time. `--seeds N` re-runs all orders with the level seed replaced by seed+k and reports how many orders change outcome across seeds (`sensitive orders`: wins depend on flock noise, not only on the order). `--list` prints every order with WIN/LOSE and sheep penned. Exit code: 0 solvable, 1 not solvable, 2 bad input. Up to 8 dogs.
 

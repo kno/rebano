@@ -1,0 +1,96 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://sim/level_def.gd" id="1_xsp1e"]
+
+[resource]
+script = ExtResource("1_xsp1e")
+title = "Rodear el seto"
+seed = 18
+sheep = Array[Dictionary]([{
+"colour": "coral",
+"id": 0,
+"pos": Vector2(200, 560)
+}, {
+"colour": "coral",
+"id": 1,
+"pos": Vector2(234, 560)
+}, {
+"colour": "coral",
+"id": 2,
+"pos": Vector2(200, 594)
+}, {
+"colour": "coral",
+"id": 3,
+"pos": Vector2(234, 594)
+}, {
+"colour": "sky",
+"id": 4,
+"pos": Vector2(430, 800)
+}, {
+"colour": "sky",
+"id": 5,
+"pos": Vector2(464, 800)
+}, {
+"colour": "sky",
+"id": 6,
+"pos": Vector2(430, 834)
+}, {
+"colour": "sky",
+"id": 7,
+"pos": Vector2(464, 834)
+}, {
+"colour": "lime",
+"id": 8,
+"pos": Vector2(330, 450)
+}, {
+"colour": "lime",
+"id": 9,
+"pos": Vector2(364, 450)
+}, {
+"colour": "lime",
+"id": 10,
+"pos": Vector2(330, 484)
+}, {
+"colour": "lime",
+"id": 11,
+"pos": Vector2(364, 484)
+}])
+pens = Array[Dictionary]([{
+"capacity": 4,
+"colour": "coral",
+"position": Vector2(70, 600)
+}, {
+"capacity": 4,
+"colour": "sky",
+"position": Vector2(650, 600)
+}, {
+"capacity": 4,
+"colour": "lime",
+"position": Vector2(360, 130)
+}])
+dogs = Array[Dictionary]([{
+"capacity": 1,
+"colour": "coral",
+"gate": Vector2(118.3, 1070)
+}, {
+"capacity": 3,
+"colour": "coral",
+"gate": Vector2(215, 1070)
+}, {
+"capacity": 3,
+"colour": "sky",
+"gate": Vector2(311.7, 1070)
+}, {
+"capacity": 1,
+"colour": "sky",
+"gate": Vector2(408.3, 1070)
+}, {
+"capacity": 2,
+"colour": "lime",
+"gate": Vector2(505, 1070)
+}, {
+"capacity": 2,
+"colour": "lime",
+"gate": Vector2(601.7, 1070)
+}])
+hedges = Array[Rect2]([Rect2(380, 730, 100, 24)])

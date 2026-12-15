@@ -77,7 +77,9 @@ losses feel fair.
   2.8 s, worst 5.2 s; 8 flock sub-steps per tick; sandbox orders: 1 of 4 won,
   the capacity-6 dog often pens only 5; native review not due)
 - T4b — S4 — hedges: LevelDef data, sight from the gate, solid for sheep
-  and dogs, drawn on the field, preview honours them. commit: —
+  and dogs, drawn on the field, preview honours them. commit: 2dde3e2 (52 tests
+  green; level_01 still 112/120; level_hedge_demo is 0/120 — unsolvable,
+  demo only, to be replaced in T6)
 - T4 — S6 — headless validator over all dog orders + tests. commit: 3208fb6
   (46 tests green; level_01: 112/120 orders win (93.3%), seeds 1-5 win
   112..120, 13 orders (10.8%) flip with flock noise; ~14 s per seed)

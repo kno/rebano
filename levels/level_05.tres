@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://sim/level_def.gd" id="1_xsp1e"]
+
+[resource]
+script = ExtResource("1_xsp1e")
+title = "Cada perro a lo suyo"
+seed = 57
+sheep = Array[Dictionary]([{
+"colour": "coral",
+"id": 0,
+"pos": Vector2(200, 800)
+}, {
+"colour": "coral",
+"id": 1,
+"pos": Vector2(234, 800)
+}, {
+"colour": "coral",
+"id": 2,
+"pos": Vector2(200, 834)
+}, {
+"colour": "coral",
+"id": 3,
+"pos": Vector2(234, 834)
+}, {
+"colour": "sky",
+"id": 4,
+"pos": Vector2(420, 800)
+}, {
+"colour": "sky",
+"id": 5,
+"pos": Vector2(454, 800)
+}, {
+"colour": "sky",
+"id": 6,
+"pos": Vector2(420, 834)
+}, {
+"colour": "sky",
+"id": 7,
+"pos": Vector2(454, 834)
+}, {
+"colour": "lime",
+"id": 8,
+"pos": Vector2(330, 500)
+}, {
+"colour": "lime",
+"id": 9,
+"pos": Vector2(364, 500)
+}, {
+"colour": "lime",
+"id": 10,
+"pos": Vector2(398, 500)
+}])
+pens = Array[Dictionary]([{
+"capacity": 4,
+"colour": "coral",
+"position": Vector2(70, 600)
+}, {
+"capacity": 4,
+"colour": "sky",
+"position": Vector2(650, 600)
+}, {
+"capacity": 3,
+"colour": "lime",
+"position": Vector2(360, 130)
+}])
+dogs = Array[Dictionary]([{
+"capacity": 1,
+"colour": "coral",
+"gate": Vector2(128, 1070)
+}, {
+"capacity": 3,
+"colour": "coral",
+"gate": Vector2(244, 1070)
+}, {
+"capacity": 2,
+"colour": "sky",
+"gate": Vector2(360, 1070)
+}, {
+"capacity": 2,
+"colour": "sky",
+"gate": Vector2(476, 1070)
+}, {
+"capacity": 3,
+"colour": "lime",
+"gate": Vector2(592, 1070)
+}])
+hedges = Array[Rect2]([Rect2(130, 720, 250, 24)])

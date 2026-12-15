@@ -51,11 +51,13 @@ func _label(parent: Node, pos: Vector2, font_size: int, colour: Color) -> Label:
 	parent.add_child(l)
 	return l
 
-func show_progress(title: String, penned: int, total: int) -> void:
-	_progress.text = "%s · Ovejas en su redil: %d/%d" % [title, penned, total]
+func show_progress(label: String, penned: int, total: int) -> void:
+	_progress.text = "%s · Ovejas en su redil: %d/%d" % [label, penned, total]
 
 # status: LevelSim.PLAYING hides the overlay; WON/LOST show it with their title and button.
-func show_status(status: String) -> void:
+# `last`: the level just won is the final one, so the message says the game is finished.
+func show_status(status: String, last := false) -> void:
 	_overlay.visible = status != LevelSim.PLAYING
-	_overlay_title.text = "¡Ganado!" if status == LevelSim.WON else "Perdido"
+	var won_text := "¡Has terminado!" if last else "¡Ganado!"
+	_overlay_title.text = won_text if status == LevelSim.WON else "Perdido"
 	_overlay_button.text = "Siguiente" if status == LevelSim.WON else "Reintentar"

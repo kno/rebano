@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Authoring helper: writes levels/level_NN.tres from the compact specs in level_specs.py.
+
+Usage: python3 levels/gen_levels.py [N ...]   (no args = all). Then validate (see README).
+"""
+import os
+import sys
+
+from level_specs import LEVELS
+
+PENS = {"coral": (70, 600), "sky": (650, 600), "lime": (360, 130)}
+
+
+def tres(title, seed, sheep, dogs, hedges=()):
+    count = {}
+    for colour, _x, _y in sheep:
+        count[colour] = count.get(colour, 0) + 1
+    out = [
+        '[gd_resource type="Resource" script_class="LevelDef" format=3]', "",
+        '[ext_resource type="Script" path="res://sim/level_def.gd" id="1_xsp1e"]', "",
+        "[resource]", 'script = ExtResource("1_xsp1e")', f'title = "{title}"', f"seed = {seed}",
+    ]
+    items = [f'{{\n"colour": "{c}",\n"id": {i},\n"pos": Vector2({x:g}, {y:g})\n}}' for i, (c, x, y) in enumerate(sheep)]
+    out.append("sheep = Array[Dictionary]([" + ", ".join(items) + "])")
+    items = [
+        f'{{\n"capacity": {n},\n"colour": "{c}",\n"position": Vector2({PENS[c][0]}, {PENS[c][1]})\n}}'
+        for c, n in count.items()
+    ]
+    out.append("pens = Array[Dictionary]([" + ", ".join(items) + "])")
+    n = len(dogs)
+    items = []
+    for i, (c, cap) in enumerate(dogs):
+        gx = round(70 + 580 * (i + 0.5) / n, 1)
+        items.append(f'{{\n"capacity": {cap},\n"colour": "{c}",\n"gate": Vector2({gx:g}, 1070)\n}}')
+    out.append("dogs = Array[Dictionary]([" + ", ".join(items) + "])")
+    if hedges:
+        out.append("hedges = Array[Rect2]([" + ", ".join(f"Rect2({x:g}, {y:g}, {w:g}, {h:g})" for x, y, w, h in hedges) + "])")
+    return "\n".join(out) + "\n"
+
+
+def main(argv):
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        nums = [int(a) for a in argv] or sorted(LEVELS)
+        for num in nums:
+            path = os.path.join(here, f"level_{num:02d}.tres")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(tres(*LEVELS[num]))
+    except (ValueError, KeyError, OSError) as e:
+        print(f"error: {e!r}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
