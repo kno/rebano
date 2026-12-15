@@ -10,7 +10,10 @@ var _banner_hint: Label
 var _progress: Label
 var _overlay: Control
 var _overlay_title: Label
+var _overlay_sub: Label
 var _overlay_button: Button
+
+const COLOUR_NAMES := {"coral": "rojizo", "sky": "azul", "lime": "lima"}
 
 func _ready() -> void:
 	layer = 10
@@ -40,6 +43,7 @@ func _ready() -> void:
 	_overlay.size = Vector2(720, 260)
 	add_child(_overlay)
 	_overlay_title = _label(_overlay, Vector2(0, 20), 72, Color.WHITE)
+	_overlay_sub = _label(_overlay, Vector2(40, 108), 24, Color(1, 0.9, 0.8))
 	_overlay_button = Button.new()
 	_overlay_button.position = Vector2(230, 150)
 	_overlay_button.size = Vector2(260, 80)
@@ -65,8 +69,12 @@ func show_progress(label: String, penned: int, total: int) -> void:
 
 # status: LevelSim.PLAYING hides the overlay; WON/LOST show it with their title and button.
 # `last`: the level just won is the final one, so the message says the game is finished.
-func show_status(status: String, last := false) -> void:
+func show_status(status: String, last := false, loss := "") -> void:
 	_overlay.visible = status != LevelSim.PLAYING
 	var won_text := "¡Has terminado!" if last else "¡Ganado!"
 	_overlay_title.text = won_text if status == LevelSim.WON else "Perdido"
 	_overlay_button.text = "Siguiente" if status == LevelSim.WON else "Reintentar"
+	var lost := status == LevelSim.LOST and loss != ""
+	_overlay_sub.visible = lost
+	if lost:
+		_overlay_sub.text = "Te quedaste sin perros %s con ovejas fuera" % COLOUR_NAMES.get(loss, loss)

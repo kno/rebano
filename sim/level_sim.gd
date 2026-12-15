@@ -162,6 +162,16 @@ func _dog_left_for(colour: String) -> bool:
 			return true
 	return false
 
+# The colour that stranded the game (sheep on the field but no dog left for it), or "" when not lost.
+func loss_colour() -> String:
+	var colours := {}
+	for s in flock.sheep:
+		colours[s.colour] = true
+	for colour in colours:
+		if not _dog_left_for(colour):
+			return colour
+	return ""
+
 func progress() -> float:
 	return 1.0 if _total == 0 else float(_penned_total) / float(_total)
 

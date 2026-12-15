@@ -97,7 +97,7 @@ func _publish() -> void:
 	bench.snap = snap
 	bench.playing = snap["status"] == LevelSim.PLAYING
 	hud.show_progress(_level_label(), snap["penned_total"], def.sheep.size())
-	hud.show_status(snap["status"], _is_last())
+	hud.show_status(snap["status"], _is_last(), sim.loss_colour())
 	if snap["status"] == LevelSim.WON and not _won_emitted:
 		_won_emitted = true
 		won.emit(level_index)
