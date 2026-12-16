@@ -16,6 +16,71 @@ Positions are the proposal's (`Main.dc.html`) x `Kit.SCALE`. The header (`Hud`) 
 
 Lane gates (`GateArt`, `scenes/ui/gate_art.gd`): the strip over the cards is, per lane, an uncoloured wooden gate (two striped leaves with hinge plates, a latch post in the middle, posts between lanes). A gate is open (leaves swing up 105 degrees in 0.25 s) while its lane's dog is out on the field and closes in 0.25 s when it is back: `GateArt.is_open(snapshot, dogs, lane)` is pure (`snapshot["active"]` belongs to that lane) and `DogBench._process` eases each gate on frame time, so the sim and its determinism are untouched.
 
+### Victory, stars and loss
+
+The victory modal (`Hud`, proposal `Victoria.dc.html`) dims the field with confetti strips and shows a cream card: three stars that pop in one by one, "¡Nivel N completado!", "Las N ovejas están en su corral", one summary card per colour with its sheep and its symbol pill, green "Siguiente nivel" and cream "Repetir nivel", and the dog on its cushion below.
+
+Stars are earned by game time (user choice: "Por tiempo de partida"): the timer starts at the first accepted release and stops at the win, paused while the menu is open (`game.gd` `_play_ticks`, counted in `_physics_process` ticks). Thresholds per level come from `Stars.par(dogs)`: 3 stars under `5 + 4.5·dogs` seconds, 2 under `12 + 9·dogs`, 1 above (calibrated by `tools/calibrate_stars.gd` against the validator's example order, whose sim minima run 1.2-5.4 s). `Stars.for_time(seconds, dogs)` is pure. The best stars per level persist in `StarSave` (`user://rebano.stars.cfg`, best-of, tolerant of missing or corrupt files) and show in the level select.
+
+The loss overlay keeps the same card style as a compact band under the header ("Perdido", the reason, green "Reintentar") so the field and its sight shadow stay visible.
+
+Sheep are drawn at 68 px (`SheepArt.FIELD_PX`, simulation untouched) and flip with a mirrored transform: `SheepArt.flip_scale` / `SheepArt.local_rect` are the pure geometry (`draw_team` applies the mirror with `draw_set_transform`; a negative-width rect would draw displaced).
+
+## Architecture rule
+
+**the simulation never draws and the renderer never decides.** The simulation (`sim/`) is plain GDScript (`RefCounted`, no scene nodes), fixed-timestep, seeded RNG, fully deterministic (no Godot physics engine). Scenes only read its state and draw it.
+
+## Open and run
+
+- Requires Godot 4.8 (`godot` on PATH).
+- Editor: `godot -e --path .` (or open `project.godot` in Godot).
+- Run: `godot --path .`
+
+## Tests (headless)
+
+```
+tools/test.sh                               # whole suite (res://test)
+tools/test.sh -a res://test/smoke_test.gd   # a single file
+```
+
+Wraps the gdUnit4 command-line runner and exits non-zero on failure. Reports go to `reports/` (git-ignored).
+
+Clean clone: gdUnit4's runner needs Godot's script class cache, which lives in the git-ignored `.godot/`. If `.godot/global_script_class_cache.cfg` is missing, `tools/test.sh` first runs `godot --headless --editor --quit` to build it, then runs the tests and returns their exit code.
+
+Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-gdunit-labs/gdUnit4/releases/tag/v6.2.3.
+
+## Layout
+
+- `sim/` — pure simulation (no drawing)
+- `scenes/` — scenes and rendering: `main.tscn` (project main scene, instances `game/game.tscn`), `game/` (the real game: `game.gd` ticks the sim and publishes its snapshot; `field_view.gd` draws sheep/dog/pens; `bench.gd` (`DogBench`) draws the dog bench and turns taps/long-press into signals; `hud.gd` banner, progress and won/lost overlay), `sandbox/` (throwaway viewer, still used by `tools/measure_pace.gd`)
+- `levels/` — handmade levels as `LevelDef` resources (`level_NN.tres`)
+- `tools/` — utilities (`test.sh`, `validate_all.sh`, `measure_pace.gd`, `validate.gd`)
+- `test/` — gdUnit4 suites
+- `addons/gdUnit4/` — test framework
+- `odd/` — specs and tasks
+
+## Sim API (`sim/`)
+
+- `Sheep` (`sim/sheep.gd`): `id: int`, `colour: String`, `position: Vector2`, `velocity: Vector2`.
+- `Flock` (`sim/flock.gd`): `Flock.new(field: Rect2, seed: int)`, `add_sheep(id, colour, pos) -> Sheep`, `step(threats: Array[Vector2])`, `sheep: Array[Sheep]`.
+  - `step()` advances exactly one fixed timestep (`Flock.DT` = 1/60 s). Field and positions are in logical units.
+  - Behaviour: separation, cohesion, alignment, seeded wander, flee from every threat within `FEAR_RADIUS` (stronger when closer), speed cap, hard `MIN_DISTANCE` between sheep, sheep clamped inside the field. All tunables are constants at the top of `sim/flock.gd`.
+  - Deterministic: same seed, same sheep (same insertion order) and same threat sequence give bit-identical state. The only randomness is the flock's own `RandomNumberGenerator`.
+  - Neighbour lookup uses a uniform grid (cell = `NEIGHBOR_RADIUS`) with preallocated buffers; 200 sheep × 600 steps takes about 1.1 s headless.
+- `Dog` (`sim/dog.gd`): `colour`, `capacity` (always 1: one sheep per outing), `lane`, `gate` (entry point on the field edge). `Pen` (`sim/pen.gd`): `colour`, `capacity`, `position` (opening on the field edge); one pen per colour.
+- `LevelSim` (`sim/level_sim.gd`): `LevelSim.new({field: Rect2, seed: int, sheep: [{id, colour, pos}], pens: [Pen], dogs: [Dog], hedges: [Rect2] (optional)})`; the dog order in `dogs` is the bench.
+  - Hedges: static axis-aligned rectangles inside the field. **Sight**: a dog only picks (and `preview` only lists) sheep of its colour whose gate→sheep-centre segment touches no hedge (sheep size ignored). **Solid**: after each `Flock.step` a sheep strictly inside a hedge is moved to its nearest edge and loses the velocity component into it; the dog is pushed out the same way and, when a hedge blocks the straight path to its drive point, heads for the best visible corner of the hedge (grown by `HEDGE_MARGIN`) and re-plans from there; the drive cap still ends every outing. Hedges are level data, so `duplicate_state`/`restore` and the validator need nothing extra.
+  - `act(bench_index) -> {accepted, events, reason}`: releases that dog, or, if a dog is already out, **queues** it (event `dog_queued` with `position` in the queue, 1 = next). Rejected (`bad_index`, `not_playing`, `dog_used`, `dog_queued`) leaves the state untouched. When the active dog leaves, the next queued dog is released automatically in the same tick (event `dog_released`), picking its sheep at that moment; the queue is dropped if the field is empty. On release the dog picks, once, the sheep of its colour it can see from its gate (`_sees`: the segment from the gate to the sheep's centre must not touch a hedge; sheep it cannot see stay on the field), nearest first, up to `min(dog capacity, pen remaining capacity)`.
+  - `tick() -> events`: one tick = `SUBSTEPS` (8) fixed `Flock` steps, so sim time runs 8x faster than the 60 fps wall clock (pace: a typical sandbox outing is ~3 s, was ~27 s; measure with `godot --headless -s tools/measure_pace.gd`). Per sub-step the dog (speed `DOG_SPEED` = 300) stands `DRIVE_OFFSET` behind the picked sheep closest to the pen, on the far side from the pen, and is a threat to **all** sheep through `Flock.step`, so others are displaced. A picked sheep within `PEN_RADIUS` of its pen is removed from the field and counted. When none are left (or after `DRIVE_MAX_STEPS`) the dog walks back to its gate (at most `LEAVE_MAX_STEPS`) and becomes inactive, so an outing always ends within `DRIVE_MAX_STEPS` (300) `+ LEAVE_MAX_STEPS` (75) ticks, about 6 s at 60 fps. Caps count ticks.
+  - `status()`: `playing` (also while the queue is non-empty) / `won` (field empty) / `lost` (no dog is out, none queued and no unused dog has pen room and a sheep of its colour left). `progress()`: penned / total. `preview(i)`: ids the dog would take if released now, also for a queued dog (empty if it is used or the level is over), no mutation. `run_to_rest()`: ticks until no dog is out and the queue is drained (bounded). `snapshot()`: full observable state, for determinism checks.
+  - Events (Dictionaries with `type`): `dog_queued`, `dog_released`, `sheep_penned`, `dog_left`, `won`, `lost`.
+
+## Levels (`levels/`, `sim/level_def.gd`)
+
+`LevelDef` is a plain-data `Resource`: `title`, `field: Rect2`, `seed`, `sheep: [{id, colour, pos}]`, `pens: [{colour, capacity, position}]`, `dogs: [{colour, lane, gate}]` (within a lane the array order is the queue, first = front; capacity is always 1), `hedges: Array[Rect2]` (default empty; keep them inside the field, away from gates and pens, thicker than ~8 units). `to_sim_def()` converts it to the Dictionary `LevelSim` takes. The game starts at level 1 and follows `Levels.PATHS` (`levels/levels.gd`): "Siguiente" loads the next level (after level 10 it shows "¡Has terminado!" and goes back to 1), "Reintentar" reloads the current one; the HUD shows `Nivel N/10 · title`. Override the start with `-- --level res://levels/x.tres` (a path outside the list works; "Siguiente" then goes to level 1).
+
+Add a level: add an entry to `levels/level_specs.py`, run `python3 levels/gen_levels.py N` to write `levels/level_NN.tres`, add the path to `Levels.PATHS` (`levels/levels.gd`) and validate it (below). Don't hand-edit the `.tres`. Keep it inside the safe area so nothing is cut: field within x 60..660, y 110..1090 (sim coordinates; drawn 100 px lower, see Visual kit); pen positions and dog gates on the field edge; sheep inside the field. Colours: `coral`, `sky`, `lime`. One pen per colour. Dogs are authored as lanes (`lanes` in `level_specs.py`: one string per lane, front dog first, e.g. `"CS"`), with exactly one dog per sheep per colour; each lane has one gate x, spread along y 1070. `test/levels/` checks that `level_01.tres` loads, fits the safe area and plays to rest, and that every level in the list loads, has exactly one dog per sheep per colour, pen capacity = sheep and sane hedges (no validator run in the suite: too slow).
+
 ### Level list and design rules
 
 Levels are authored in `levels/level_specs.py` and written with `python3 levels/gen_levels.py [N ...]` (pens/gates use fixed positions; one `.tres` per level). `gen_levels.py --out DIR` writes to another directory; a test checks the committed `.tres` equal the generator output (skipped if `python3` is missing). Validate every level after editing (below); `tools/validate_all.sh` (opt-in, ~3.5 min, not in `tools/test.sh`) runs `validate.gd --seeds 1` on every level in `Levels.PATHS` and fails if any is unsolvable.
