@@ -1,1 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" rx="24" fill="#4c9a4c"/><circle cx="64" cy="64" r="34" fill="#f2f2f2"/><circle cx="64" cy="40" r="12" fill="#333"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="26" fill="#6fbf5a"/>
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="none" stroke="#4c9a3c" stroke-width="3"/>
+  <!-- Sheep seen from above, heading up (same layout as SheepArt) -->
+  <g transform="translate(64 66) rotate(-90) scale(2.7) translate(-3 0)">
+    <g fill="#3b2a2a">
+      <circle cx="6" cy="10.1" r="3.6"/><circle cx="6" cy="-10.1" r="3.6"/>
+      <circle cx="-6" cy="10.1" r="3.6"/><circle cx="-6" cy="-10.1" r="3.6"/>
+      <circle cx="14.5" cy="0" r="7"/>
+    </g>
+    <circle cx="11.5" cy="7.5" r="3.4" fill="#4d3333"/><circle cx="11.5" cy="-7.5" r="3.4" fill="#4d3333"/>
+    <circle cx="17.5" cy="2.6" r="1.3" fill="#fff"/><circle cx="17.5" cy="-2.6" r="1.3" fill="#fff"/>
+    <g fill="#bfae94">
+      <circle cx="-8" cy="0" r="7.2"/><circle cx="-3" cy="8" r="7.2"/><circle cx="-3" cy="-8" r="7.2"/>
+      <circle cx="4" cy="8" r="7.2"/><circle cx="4" cy="-8" r="7.2"/><circle cx="6" cy="0" r="7.2"/>
+      <circle cx="-9" cy="7" r="7.2"/><circle cx="-9" cy="-7" r="7.2"/><circle cx="-1" cy="0" r="11"/>
+    </g>
+    <g fill="#fff6e8">
+      <circle cx="-8" cy="0" r="5.8"/><circle cx="-3" cy="8" r="5.8"/><circle cx="-3" cy="-8" r="5.8"/>
+      <circle cx="4" cy="8" r="5.8"/><circle cx="4" cy="-8" r="5.8"/><circle cx="6" cy="0" r="5.8"/>
+      <circle cx="-9" cy="7" r="5.8"/><circle cx="-9" cy="-7" r="5.8"/><circle cx="-1" cy="0" r="9.6"/>
+    </g>
+    <circle cx="-3" cy="-3" r="4.5" fill="#fff"/>
+  </g>
+</svg>

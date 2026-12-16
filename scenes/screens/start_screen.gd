@@ -14,9 +14,9 @@ const WOOD := Color("b5885a")
 const WOOD_DARK := Color("8a6238")
 const CREAM := Color("fff6e8")
 
-const BTN_PLAY := Rect2(210, 470, 300, 84)
-const BTN_LEVELS := Rect2(140, 592, 200, 72)
-const BTN_OPTIONS := Rect2(380, 592, 200, 72)
+const BTN_PLAY := Rect2(130, 490, 460, 120)
+const BTN_LEVELS := Rect2(130, 650, 460, 100)
+const BTN_OPTIONS := Rect2(130, 790, 460, 100)
 
 var _t := 0.0
 var _sheep := []   # {x, dir, speed, colour, y, phase}
@@ -24,14 +24,14 @@ var _scenery: Array = []
 
 func _ready() -> void:
 	_sheep = [
-		{"x": 120.0, "dir": 1.0, "speed": 40.0, "colour": "coral", "y": 950.0, "phase": 0.0},
-		{"x": 420.0, "dir": -1.0, "speed": 32.0, "colour": "sky", "y": 1040.0, "phase": 2.1},
-		{"x": 260.0, "dir": 1.0, "speed": 46.0, "colour": "lime", "y": 1130.0, "phase": 4.2},
+		{"x": 120.0, "dir": 1.0, "speed": 40.0, "colour": "coral", "y": 990.0, "phase": 0.0},
+		{"x": 420.0, "dir": -1.0, "speed": 32.0, "colour": "sky", "y": 1080.0, "phase": 2.1},
+		{"x": 260.0, "dir": 1.0, "speed": 46.0, "colour": "lime", "y": 1170.0, "phase": 4.2},
 	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	for i in 22:
-		_scenery.append({"p": Vector2(rng.randf_range(50, 670), rng.randf_range(660, 1240)), "k": rng.randi_range(0, 2), "r": rng.randf()})
+		_scenery.append({"p": Vector2(rng.randf_range(50, 670), rng.randf_range(480, 1240)), "k": rng.randi_range(0, 2), "r": rng.randf()})
 
 func _process(delta: float) -> void:
 	_t += delta
@@ -58,7 +58,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	# Sky bands then grass.
-	var horizon := 620.0
+	var horizon := 470.0
 	var bands := 10
 	for i in bands:
 		var f := float(i) / float(bands - 1)
@@ -92,9 +92,9 @@ func _draw() -> void:
 	draw_string(font, Vector2(0, 420), "Rebaño", HORIZONTAL_ALIGNMENT_CENTER, 720, 64, CREAM)
 	draw_string(font, Vector2(0, 452), "Lleva cada oveja a su redil", HORIZONTAL_ALIGNMENT_CENTER, 720, 22, Color(0.24, 0.32, 0.2))
 	# Buttons.
-	_button(BTN_PLAY, "Jugar", 26)
-	_button(BTN_LEVELS, "Niveles", 20)
-	_button(BTN_OPTIONS, "Opciones", 20)
+	_button(BTN_PLAY, "Jugar", 44)
+	_button(BTN_LEVELS, "Niveles", 38)
+	_button(BTN_OPTIONS, "Opciones", 38)
 	# Wandering sheep.
 	for s in _sheep:
 		var bob := sin(_t * 8.0 + s["phase"]) * 2.0

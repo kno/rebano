@@ -40,10 +40,14 @@ func _ready() -> void:
 	bench.hold_ended.connect(func(): _held = -1; field_view.preview_ids = [] as Array[int])
 	hud.action_pressed.connect(_on_action)
 	hud.back_pressed.connect(func(): back_pressed.emit())
+	hud.restart_pressed.connect(_restart)
+	visibility_changed.connect(_sync_hud_visibility)   # the HUD is a CanvasLayer: it ignores our visibility
+	_sync_hud_visibility()
 	_restart()
 
 # Start playing the level at `index` (used by Root when a screen asks for it).
 func start_at(index: int) -> void:
+	hud.close_menu()
 	level_index = index
 	_load_level()
 	_restart()
@@ -81,7 +85,15 @@ func _on_tapped(i: int) -> void:
 	bench.show_hint = false
 	sim.act(i)
 
+func _sync_hud_visibility() -> void:
+	hud.visible = visible
+	if not visible:
+		hud.close_menu()
+
 func _physics_process(_delta: float) -> void:
+	bench.locked = hud.menu_open
+	if hud.menu_open:
+		return
 	_frame += 1
 	if _demo and DEMO_ACTS.has(_frame):
 		bench.show_hint = false
@@ -96,7 +108,7 @@ func _publish() -> void:
 	field_view.snap = snap
 	bench.snap = snap
 	bench.playing = snap["status"] == LevelSim.PLAYING
-	hud.show_progress(_level_label(), snap["penned_total"], def.sheep.size())
+	hud.show_progress(_level_label(), def.sheep.size() - int(snap["penned_total"]))
 	hud.show_status(snap["status"], _is_last(), sim.loss_colour())
 	if snap["status"] == LevelSim.WON and not _won_emitted:
 		_won_emitted = true
@@ -108,4 +120,4 @@ func _is_last() -> bool:
 func _level_label() -> String:
 	if level_index < 0:
 		return def.title
-	return "Nivel %d/%d · %s" % [level_index + 1, Levels.PATHS.size(), def.title]
+	return "Nivel %d" % (level_index + 1)

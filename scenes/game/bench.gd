@@ -15,6 +15,7 @@ const HOLD_TIME := 0.4
 var snap: Dictionary = {}     # LevelSim.snapshot(), set by Game
 var dogs: Array[Dog] = []
 var playing := true
+var locked := false   # set while a menu covers the field: touches are ignored
 var show_hint := true
 var _press := -1
 var _hold := 0.0
@@ -38,6 +39,8 @@ func dog_at(p: Vector2) -> int:
 	return -1
 
 func _unhandled_input(event: InputEvent) -> void:
+	if locked:
+		return
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	if event.pressed:
