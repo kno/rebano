@@ -17,22 +17,18 @@ sheep = Array[Dictionary]([{
 }, {
 "colour": "coral",
 "id": 2,
-"pos": Vector2(190, 594)
-}, {
-"colour": "coral",
-"id": 3,
-"pos": Vector2(224, 594)
+"pos": Vector2(258, 560)
 }, {
 "colour": "sky",
-"id": 4,
+"id": 3,
 "pos": Vector2(480, 600)
 }, {
 "colour": "sky",
-"id": 5,
+"id": 4,
 "pos": Vector2(514, 600)
 }])
 pens = Array[Dictionary]([{
-"capacity": 4,
+"capacity": 3,
 "colour": "coral",
 "position": Vector2(70, 600)
 }, {
@@ -41,15 +37,24 @@ pens = Array[Dictionary]([{
 "position": Vector2(650, 600)
 }])
 dogs = Array[Dictionary]([{
-"capacity": 2,
 "colour": "coral",
-"gate": Vector2(166.7, 1070)
+"gate": Vector2(166.7, 1070),
+"lane": 0
 }, {
-"capacity": 2,
 "colour": "sky",
-"gate": Vector2(360, 1070)
+"gate": Vector2(166.7, 1070),
+"lane": 0
 }, {
-"capacity": 2,
 "colour": "coral",
-"gate": Vector2(553.3, 1070)
+"gate": Vector2(360, 1070),
+"lane": 1
+}, {
+"colour": "sky",
+"gate": Vector2(360, 1070),
+"lane": 1
+}, {
+"colour": "coral",
+"gate": Vector2(553.3, 1070),
+"lane": 2
 }])
+hedges = Array[Rect2]([Rect2(150, 640, 80, 24)])

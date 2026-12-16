@@ -4,6 +4,7 @@ extends Node2D
 
 var _start: StartScreen
 var _levels: LevelSelect
+var _options: OptionsScreen
 var _game: Game
 var _completed := 0
 
@@ -12,12 +13,16 @@ func _ready() -> void:
 	_completed = Progress.load_completed()
 	_start = load("res://scenes/screens/start_screen.tscn").instantiate() as StartScreen
 	_levels = load("res://scenes/screens/level_select.tscn").instantiate() as LevelSelect
+	_options = load("res://scenes/screens/options_screen.tscn").instantiate() as OptionsScreen
 	_game = load("res://scenes/game/game.tscn").instantiate() as Game
 	add_child(_start)
 	add_child(_levels)
+	add_child(_options)
 	add_child(_game)
 	_start.play_pressed.connect(func(): _play(Progress.play_index(_completed)))
 	_start.levels_pressed.connect(_show_levels)
+	_start.options_pressed.connect(_show_options)
+	_options.back_pressed.connect(_show_start)
 	_levels.level_chosen.connect(_play)
 	_levels.back_pressed.connect(_show_start)
 	_game.won.connect(_on_won)
@@ -40,14 +45,24 @@ func _play(index: int) -> void:
 func _show_game() -> void:
 	_start.visible = false
 	_levels.visible = false
+	_options.visible = false
 	_game.visible = true
 
 func _show_start() -> void:
 	_game.visible = false
 	_levels.visible = false
+	_options.visible = false
 	_start.visible = true
 
 func _show_levels() -> void:
 	_game.visible = false
 	_start.visible = false
+	_options.visible = false
 	_levels.visible = true
+
+func _show_options() -> void:
+	_game.visible = false
+	_start.visible = false
+	_levels.visible = false
+	_options.refresh()
+	_options.visible = true

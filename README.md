@@ -1,85 +1,37 @@
 # Rebaño
 
-A mobile puzzle game built with Godot 4 (GDScript), portrait 720x1280. Tap a sheepdog: it herds the sheep of its colour that it can see into its pen (nearest first, up to its capacity) and leaves. Every other sheep flees from it and the field rearranges. You win when the field is empty; you lose when no dogs are left and sheep remain. Long-press a dog to preview its sight area and which sheep it would take.
+A mobile puzzle game built with Godot 4 (GDScript), portrait 720x1558 (the 390x844 proposal x1.846). Dogs wait in lanes (columns at the bottom, queued in order, possibly of mixed colours); only the front dog of each lane can be tapped. A dog herds exactly ONE sheep: the nearest sheep of its colour that it can see into its pen, then leaves and the next dog of its lane advances. Every other sheep flees from it and the field rearranges. There is exactly one dog per sheep of each colour, so you win when the field is empty and you lose as soon as a colour has fewer dogs left than sheep on the field. Long-press a dog (hold) to see what it sees: the field zone its gate cannot see (sight is a straight line from the gate to the sheep's centre, blocked by hedges) is shaded black (~0.45), the gate is marked, and the sheep of its colour get a bright ring when seen or a dimmed red dashed ring when a hedge hides them; release to go back to normal. When the game is lost by blocking (no front dog sees a sheep of its colour) and front dogs remain, the field shows the same shadow for each of them, changing every second, and the bench frames the dog being shown; losing for lack of dogs of a colour shows no shadow. The end message is a band under the header so the field stays visible. A refused tap (dog sees no sheep) shakes the dog and, on mobile, vibrates 60 ms; Opciones (start screen) has a "Vibración: Sí/No" switch (default on) saved in `user://settings.cfg` by `levels/settings.gd` (`Settings`). The Android export enables the `VIBRATE` permission.
 
 The previous Pixi version is archived at tag `pixi-final`.
 
-## Architecture rule
+## Visual kit and resolution
 
-**the simulation never draws and the renderer never decides.** The simulation (`sim/`) is plain GDScript (`RefCounted`, no scene nodes), fixed-timestep, seeded RNG, fully deterministic (no Godot physics engine). Scenes only read its state and draw it.
+The look follows the "Juego de ovejas y perros pastores" proposal, kept in `design/propuesta-ovejas/` (HTML sources, `canvas.json`, `shots/`). `scenes/ui/kit.gd` (`Kit`) holds its exact palette (Pradera, Arbusto, Madera, Crema, Acento, Tinta, Rojo, Azul, Verde; `Palette` reads it), the bundled fonts (`assets/fonts/`: Fredoka for titles, Nunito for text, variable TTFs, OFL licences next to them; weights via `Kit.title_font(w)` / `Kit.text_font(w)`) and the art loader. Teams are colour + symbol: coral = red circle, sky = blue square, lime = green triangle. Art is SVG in `assets/art/` (`sheep_*`, `dog_*` with cushion, `pen_*` with gate stick, `hedge_long`, `hedge_round`, `meadow`), imported at 3x (meadow 2x); sheep and dogs face right and flip horizontally instead of rotating.
 
-## Open and run
-
-- Requires Godot 4.8 (`godot` on PATH).
-- Editor: `godot -e --path .` (or open `project.godot` in Godot).
-- Run: `godot --path .`
-
-## Tests (headless)
-
-```
-tools/test.sh                               # whole suite (res://test)
-tools/test.sh -a res://test/smoke_test.gd   # a single file
-```
-
-Wraps the gdUnit4 command-line runner and exits non-zero on failure. Reports go to `reports/` (git-ignored).
-
-Clean clone: gdUnit4's runner needs Godot's script class cache, which lives in the git-ignored `.godot/`. If `.godot/global_script_class_cache.cfg` is missing, `tools/test.sh` first runs `godot --headless --editor --quit` to build it, then runs the tests and returns their exit code.
-
-Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-gdunit-labs/gdUnit4/releases/tag/v6.2.3.
-
-## Layout
-
-- `sim/` — pure simulation (no drawing)
-- `scenes/` — scenes and rendering: `main.tscn` (project main scene, instances `game/game.tscn`), `game/` (the real game: `game.gd` ticks the sim and publishes its snapshot; `field_view.gd` draws sheep/dog/pens; `bench.gd` (`DogBench`) draws the dog bench and turns taps/long-press into signals; `hud.gd` banner, progress and won/lost overlay), `sandbox/` (throwaway viewer, still used by `tools/measure_pace.gd`)
-- `levels/` — handmade levels as `LevelDef` resources (`level_NN.tres`)
-- `tools/` — utilities (`test.sh`, `validate_all.sh`, `measure_pace.gd`, `validate.gd`)
-- `test/` — gdUnit4 suites
-- `addons/gdUnit4/` — test framework
-- `odd/` — specs and tasks
-
-## Sim API (`sim/`)
-
-- `Sheep` (`sim/sheep.gd`): `id: int`, `colour: String`, `position: Vector2`, `velocity: Vector2`.
-- `Flock` (`sim/flock.gd`): `Flock.new(field: Rect2, seed: int)`, `add_sheep(id, colour, pos) -> Sheep`, `step(threats: Array[Vector2])`, `sheep: Array[Sheep]`.
-  - `step()` advances exactly one fixed timestep (`Flock.DT` = 1/60 s). Field and positions are in logical units.
-  - Behaviour: separation, cohesion, alignment, seeded wander, flee from every threat within `FEAR_RADIUS` (stronger when closer), speed cap, hard `MIN_DISTANCE` between sheep, sheep clamped inside the field. All tunables are constants at the top of `sim/flock.gd`.
-  - Deterministic: same seed, same sheep (same insertion order) and same threat sequence give bit-identical state. The only randomness is the flock's own `RandomNumberGenerator`.
-  - Neighbour lookup uses a uniform grid (cell = `NEIGHBOR_RADIUS`) with preallocated buffers; 200 sheep × 600 steps takes about 1.1 s headless.
-- `Dog` (`sim/dog.gd`): `colour`, `capacity` (sheep per outing), `gate` (entry point on the field edge). `Pen` (`sim/pen.gd`): `colour`, `capacity`, `position` (opening on the field edge); one pen per colour.
-- `LevelSim` (`sim/level_sim.gd`): `LevelSim.new({field: Rect2, seed: int, sheep: [{id, colour, pos}], pens: [Pen], dogs: [Dog], hedges: [Rect2] (optional)})`; the dog order in `dogs` is the bench.
-  - Hedges: static axis-aligned rectangles inside the field. **Sight**: a dog only picks (and `preview` only lists) sheep of its colour whose gate→sheep-centre segment touches no hedge (sheep size ignored). **Solid**: after each `Flock.step` a sheep strictly inside a hedge is moved to its nearest edge and loses the velocity component into it; the dog is pushed out the same way and, when a hedge blocks the straight path to its drive point, heads for the best visible corner of the hedge (grown by `HEDGE_MARGIN`) and re-plans from there; the drive cap still ends every outing. Hedges are level data, so `duplicate_state`/`restore` and the validator need nothing extra.
-  - `act(bench_index) -> {accepted, events, reason}`: releases that dog, or, if a dog is already out, **queues** it (event `dog_queued` with `position` in the queue, 1 = next). Rejected (`bad_index`, `not_playing`, `dog_used`, `dog_queued`) leaves the state untouched. When the active dog leaves, the next queued dog is released automatically in the same tick (event `dog_released`), picking its sheep at that moment; the queue is dropped if the field is empty. On release the dog picks, once, the sheep of its colour it can see from its gate (`_sees`: the segment from the gate to the sheep's centre must not touch a hedge; sheep it cannot see stay on the field), nearest first, up to `min(dog capacity, pen remaining capacity)`.
-  - `tick() -> events`: one tick = `SUBSTEPS` (8) fixed `Flock` steps, so sim time runs 8x faster than the 60 fps wall clock (pace: a typical sandbox outing is ~3 s, was ~27 s; measure with `godot --headless -s tools/measure_pace.gd`). Per sub-step the dog (speed `DOG_SPEED` = 300) stands `DRIVE_OFFSET` behind the picked sheep closest to the pen, on the far side from the pen, and is a threat to **all** sheep through `Flock.step`, so others are displaced. A picked sheep within `PEN_RADIUS` of its pen is removed from the field and counted. When none are left (or after `DRIVE_MAX_STEPS`) the dog walks back to its gate (at most `LEAVE_MAX_STEPS`) and becomes inactive, so an outing always ends within `DRIVE_MAX_STEPS` (300) `+ LEAVE_MAX_STEPS` (75) ticks, about 6 s at 60 fps. Caps count ticks.
-  - `status()`: `playing` (also while the queue is non-empty) / `won` (field empty) / `lost` (no dog is out, none queued and no unused dog has pen room and a sheep of its colour left). `progress()`: penned / total. `preview(i)`: ids the dog would take if released now, also for a queued dog (empty if it is used or the level is over), no mutation. `run_to_rest()`: ticks until no dog is out and the queue is drained (bounded). `snapshot()`: full observable state, for determinism checks.
-  - Events (Dictionaries with `type`): `dog_queued`, `dog_released`, `sheep_penned`, `dog_left`, `won`, `lost`.
-
-## Levels (`levels/`, `sim/level_def.gd`)
-
-`LevelDef` is a plain-data `Resource`: `title`, `field: Rect2`, `seed`, `sheep: [{id, colour, pos}]`, `pens: [{colour, capacity, position}]`, `dogs: [{colour, capacity, gate}]` (bench order = array order), `hedges: Array[Rect2]` (default empty; keep them inside the field, away from gates and pens, thicker than ~8 units). `to_sim_def()` converts it to the Dictionary `LevelSim` takes. The game starts at level 1 and follows `Levels.PATHS` (`levels/levels.gd`): "Siguiente" loads the next level (after level 10 it shows "¡Has terminado!" and goes back to 1), "Reintentar" reloads the current one; the HUD shows `Nivel N/10 · title`. Override the start with `-- --level res://levels/x.tres` (a path outside the list works; "Siguiente" then goes to level 1).
-
-Add a level: add an entry to `levels/level_specs.py`, run `python3 levels/gen_levels.py N` to write `levels/level_NN.tres`, add the path to `Levels.PATHS` (`levels/levels.gd`) and validate it (below). Don't hand-edit the `.tres`. Keep it inside the safe area so nothing is cut: field within x 60..660, y 110..1090 (banner on top, bench from y 1100); pen positions and dog gates on the field edge; sheep inside the field. Colours: `coral`, `sky`, `lime`. One pen per colour. Dogs are laid out evenly on the bench (3-6 fit in 720 px). `test/levels/` checks that `level_01.tres` loads, fits the safe area and plays to rest, and that every level in the list loads, has 2-6 dogs, tight capacity per colour and sane hedges (no validator run in the suite: too slow).
+The viewport is 720x1558 (stretch `canvas_items`/`keep`, portrait). Sim coordinates and `levels/*.tres` are unchanged: `FieldView` sits at `(0, FieldView.OFFSET)` with `OFFSET = 100`, so the sim field (70,130)-(650,1070) is drawn at y 230-1170 (proposal: top pens y~233, bench from y~1226). Use `FieldView.to_screen` / `to_sim` to convert; the bench and HUD live in screen coordinates.
 
 ### Level list and design rules
 
 Levels are authored in `levels/level_specs.py` and written with `python3 levels/gen_levels.py [N ...]` (pens/gates use fixed positions; one `.tres` per level). `gen_levels.py --out DIR` writes to another directory; a test checks the committed `.tres` equal the generator output (skipped if `python3` is missing). Validate every level after editing (below); `tools/validate_all.sh` (opt-in, ~3.5 min, not in `tools/test.sh`) runs `validate.gd --seeds 1` on every level in `Levels.PATHS` and fails if any is unsolvable.
 
-| N | Title | Dogs | Colours | Hedges |
-|---|-------|------|---------|--------|
-| 1 | Primer perro | 2 | 2 | 0 |
-| 2 | Dos de un color | 3 | 2 | 0 |
-| 3 | Un seto | 5 | 3 | 1 |
-| 4 | Tras la valla | 5 | 3 | 1 |
-| 5 | Cada perro a lo suyo | 5 | 3 | 1 |
-| 6 | El seto | 5 | 3 | 1 |
-| 7 | Pasto escondido | 6 | 3 | 1 |
-| 8 | Rodear el seto | 6 | 3 | 1 |
-| 9 | Dos setos | 6 | 3 | 2 |
-| 10 | El laberinto | 6 | 3 | 2 |
+| N | Title | Dogs | Lanes | Colours | Hedges | Winning orders (seed 1) |
+|---|-------|------|-------|---------|--------|------|
+| 1 | Primer perro | 4 | 2 | 2 | 0 | 6/6 (100%) |
+| 2 | Dos de un color | 5 | 3 | 2 | 1 | 18/21 (86%) |
+| 3 | Un seto | 6 | 3 | 3 | 1 | 46/57 (81%) |
+| 4 | Tras la valla | 6 | 3 | 3 | 1 | 31/34 (91%) |
+| 5 | Cada perro a lo suyo | 6 | 3 | 3 | 1 | 40/55 (73%) |
+| 6 | Un pasillo | 7 | 3 | 3 | 2 | 54/77 (70%) |
+| 7 | Pasto escondido | 7 | 3 | 3 | 1 | 52/93 (56%) |
+| 8 | Rodear el seto | 8 | 3 | 3 | 1 | 115/229 (50%) |
+| 9 | Dos setos | 8 | 4 | 3 | 2 | 100/200 (50%) |
+| 10 | El laberinto | 8 | 4 | 3 | 2 | 98/921 (11%) |
 
-- Tight capacities: per colour, total dog capacity == sheep of that colour == pen capacity.
-- Without hedges every dog always fills its capacity (all sheep visible), so order only matters through flock noise; from level 3 on hedges (which hide sheep from a dog's gate) are what make the release order matter.
-- At most 6 dogs (validator cost); hedges inside the field, away from gates and pens, thicker than ~8 units.
-- Targets: L1-2 at least one winning order; L3-5 win ratio 20-60%; L6-10 5-30%; every level solvable with seed 1 and sensitive orders <= 10% with `--seeds 3`.
+- A dog that sees no sheep of its colour from its gate cannot go out: it is shown dimmed and, when tapped, shakes and nothing changes (`act` returns reason `no_target`); a queued dog is checked again when its turn comes and, if it sees none, is skipped (`dog_skipped`) and stays unused. A dog is never spent without a target. If nothing is out or queued and no front dog sees a sheep of its colour while sheep remain, the level is lost ("Ningún perro puede ver las ovejas que quedan"). Move other dogs first to reorganise the field.
+- Tight counts: per colour, dogs == sheep == pen capacity (no spare dogs; a missed sheep loses that colour).
+- Order matters through the lane queues (which colours sit behind which) and, with hedges hiding sheep from a gate, through which sheep each dog can reach; the ratio column is won/valid orders (only actions that a dog with a visible sheep can take are explored; L1 is trivial by design).
+- At most 8 dogs/sheep per level (validator limit `MAX_DOGS`; lanes cut the number of orders); hedges inside the field, away from gates and pens, thicker than ~8 units.
+- Targets: win ratio roughly decreases with the level (L1 100%, L2-9 50-91%, L10 11%) and every level keeps at least one winning order; every level solvable with seed 1 and sensitive orders <= 10% with `--seeds 3`.
 
 ## Validator (`sim/level_validator.gd`, `tools/validate.gd`)
 
@@ -87,10 +39,10 @@ Levels are authored in `levels/level_specs.py` and written with `python3 levels/
 godot --headless -s tools/validate.gd -- levels/level_01.tres [--seeds N] [--list]
 ```
 
-To validate a level run it with `--seeds 3` (6 dogs take about 2 minutes) and check `solvable: true`, the win ratio and `sensitive orders` <= 10%.
+To validate a level run it with `--seeds 3` (8 dogs take well under a minute with lanes) and check `solvable: true`, the win ratio and `sensitive orders` <= 10%.
 
 Plays every release order of the level's dogs (an order = a permutation of bench indices; each dog goes out after the previous one left, like the queue) and prints dogs, orders, orders won, win ratio, solvable, an example winning order, wins per first dog and elapsed time. `--seeds N` re-runs all orders with the level seed replaced by seed+k and reports how many orders change outcome across seeds (`sensitive orders`: wins depend on flock noise, not only on the order). `--list` prints every order with WIN/LOSE and sheep penned. Exit code: 0 solvable, 1 not solvable, 2 bad input. Up to 8 dogs.
 
 API: `LevelValidator.new().validate(level_def_or_sim_dict, {seeds = 1}) -> Dictionary` (`dogs`, `orders_total`, `orders_won`, `win_ratio`, `solvable`, `example_order`, `wins_by_first_dog`, `outings`, `orders`, `elapsed_ms`; with seeds > 1 also `sensitive_orders`, `sensitive_ratio`, `won_by_seed`). It walks the permutation tree depth-first on one `LevelSim`, restoring the parent state with `LevelSim.duplicate_state()` / `restore(state)` after each outing, and stops a branch once the level is won or lost.
 
-Visual check: `godot --path . --write-movie /tmp/x/f.png --fixed-fps 60 --quit-after 1100 -- --demo` (the demo releases all five dogs; the end overlay shows near frame 1000).
+Visual check: `godot --path . --write-movie /tmp/x/f.png --fixed-fps 60 --quit-after 1100 -- --demo` (the demo releases the front dogs; the end overlay shows near frame 1000).

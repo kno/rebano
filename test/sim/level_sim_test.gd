@@ -13,16 +13,19 @@ func _def(sheep: Array, pens: Array, dogs: Array, seed_value := 1) -> Dictionary
 func _red_pen(cap := 5) -> Pen:
 	return Pen.new("red", cap, PEN_POS)
 
-# Three red sheep at growing distance from the gate, two blue ones.
-func _mixed_def(dog_cap := 2, pen_cap := 5) -> Dictionary:
+func _dog(colour: String, lane: int, gate := GATE) -> Dog:
+	return Dog.new(colour, 1, gate, lane)
+
+# Three red sheep at growing distance from the gate, two blue ones; one dog per sheep, one lane per dog.
+func _mixed_def() -> Dictionary:
 	return _def([
 		_sheep(1, "red", Vector2(300, 900)),
 		_sheep(2, "red", Vector2(420, 700)),
 		_sheep(3, "red", Vector2(300, 500)),
 		_sheep(4, "blue", Vector2(200, 800)),
 		_sheep(5, "blue", Vector2(520, 600)),
-	], [_red_pen(pen_cap), Pen.new("blue", 5, Vector2(0, 640))],
-		[Dog.new("red", dog_cap, GATE), Dog.new("blue", 2, Vector2(0, 1280))])
+	], [_red_pen(), Pen.new("blue", 5, Vector2(0, 640))],
+		[_dog("red", 0), _dog("blue", 1, Vector2(0, 1280)), _dog("red", 2), _dog("red", 3), _dog("blue", 4, Vector2(0, 1280))])
 
 func _penned_ids(events: Array) -> Array:
 	var ids := []
@@ -44,51 +47,58 @@ func _release_and_rest(sim: LevelSim, index: int) -> Array:
 	events.append_array(sim.run_to_rest())
 	return events
 
-func test_dog_pens_exactly_its_colour_nearest_first_up_to_capacity() -> void:
-	var sim := LevelSim.new(_mixed_def(2))
-	var events := _release_and_rest(sim, 0)
-	assert_array(_penned_ids(events)).contains_exactly_in_any_order([1, 2])
-	assert_array(_on_field(sim)).contains_exactly_in_any_order([3, 4, 5])
-
-func test_pen_capacity_limits_what_is_penned() -> void:
-	var sim := LevelSim.new(_mixed_def(3, 1))
+func test_dog_pens_exactly_one_sheep_the_nearest_of_its_colour() -> void:
+	var sim := LevelSim.new(_mixed_def())
 	var events := _release_and_rest(sim, 0)
 	assert_array(_penned_ids(events)).contains_exactly([1])
 	assert_array(_on_field(sim)).contains_exactly_in_any_order([2, 3, 4, 5])
 
+func test_equidistant_sheep_are_tie_broken_by_lower_id() -> void:
+	var def := _def([_sheep(7, "red", Vector2(260, 800)), _sheep(3, "red", Vector2(460, 800))], [_red_pen()],
+		[_dog("red", 0), _dog("red", 1)])
+	assert_array(LevelSim.new(def).preview(0)).is_equal([3])
+
 func test_other_colours_are_displaced_but_not_penned() -> void:
-	var sim := LevelSim.new(_mixed_def(3))
+	var sim := LevelSim.new(_mixed_def())
 	var before := {}
 	for s in sim.flock.sheep:
 		before[s.id] = s.position
 	var events := _release_and_rest(sim, 0)
-	assert_array(_penned_ids(events)).contains_exactly_in_any_order([1, 2, 3])
+	assert_array(_penned_ids(events)).contains_exactly([1])
+	var moved := 0
 	for s in sim.flock.sheep:
-		assert_str(s.colour).is_equal("blue")
-		assert_bool(s.position.is_equal_approx(before[s.id])).is_false()
+		if s.colour == "blue" and not s.position.is_equal_approx(before[s.id]):
+			moved += 1
+	assert_int(moved).is_greater(0)
 
 func test_preview_equals_sheep_actually_penned() -> void:
-	var sim := LevelSim.new(_mixed_def(2))
+	var sim := LevelSim.new(_mixed_def())
 	var preview := sim.preview(0)
-	assert_array(preview).is_equal([1, 2])
+	assert_array(preview).is_equal([1])
 	var snap := sim.snapshot()
 	sim.preview(0)
 	assert_that(sim.snapshot()).is_equal(snap)
 	var events := _release_and_rest(sim, 0)
-	assert_array(_penned_ids(events)).contains_exactly_in_any_order(preview)
+	assert_array(_penned_ids(events)).contains_exactly(preview)
 
 func test_preview_of_unavailable_dog_is_empty() -> void:
-	var sim := LevelSim.new(_mixed_def(2))
+	var sim := LevelSim.new(_mixed_def())
 	assert_array(sim.preview(-1)).is_empty()
 	assert_array(sim.preview(7)).is_empty()
 	_release_and_rest(sim, 0)
 	assert_array(sim.preview(0)).is_empty()
 
+func test_preview_of_a_dog_that_is_not_the_lane_front_is_empty() -> void:
+	var def := _mixed_def()
+	def["dogs"] = [_dog("red", 0), _dog("red", 0), _dog("red", 1), _dog("blue", 2), _dog("blue", 2)]
+	var sim := LevelSim.new(def)
+	assert_array(sim.preview(0)).is_equal([1])
+	assert_array(sim.preview(1)).is_empty()
+
 func test_rejected_moves_leave_snapshot_unchanged() -> void:
 	# Red-only, fully playable level with two red dogs so the indices are explicit.
-	var def := _def([_sheep(1, "red", Vector2(300, 900)), _sheep(2, "red", Vector2(420, 700)),
-		_sheep(3, "red", Vector2(300, 500))], [_red_pen()],
-		[Dog.new("red", 2, GATE), Dog.new("red", 1, GATE)])
+	var def := _def([_sheep(1, "red", Vector2(300, 900)), _sheep(2, "red", Vector2(420, 700))], [_red_pen()],
+		[_dog("red", 0), _dog("red", 1)])
 	var sim := LevelSim.new(def)
 	var before := sim.snapshot()
 	for bad in [-1, 2, 99]:
@@ -113,7 +123,7 @@ func test_rejected_moves_leave_snapshot_unchanged() -> void:
 
 func test_move_rejected_when_level_not_playing() -> void:
 	var def := _def([_sheep(1, "red", Vector2(300, 700))], [_red_pen()],
-		[Dog.new("red", 1, GATE), Dog.new("red", 1, GATE)])
+		[_dog("red", 0), _dog("red", 1)])
 	var sim := LevelSim.new(def)
 	_release_and_rest(sim, 0)
 	assert_str(sim.status()).is_equal(LevelSim.WON)
@@ -124,42 +134,27 @@ func test_move_rejected_when_level_not_playing() -> void:
 
 func test_win_when_field_is_empty() -> void:
 	var def := _def([_sheep(1, "red", Vector2(300, 700)), _sheep(2, "red", Vector2(400, 800))],
-		[_red_pen()], [Dog.new("red", 2, GATE)])
+		[_red_pen()], [_dog("red", 0), _dog("red", 0)])
 	var sim := LevelSim.new(def)
 	assert_str(sim.status()).is_equal(LevelSim.PLAYING)
 	assert_float(sim.progress()).is_equal(0.0)
-	var events := _release_and_rest(sim, 0)
+	_release_and_rest(sim, 0)
+	assert_float(sim.progress()).is_equal(0.5)
+	var events := _release_and_rest(sim, 1)
 	assert_str(sim.status()).is_equal(LevelSim.WON)
 	assert_float(sim.progress()).is_equal(1.0)
 	var types := events.map(func(e): return e["type"])
 	assert_array(types).contains(["dog_released", "sheep_penned", "dog_left", "won"])
 	assert_array(types).not_contains(["lost"])
 
-func test_lose_when_dogs_run_out_with_sheep_left() -> void:
-	var def := _def([_sheep(1, "red", Vector2(300, 700)), _sheep(2, "red", Vector2(400, 800))],
-		[_red_pen()], [Dog.new("red", 1, GATE)])
-	var sim := LevelSim.new(def)
-	var events := _release_and_rest(sim, 0)
-	assert_str(sim.status()).is_equal(LevelSim.LOST)
-	assert_float(sim.progress()).is_equal(0.5)
-	assert_array(events.map(func(e): return e["type"])).contains(["lost"])
-
-func test_lose_when_no_remaining_dog_can_take_the_rest() -> void:
-	# Pen holds 1; a second red dog is left but its pen is full, and a blue sheep has no dog.
-	var def := _def([_sheep(1, "red", Vector2(300, 700)), _sheep(2, "red", Vector2(400, 800))],
-		[_red_pen(1)], [Dog.new("red", 2, GATE), Dog.new("red", 2, GATE)])
-	var sim := LevelSim.new(def)
-	assert_str(sim.status()).is_equal(LevelSim.PLAYING)
-	_release_and_rest(sim, 0)
-	assert_str(sim.status()).is_equal(LevelSim.LOST)
-
 func test_lose_early_when_a_colour_loses_its_last_dog() -> void:
 	# A red sheep and a blue sheep are on the field, but only a red dog exists: the blue
 	# sheep can never be penned, so the level is lost before the red dog has even run.
 	var def := _def([_sheep(1, "red", Vector2(300, 700)), _sheep(2, "blue", Vector2(400, 800))],
-		[_red_pen()], [Dog.new("red", 5, GATE)])
+		[_red_pen()], [_dog("red", 0)])
 	var sim := LevelSim.new(def)
 	assert_str(sim.status()).is_equal(LevelSim.LOST)
+	assert_str(sim.loss_colour()).is_equal("blue")
 	var before := sim.snapshot()
 	var r := sim.act(0)
 	assert_bool(r["accepted"]).is_false()
@@ -168,20 +163,21 @@ func test_lose_early_when_a_colour_loses_its_last_dog() -> void:
 
 func test_playing_while_a_remaining_dog_can_still_help() -> void:
 	var def := _def([_sheep(1, "red", Vector2(300, 700)), _sheep(2, "red", Vector2(400, 800))],
-		[_red_pen()], [Dog.new("red", 1, GATE), Dog.new("red", 1, GATE)])
+		[_red_pen()], [_dog("red", 0), _dog("red", 0)])
 	var sim := LevelSim.new(def)
 	_release_and_rest(sim, 0)
 	assert_str(sim.status()).is_equal(LevelSim.PLAYING)
+	assert_str(sim.loss_colour()).is_equal("")
 
 func _full_run() -> Dictionary:
 	var rows := []
 	var r := RandomNumberGenerator.new()
 	r.seed = 11
-	for i in 12:
+	for i in 3:
 		rows.append(_sheep(i, ["red", "blue", "green"][i % 3], Vector2(r.randf_range(60, 660), r.randf_range(300, 1000))))
-	var def := _def(rows, [Pen.new("red", 4, PEN_POS), Pen.new("blue", 4, Vector2(0, 640)),
-		Pen.new("green", 4, Vector2(720, 640))],
-		[Dog.new("red", 3, GATE), Dog.new("blue", 3, Vector2(100, 1280)), Dog.new("green", 3, Vector2(620, 1280))], 5)
+	var def := _def(rows, [Pen.new("red", 1, PEN_POS), Pen.new("blue", 1, Vector2(0, 640)),
+		Pen.new("green", 1, Vector2(720, 640))],
+		[_dog("red", 0), _dog("blue", 1, Vector2(100, 1280)), _dog("green", 2, Vector2(620, 1280))], 5)
 	var sim := LevelSim.new(def)
 	for i in [1, 0, 2]:
 		sim.act(i)
@@ -195,7 +191,7 @@ func test_whole_level_run_is_deterministic() -> void:
 	assert_int(a["penned_total"]).is_greater(0)
 
 func test_outing_always_terminates_within_cap() -> void:
-	var sim := LevelSim.new(_mixed_def(3))
+	var sim := LevelSim.new(_mixed_def())
 	sim.drive_step_limit = 5
 	sim.act(0)
 	var n := 0
@@ -206,7 +202,7 @@ func test_outing_always_terminates_within_cap() -> void:
 	assert_int(sim.snapshot()["active"]).is_equal(-1)
 
 func test_default_outing_terminates_within_cap() -> void:
-	var sim := LevelSim.new(_mixed_def(3))
+	var sim := LevelSim.new(_mixed_def())
 	sim.act(0)
 	var n := 0
 	while sim.snapshot()["active"] >= 0 and n < 10000:
@@ -217,10 +213,11 @@ func test_default_outing_terminates_within_cap() -> void:
 # ---- Queue: one dog out at a time, the rest wait in tap order ----
 
 func _queue_def() -> Dictionary:
-	# Explicit bench so the queue tests can name red=0, blue=1, red1=2 regardless of _mixed_def.
-	var def := _mixed_def(2)
-	def["dogs"] = [Dog.new("red", 2, GATE), Dog.new("blue", 2, Vector2(0, 1280)),
-		Dog.new("red", 1, Vector2(620, 1280))]
+	# Two red and two blue sheep, one dog (own lane) each: red=0, blue=1, red=2, blue=3.
+	var def := _mixed_def()
+	def["sheep"] = def["sheep"].filter(func(sh): return sh["id"] != 3)
+	def["dogs"] = [_dog("red", 0), _dog("blue", 1, Vector2(0, 1280)), _dog("red", 2, Vector2(620, 1280)),
+		_dog("blue", 3, Vector2(0, 1280))]
 	return def
 
 func _types(events: Array) -> Array:
@@ -273,12 +270,12 @@ func test_queued_dogs_are_released_automatically_in_tap_order() -> void:
 
 func test_queued_dog_picks_its_sheep_at_release_time() -> void:
 	var sim := LevelSim.new(_queue_def())
-	sim.act(0)             # red dog, takes 2 of 3 red sheep
-	sim.act(2)             # red dog capacity 1, queued
+	sim.act(0)             # red dog, takes the nearest red sheep (1)
+	sim.act(2)             # second red dog, queued
 	var events := sim.run_to_rest()
 	var released := events.filter(func(e): return e["type"] == "dog_released")
-	assert_array(released[0]["targets"]).is_equal([3])
-	assert_array(_penned_ids(events)).contains_exactly_in_any_order([1, 2, 3])
+	assert_array(released[0]["targets"]).is_equal([2])
+	assert_array(_penned_ids(events)).contains_exactly_in_any_order([1, 2])
 
 func test_preview_of_a_queued_dog_shows_what_it_would_take_now() -> void:
 	var sim := LevelSim.new(_queue_def())
@@ -309,7 +306,7 @@ func test_queued_run_equals_the_same_order_played_one_by_one() -> void:
 	assert_that(queued.snapshot()).is_equal(serial.snapshot())
 
 func test_outing_is_a_few_seconds_at_60_fps() -> void:
-	var sim := LevelSim.new(_mixed_def(3))
+	var sim := LevelSim.new(_mixed_def())
 	sim.act(0)
 	var n := 0
 	while sim.snapshot()["active"] >= 0 and n < 10000:

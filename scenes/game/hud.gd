@@ -9,6 +9,7 @@ signal restart_pressed
 
 const HEADER_HEIGHT := 100.0
 const GEAR_SIZE := 80.0
+const OVERLAY_HEIGHT := 190.0
 
 var menu_open := false
 var _level_label: Label
@@ -19,7 +20,7 @@ var _overlay_title: Label
 var _overlay_sub: Label
 var _overlay_button: Button
 
-const COLOUR_NAMES := {"coral": "rojizo", "sky": "azul", "lime": "lima"}
+const COLOUR_PLURALS := {"coral": "rojizos", "sky": "azules", "lime": "limas"}   # dog colour, plural, for the loss message
 
 func _ready() -> void:
 	layer = 10
@@ -34,14 +35,14 @@ func _ready() -> void:
 	_build_menu()
 	_overlay = ColorRect.new()
 	(_overlay as ColorRect).color = Color(0, 0, 0, 0.45)
-	_overlay.position = Vector2(0, 480)
-	_overlay.size = Vector2(720, 260)
+	_overlay.position = Vector2(0, HEADER_HEIGHT)   # a band under the header: the field below stays visible
+	_overlay.size = Vector2(720, OVERLAY_HEIGHT)
 	add_child(_overlay)
-	_overlay_title = _label(_overlay, Vector2(0, 20), 72, Color.WHITE)
-	_overlay_sub = _label(_overlay, Vector2(40, 108), 24, Color(1, 0.9, 0.8))
+	_overlay_title = _label(_overlay, Vector2(0, 4), 56, Color.WHITE)
+	_overlay_sub = _label(_overlay, Vector2(0, 70), 22, Color(1, 0.9, 0.8))
 	_overlay_button = Button.new()
-	_overlay_button.position = Vector2(230, 150)
-	_overlay_button.size = Vector2(260, 80)
+	_overlay_button.position = Vector2(210, 108)
+	_overlay_button.size = Vector2(300, 72)
 	_overlay_button.add_theme_font_size_override("font_size", 32)
 	_overlay_button.focus_mode = Control.FOCUS_NONE
 	_overlay_button.pressed.connect(func(): action_pressed.emit())
@@ -135,7 +136,8 @@ func show_progress(level_text: String, pending: int) -> void:
 
 # status: LevelSim.PLAYING hides the overlay; WON/LOST show it with their title and button.
 # `last`: the level just won is the final one, so the message says the game is finished.
-func show_status(status: String, last := false, loss := "") -> void:
+# `blocked`: the loss is "no dog can see the sheep left" instead of "not enough dogs of a colour".
+func show_status(status: String, last := false, loss := "", blocked := false) -> void:
 	_overlay.visible = status != LevelSim.PLAYING
 	var won_text := "¡Has terminado!" if last else "¡Ganado!"
 	_overlay_title.text = won_text if status == LevelSim.WON else "Perdido"
@@ -143,4 +145,4 @@ func show_status(status: String, last := false, loss := "") -> void:
 	var lost := status == LevelSim.LOST and loss != ""
 	_overlay_sub.visible = lost
 	if lost:
-		_overlay_sub.text = "Te quedaste sin perros %s con ovejas fuera" % COLOUR_NAMES.get(loss, loss)
+		_overlay_sub.text = "Ningún perro puede ver las ovejas que quedan" if blocked else "No quedan perros %s suficientes para las ovejas que faltan" % COLOUR_PLURALS.get(loss, loss)

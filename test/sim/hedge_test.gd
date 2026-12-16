@@ -20,9 +20,8 @@ func _sight_def(hedges: Array) -> Dictionary:
 func test_sheep_behind_a_hedge_is_neither_picked_nor_previewed() -> void:
 	var sim := LevelSim.new(_sight_def([HEDGE]))
 	assert_array(sim.preview(0)).is_empty()
-	var events: Array = sim.act(0)["events"]
-	assert_array(events[0]["targets"]).is_empty()
-	sim.run_to_rest()
+	assert_bool(sim.act(0)["accepted"]).is_false()   # nothing can move: blocked from the start
+	assert_str(sim.status()).is_equal(LevelSim.LOST)
 	assert_int(sim.flock.sheep.size()).is_equal(1)   # it stays on the field
 
 func test_same_sheep_in_the_open_is_picked_and_previewed() -> void:
@@ -67,7 +66,7 @@ func test_driving_dog_goes_around_a_hedge_and_the_outing_ends_within_the_cap() -
 func _hidden_def() -> Dictionary:
 	return _def([_sheep(1, "red", Vector2(330, 300)), _sheep(2, "blue", Vector2(300, 350))],
 		[Pen.new("red", 1, Vector2(0, 300)), Pen.new("blue", 1, Vector2(300, 0))],
-		[Dog.new("red", 1, Vector2(60, 600)), Dog.new("blue", 1, Vector2(300, 600))], [HEDGE])
+		[Dog.new("red", 1, Vector2(60, 600), 0), Dog.new("blue", 1, Vector2(300, 600), 1)], [HEDGE])
 
 func test_validator_order_matters_because_a_hedge_hides_a_sheep() -> void:
 	var def := _hidden_def()
@@ -78,19 +77,16 @@ func test_validator_order_matters_because_a_hedge_hides_a_sheep() -> void:
 	for row in r["orders"]:
 		won[row["order"]] = row["won"]
 	assert_bool(won[[0, 1]]).is_true()    # red scares it into view, then blue takes it
-	assert_bool(won[[1, 0]]).is_false()   # blue goes first, sees nothing, is spent
+	assert_bool(won.has([1, 0])).is_false()   # blue goes first: not a valid action, it sees nothing
+	assert_int(r["orders_total"]).is_equal(1)
 	assert_int(r["orders_won"]).is_equal(1)
 
-# A colour stranded (its only dog spent, sheep still hidden) ends the game even while a dog of
-# another colour is out or queued; the other colour's dogs can never save it.
-func test_stranded_colour_ends_game_even_with_other_colour_queued() -> void:
+# A dog that sees nothing cannot go out (rejected, not spent): its colour is not stranded while another dog
+# can still move sheep into its view.
+func test_hidden_dog_is_rejected_and_not_spent() -> void:
 	var sim := LevelSim.new(_hidden_def())
-	sim.act(1)   # blue (hidden) goes out first; it will pen nothing and be spent
-	sim.act(0)   # red queued behind it
-	var guard := 0
-	while sim.snapshot()["active"] != 0 and guard < 800:
-		sim.tick()
-		guard += 1
-	assert_int(sim.snapshot()["active"]).is_equal(0)          # red is now out
-	assert_int(sim.flock.sheep.filter(func(s): return s.colour == "blue").size()).is_equal(1)  # blue sheep remain
-	assert_str(sim.status()).is_equal(LevelSim.LOST)          # blue stranded -> lost now, not when red rests
+	assert_str(sim.status()).is_equal(LevelSim.PLAYING)
+	var r := sim.act(1)   # blue (hidden) cannot go out
+	assert_str(r["reason"]).is_equal("no_target")
+	assert_str(sim.status()).is_equal(LevelSim.PLAYING)
+	assert_bool(sim.is_used(1)).is_false()
