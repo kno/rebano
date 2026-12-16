@@ -1,11 +1,14 @@
 class_name FieldView
 extends Node2D
-## Draws the field: background, fenced pens, sheep, the active dog with its dotted arrow, closed gates as wooden door
-## segments (opened gates draw nothing), and a dog's sight: the part of the field its gate cannot see is shaded
-## (long-press, or the remaining front dogs after a blocked loss). Reads the sim, never changes it.
+## Draws the field: background, fenced pens, mud patches, sheep, the active dog with its dotted arrow, closed gates as
+## wooden door segments (opened gates draw nothing), and a dog's sight: the part of the field its gate cannot see is
+## shaded (long-press, or the remaining front dogs after a blocked loss). Reads the sim, never changes it.
 
 const FLASH_TIME := 0.7
 const SHADOW := Color(0, 0, 0, 0.45)
+# Mud patches: dark olive-brown (Kit.MADERA darkened) at ~0.5 alpha, with a darker 2 px outline.
+const MUD_FILL := Color("5C4A2880")
+const MUD_EDGE := Color("3F331B")
 const SHADOW_REACH := 5000.0            # hedge corners are projected this far from the gate (well outside the field)
 const ROTATE_TIME := 1.0                # after a blocked loss, the dog whose sight shows changes every second
 # The sim field (70,130)-(650,1070) is drawn OFFSET px lower (the node sits at (0, OFFSET)): the proposal (x1.846) puts the top
@@ -78,6 +81,7 @@ func _draw() -> void:
 	for i in sim.gate_rects().size():
 		if not sim.gate_open(i):
 			_draw_field_gate(sim.gate_rects()[i])
+	_draw_mud()
 	var shown := shown_dog()
 	if shown >= 0:
 		_draw_shadow(sim.bench[shown])
@@ -269,6 +273,12 @@ func _draw_puffs() -> void:
 	for pf in _puffs:
 		var t: float = pf["t"]
 		draw_circle(pf["p"], 5.0 + t * 13.0, Color(1, 1, 1, 0.75 * (1.0 - t)))
+
+# Mud patches under the sheep and dogs: brown translucent rects with a darker outline (mud slows, it never blocks).
+func _draw_mud() -> void:
+	for m in sim.flock.mud:
+		draw_rect(m, MUD_FILL, true)
+		draw_rect(m, MUD_EDGE, false, 2.0)
 
 # Sheep of the kit: colour + symbol; the face flips with the horizontal heading (no rotation) and the sheep bobs while it moves.
 func _draw_sheep() -> void:

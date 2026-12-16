@@ -17,9 +17,11 @@ const WANDER_ACCEL := 25.0           # magnitude of the random nudge (seeded RNG
 const FEAR_RADIUS := 160.0           # threats farther than this are ignored
 const FLEE_ACCEL := 1200.0           # at distance 0; falls off linearly to 0 at FEAR_RADIUS
 const RELAX_ITERATIONS := 3          # hard overlap-resolution passes per step
+const MUD_SLOW := 0.5                # velocity multiplier per step while a sheep's centre is inside mud
 
 var field: Rect2
 var hedges: Array[Rect2] = []   # static solid obstacles (axis-aligned, inside the field); sheep never end a step in one
+var mud: Array[Rect2] = []       # axis-aligned rects (inside the field) that slow the sheep inside them; never solid
 var sheep: Array[Sheep] = []
 var rng := RandomNumberGenerator.new()
 
@@ -30,9 +32,10 @@ var _cell_start := PackedInt32Array()   # per cell: start offset into _order (si
 var _order := PackedInt32Array()        # sheep indices grouped by cell, ascending within a cell
 var _accel := PackedVector2Array()      # per sheep scratch
 
-func _init(p_field: Rect2, p_seed: int, p_hedges: Array[Rect2] = []) -> void:
+func _init(p_field: Rect2, p_seed: int, p_hedges: Array[Rect2] = [], p_mud: Array[Rect2] = []) -> void:
 	field = p_field
 	hedges = p_hedges
+	mud = p_mud
 	rng.seed = p_seed
 	_cols = maxi(1, ceili(field.size.x / NEIGHBOR_RADIUS))
 	_rows = maxi(1, ceili(field.size.y / NEIGHBOR_RADIUS))
@@ -62,6 +65,10 @@ func step(threats: Array[Vector2]) -> void:
 	for s in sheep:
 		_push_out_of_hedges(s)
 		_clamp_to_field(s)
+	if not mud.is_empty():
+		for s in sheep:
+			if mud_slow(s.position, mud):
+				s.velocity *= MUD_SLOW
 
 func _cell_index(p: Vector2) -> int:
 	var cx := clampi(int((p.x - field.position.x) / NEIGHBOR_RADIUS), 0, _cols - 1)
@@ -189,6 +196,13 @@ static func push_out(p: Vector2, hs: Array[Rect2]) -> Vector2:
 			else:
 				p.y = h.end.y
 	return p
+
+# True when `p` is strictly inside any mud rect. Mud is never solid: it only slows (see step()).
+static func mud_slow(p: Vector2, muds: Array[Rect2]) -> bool:
+	for m in muds:
+		if p.x > m.position.x and p.x < m.end.x and p.y > m.position.y and p.y < m.end.y:
+			return true
+	return false
 
 # Indices of the hedges the closed segment a-b touches (Liang-Barsky slab clip).
 static func segment_hits(a: Vector2, b: Vector2, hs: Array[Rect2]) -> Array[int]:

@@ -2,11 +2,12 @@ class_name LevelSim
 extends RefCounted
 ## One level: a Flock plus a bench of dogs and one pen per colour. Plain data + fixed steps, no nodes.
 ## Level definition (Dictionary): {field: Rect2, seed: int, sheep: [{id, colour, pos}], pens: [Pen], dogs: [Dog],
-## hedges: [Rect2] (optional, default none), gates: [{rect: Rect2, on: String}] (optional, default none)}. Hedges are
-## static: they block a dog's sight and are solid for sheep and dog. A gate is a door segment that starts closed (it
-## blocks like a hedge) and opens on "release:<colour>" (a dog of that colour is released) or "ticks:<n>" (the tick
-## count reaches n); an opened gate stops blocking. Sight, targeting and dog movement all read blockers() (hedges plus
-## the gates not yet opened).
+## hedges: [Rect2] (optional, default none), mud: [Rect2] (optional, default none), gates: [{rect: Rect2, on: String}]
+## (optional, default none)}. Hedges are static: they block a dog's sight and are solid for sheep and dog. Mud rects
+## slow the sheep whose centre is inside (velocity halved per step, Flock.mud_slow); mud never blocks sight or
+## movement. A gate is a door segment that starts closed (it blocks like a hedge) and opens on "release:<colour>" (a
+## dog of that colour is released) or "ticks:<n>" (the tick count reaches n); an opened gate stops blocking. Sight,
+## targeting and dog movement all read blockers() (hedges plus the gates not yet opened).
 ## The dog bench order is the definition order; a move is the bench index to release.
 ## Dogs wait in lanes (Dog.lane); within a lane the bench order is the queue order and only the first unused dog
 ## (the front) can be acted on. Each dog herds ONE sheep: the nearest visible one of its colour. A dog that sees no sheep
@@ -38,6 +39,7 @@ var drive_step_limit := DRIVE_MAX_STEPS  # per-instance so tests can shorten it
 
 var _seed: int
 var _hedges: Array[Rect2] = []
+var _mud: Array[Rect2] = []              # rects that slow the sheep inside them (handed to the Flock; never solid)
 var _gate_rects: Array[Rect2] = []       # door segments of the level, in definition order
 var _gate_release: Array[String] = []    # colour whose release opens the gate, "" for a tick gate
 var _gate_ticks: Array[int] = []         # tick the gate opens at, -1 for a release gate
@@ -62,6 +64,8 @@ func _init(def: Dictionary) -> void:
 	_seed = def["seed"]
 	for h in def.get("hedges", []):
 		_hedges.append(h)
+	for m in def.get("mud", []):
+		_mud.append(m)
 	for g in def.get("gates", []):
 		if not (g is Dictionary) or not (g.get("rect") is Rect2):
 			continue
@@ -83,7 +87,7 @@ func _init(def: Dictionary) -> void:
 		_gate_rects.append(g["rect"])
 		_gate_opened.append(false)
 	_jump = bool(def.get("jump", false))
-	flock = Flock.new(def["field"], _seed, _hedges)
+	flock = Flock.new(def["field"], _seed, _hedges, _mud)
 	for s in def["sheep"]:
 		flock.add_sheep(s["id"], s["colour"], s["pos"])
 	_total = flock.sheep.size()
@@ -285,7 +289,7 @@ func duplicate_state() -> Dictionary:
 	}
 
 func restore(state: Dictionary) -> void:
-	flock = Flock.new(flock.field, _seed, _hedges)
+	flock = Flock.new(flock.field, _seed, _hedges, _mud)
 	for r in state["sheep"]:
 		flock.add_sheep(r[0], r[1], r[2]).velocity = r[3]
 	flock.rng.state = state["rng"]
