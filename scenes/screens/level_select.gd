@@ -7,9 +7,10 @@ signal level_chosen(index: int)
 signal back_pressed
 
 const COLS := 3
-const TILE := Vector2(200, 230)
 const GAP := 20.0
-const ORIGIN := Vector2(40, 320)
+# Tile area: below the title, above Volver. tile_rect derives the tile size from the level count,
+# so the grid fits whatever Levels.PATHS holds (13 now; reworked again for 22 in T8).
+const GRID := Rect2(40, 320, 640, 1060)
 const BTN_BACK := Rect2(120, 1390, 480, 116)
 const TITLE_BASE := Vector2(0, 230)
 
@@ -21,9 +22,12 @@ func _ready() -> void:
 	completed = Progress.load_completed()
 
 func tile_rect(i: int) -> Rect2:
+	var rows := ceili(float(Levels.PATHS.size()) / float(COLS))
 	var col := i % COLS
 	var row := floori(float(i) / COLS)
-	return Rect2(ORIGIN + Vector2(col * (TILE.x + GAP), row * (TILE.y + GAP)), TILE)
+	var tw := (GRID.size.x - float(COLS - 1) * GAP) / float(COLS)
+	var th := (GRID.size.y - float(rows - 1) * GAP) / float(rows)
+	return Rect2(GRID.position + Vector2(col * (tw + GAP), row * (th + GAP)), Vector2(tw, th))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
@@ -50,9 +54,11 @@ func _tile(i: int) -> void:
 	var fill := Color("D9D2BF") if state == 0 else (Color("FFE9A8") if state == 1 else Kit.CREMA)
 	Buttons.card(self, r, fill)
 	var ink := Color(Kit.TINTA, 0.4) if state == 0 else Kit.TINTA
-	draw_string(Kit.title_font(700), r.position + Vector2(0, 120), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 92, ink)
+	# Vertical offsets are fractions of the tile height (proportions of the original 200x230 tile)
+	# so the look holds as tile_rect sizes the grid to the level count.
+	draw_string(Kit.title_font(700), r.position + Vector2(0, r.size.y * 0.52), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, r.size.y * 0.40, ink)
 	if state == 0:
-		var c := r.position + Vector2(r.size.x / 2.0, 48)
+		var c := r.position + Vector2(r.size.x / 2.0, r.size.y * 0.21)
 		draw_arc(c + Vector2(0, -6), 14, PI, TAU, 16, ink, 6.0)
 		draw_rect(Rect2(c + Vector2(-20, -6), Vector2(40, 30)), ink)
 	elif state == 2:
@@ -61,7 +67,7 @@ func _tile(i: int) -> void:
 		draw_polyline(PackedVector2Array([c + Vector2(-9, 0), c + Vector2(-3, 7), c + Vector2(10, -8)]), Kit.TINTA, 5.0, true)
 	var got := int(stars.get(i, 0))
 	for s in 3:
-		_star(r.position + Vector2(r.size.x / 2.0 + (s - 1) * 56, 180), 24.0, s < got, state == 0)
+		_star(r.position + Vector2(r.size.x / 2.0 + (s - 1) * 56, r.size.y * 0.78), 24.0, s < got, state == 0)
 
 func _star(c: Vector2, r: float, filled: bool, locked: bool) -> void:
 	var pts := PackedVector2Array()

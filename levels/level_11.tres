@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://sim/level_def.gd" id="1_xsp1e"]
+
+[resource]
+script = ExtResource("1_xsp1e")
+title = "El primer salto"
+seed = 33
+sheep = Array[Dictionary]([{
+"colour": "coral",
+"id": 0,
+"pos": Vector2(150, 780)
+}, {
+"colour": "coral",
+"id": 1,
+"pos": Vector2(184, 780)
+}, {
+"colour": "coral",
+"id": 2,
+"pos": Vector2(218, 780)
+}, {
+"colour": "sky",
+"id": 3,
+"pos": Vector2(430, 800)
+}, {
+"colour": "sky",
+"id": 4,
+"pos": Vector2(464, 800)
+}, {
+"colour": "lime",
+"id": 5,
+"pos": Vector2(300, 420)
+}, {
+"colour": "lime",
+"id": 6,
+"pos": Vector2(334, 420)
+}])
+pens = Array[Dictionary]([{
+"capacity": 3,
+"colour": "coral",
+"position": Vector2(70, 600)
+}, {
+"capacity": 2,
+"colour": "sky",
+"position": Vector2(650, 600)
+}, {
+"capacity": 2,
+"colour": "lime",
+"position": Vector2(360, 130)
+}])
+dogs = Array[Dictionary]([{
+"colour": "coral",
+"gate": Vector2(166.7, 1070),
+"lane": 0
+}, {
+"colour": "lime",
+"gate": Vector2(166.7, 1070),
+"lane": 0
+}, {
+"colour": "coral",
+"gate": Vector2(166.7, 1070),
+"lane": 0
+}, {
+"colour": "sky",
+"gate": Vector2(360, 1070),
+"lane": 1
+}, {
+"colour": "coral",
+"gate": Vector2(360, 1070),
+"lane": 1
+}, {
+"colour": "lime",
+"gate": Vector2(553.3, 1070),
+"lane": 2
+}, {
+"colour": "sky",
+"gate": Vector2(553.3, 1070),
+"lane": 2
+}])
+hedges = Array[Rect2]([Rect2(230, 600, 260, 24), Rect2(130, 900, 40, 24)])
+jump = true

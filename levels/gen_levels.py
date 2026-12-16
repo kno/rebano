@@ -14,7 +14,7 @@ COLOURS = {"C": "coral", "S": "sky", "L": "lime"}
 PENS = {"coral": (70, 600), "sky": (650, 600), "lime": (360, 130)}
 
 
-def tres(title, seed, sheep, lanes, hedges=()):
+def tres(title, seed, sheep, lanes, hedges=(), jump=False):
     count = {}
     for colour, _x, _y in sheep:
         count[colour] = count.get(colour, 0) + 1
@@ -42,6 +42,8 @@ def tres(title, seed, sheep, lanes, hedges=()):
     out.append("dogs = Array[Dictionary]([" + ", ".join(items) + "])")
     if hedges:
         out.append("hedges = Array[Rect2]([" + ", ".join(f"Rect2({x:g}, {y:g}, {w:g}, {h:g})" for x, y, w, h in hedges) + "])")
+    if jump:
+        out.append("jump = true")
     return "\n".join(out) + "\n"
 
 

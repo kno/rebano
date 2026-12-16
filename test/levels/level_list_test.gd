@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 
-func test_list_has_ten_levels_and_every_path_loads() -> void:
-	assert_int(Levels.PATHS.size()).is_equal(10)
+func test_list_has_thirteen_levels_and_every_path_loads() -> void:
+	assert_int(Levels.PATHS.size()).is_equal(13)
 	for p in Levels.PATHS:
 		var d := load(p) as LevelDef
 		assert_object(d).is_not_null()
@@ -24,7 +24,7 @@ func test_levels_have_exactly_one_dog_per_sheep_per_colour() -> void:
 func test_next_index_advances_and_wraps() -> void:
 	assert_int(Levels.next_index(0)).is_equal(1)
 	assert_int(Levels.next_index(8)).is_equal(9)
-	assert_int(Levels.next_index(9)).is_equal(0)
+	assert_int(Levels.next_index(12)).is_equal(0)
 	assert_int(Levels.next_index(-1)).is_equal(0)
 
 func test_hedges_stay_inside_the_field_and_are_thick_enough() -> void:
