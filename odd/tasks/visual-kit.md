@@ -46,3 +46,9 @@ L6 — T3 fixes found by captures: loss band lost its title/button labels on the
 - C1 `62cc0f3` kit + screens (T1 fonts/art/kit + T4 restyle): 123 test cases green in an isolated worktree.
 - C2 `af2a938` game screen (T1 field render + T2 header/bench/gates): 142 green. Boundary note: the kit's dog/sheep String API and its consumers (bench, hud, field_view, palette) compile as one unit, so T1's field half and T2 share this slice; `game.gd` carries the offset, timer vars and reset block without the stars logic.
 - C3 `91bef96` victory + stars (T3): 163 green (= full working tree).
+
+## Delivery
+
+- Post-C3 fixes on the branch: `9e59447` retry button inside the loss card, `cd910b4` active-dog border + eye sight mark, `a1b1157` pen counters without shape symbols (each verified by capture; suite 163 green).
+- Merged to `main` as `21496f2` (merge commit, conflicts resolved taking the branch tree, which is a verified superset of main's sim work: `git diff feat/visual-kit main` empty).
+- APK: `build/rebano-debug.apk` (55.1 MB, debug-signed, arm64-v8a, VIBRATE permission), exported headless with `ANDROID_HOME=$HOME/Library/Android/sdk godot --headless --export-debug "Android" build/rebano-debug.apk` and verified with apksigner/aapt2.

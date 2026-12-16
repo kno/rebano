@@ -1,0 +1,31 @@
+# New mechanics and levels 11-22
+
+Four mechanics (jump hedge, opening gate, mud, stone/whistle power-ups), no new animals, one per
+3-level milestone, difficulty curve and stars renormalised with the new levels. Branch `feat/new-mechanics`.
+
+## Specs
+
+- S1: «Saltar seto (recomendada), Puerta que se abre, Barro, Power-ups: piedra y silbato» — the four adopted mechanics.
+- S2: «Ninguno» — no new animals (no goat, wolf or black sheep).
+- S3: «Una por hito de 3 niveles (recomendada)» — milestones: 11-13 jump hedge, 14-16 opening gate, 17-19 mud, 20-22 power-ups.
+- S4: «Sí, junto con los nuevos (recomendada)» — renormalise the difficulty curve and star thresholds together with levels 11-22 (fixes the non-monotonic curve where level 4 is easier than 2 and 3).
+- S5: original request: «vamos a retomar los nuevos niveles y mecánicas. retomamos la discusión. las mecánicas pueden ser nuevos elementos en el campo de juego o power ups, como saltar seto».
+
+## Tasks
+
+- T1 (S1 jump, S5): jump-hedge mechanic — `LevelDef.jump` flag; release and `no_target` exempt at most one intersecting hedge (`LevelSim.jumpable_hedges`); shown-dog shadow ignores jumpable hedges; release hop arc render; pure-geometry tests. Inline. Commit: 9e259c4 (169 cases green).
+- T2 (S1, S3): levels 11-13 with jump, generated in `levels/level_specs.py`, validated solvable. Inline. Commit: —
+- T3 (S1 gate): opening-gate mechanic — `LevelDef.gates` entries `{rect, on}` opened by a colour's dog release or a tick count; active-hedge list replaces static hedges for sight, `no_target` and shadow; wooden door render swinging open. Inline. Commit: —
+- T4 (S1, S3): levels 14-16 with gates. Inline. Commit: —
+- T5 (S1 mud): mud mechanic — `LevelDef.mud` rects; sheep centre inside mud halves velocity per step (`Flock.mud_slow`); deterministic settle tests; brown patch render. Inline. Commit: —
+- T6 (S1, S3): levels 17-19 with mud. Inline. Commit: —
+- T7 (S1 power-ups): stone (tap button, tap field: impact point joins threats for 30 ticks) and whistle (recall the dog out to its lane end); per-level charges in `LevelDef`; bench-side buttons with charge pips; events and tests. Inline. Commit: —
+- T8 (S1, S3): levels 20-22 with power-ups. Inline. Commit: —
+- T9 (S4): regenerate/renormalise the curve of levels 1-22 and recompute star thresholds with `tools/calibrate_stars.gd`; update README and this document. Inline. Commit: —
+
+## Log
+
+- L1: «vamos a retomar los nuevos niveles y mecánicas. retomamos la discusión. las mecánicas pueden ser nuevos elementos en el campo de juego o power ups, como saltar seto»
+- L2: decisions — mechanics: «Saltar seto (recomendada), Puerta que se abre, Barro, Power-ups: piedra y silbato»; animals: «Ninguno»; pacing: «Una por hito de 3 niveles (recomendada)»; curve: «Sí, junto con los nuevos (recomendada)».
+- L4: T1 done inline (worker failed with no output and left no changes; suite 169 green, commit 9e259c4). Hop and shadow exemption are render-only and will be confirmed visually when level 11 (T2) is playable.
+- L3: agent-set design defaults (user may veto): jump exempts at most one hedge intersecting the gate-sheep segment and only in jump levels; gate opens on the release of a dog of the linked colour or at a tick count; mud halves sheep velocity per step while their centre is inside; stone = impact point as threat for 30 ticks; whistle recalls the dog currently out to the end of its lane.
