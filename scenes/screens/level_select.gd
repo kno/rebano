@@ -9,7 +9,7 @@ signal back_pressed
 const COLS := 3
 const GAP := 20.0
 # Tile area: below the title, above Volver. tile_rect derives the tile size from the level count,
-# so the grid fits whatever Levels.PATHS holds (16 now; reworked again for 22 in T8).
+# so the grid fits whatever Levels.PATHS holds (22 now).
 const GRID := Rect2(40, 320, 640, 1060)
 const BTN_BACK := Rect2(120, 1390, 480, 116)
 const TITLE_BASE := Vector2(0, 230)

@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://sim/level_def.gd" id="1_xsp1e"]
+
+[resource]
+script = ExtResource("1_xsp1e")
+title = "La piedra maestra"
+seed = 149
+sheep = Array[Dictionary]([{
+"colour": "coral",
+"id": 0,
+"pos": Vector2(180, 850)
+}, {
+"colour": "coral",
+"id": 1,
+"pos": Vector2(280, 450)
+}, {
+"colour": "sky",
+"id": 2,
+"pos": Vector2(520, 820)
+}, {
+"colour": "sky",
+"id": 3,
+"pos": Vector2(560, 820)
+}])
+pens = Array[Dictionary]([{
+"capacity": 2,
+"colour": "coral",
+"position": Vector2(70, 600)
+}, {
+"capacity": 2,
+"colour": "sky",
+"position": Vector2(650, 600)
+}])
+dogs = Array[Dictionary]([{
+"colour": "coral",
+"gate": Vector2(215, 1070),
+"lane": 0
+}, {
+"colour": "sky",
+"gate": Vector2(215, 1070),
+"lane": 0
+}, {
+"colour": "coral",
+"gate": Vector2(505, 1070),
+"lane": 1
+}, {
+"colour": "sky",
+"gate": Vector2(505, 1070),
+"lane": 1
+}])
+hedges = Array[Rect2]([Rect2(140, 600, 290, 24)])
+stones = 3

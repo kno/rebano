@@ -3,7 +3,7 @@ C, S, L = "coral", "sky", "lime"
 # dx/dy apart, `per` sheep per row.
 def cl(c, x, y, n, dx=34, dy=34, per=3):
     return [(c, x + (i % per) * dx, y + (i // per) * dy) for i in range(n)]
-# N: (title, seed, sheep [(colour, x, y)], lanes [str], hedges [(x, y, w, h)][, jump][, gates][, mud])
+# N: (title, seed, sheep [(colour, x, y)], lanes [str], hedges [(x, y, w, h)][, jump][, gates][, mud][, stones][, whistles])
 # Optional 6th element `jump` (True) sets LevelDef.jump: a dog may leap the single hedge blocking its
 # sight. Omitted = False. gen_levels.py emits `jump = true` into the .tres when set.
 # Optional 7th element `gates` [(x, y, w, h, on)] sets LevelDef.gates: door segments that start closed (they
@@ -15,6 +15,11 @@ def cl(c, x, y, n, dx=34, dy=34, per=3):
 # inside (velocity halved per step, Flock.mud_slow), so driven or scared sheep settle in or near the pool
 # instead of scattering past it. Mud is never solid and never blocks sight or movement. gen_levels.py emits
 # `mud = [...]` into the .tres when set (between `hedges` and `jump`, matching the LevelDef property order).
+# Optional 9th element `stones` (int) sets LevelDef.stones: stone power-up charges for the level (a thrown
+# stone makes its impact point a threat the sheep flee for 30 ticks, LevelSim.throw_stone). Omitted = 0.
+# Optional 10th element `whistles` (int) sets LevelDef.whistles: whistle power-up charges (recalls the dog
+# that is out back to the end of its lane, unused, LevelSim.whistle). Omitted = 0. gen_levels.py emits
+# `stones = n` / `whistles = n` into the .tres when set (after `gates`, matching the LevelDef property order).
 # lanes: one string per lane, front dog first ("CS" = coral dog in front of a sky dog); exactly one dog per
 # sheep per colour. Dog gates are spread over y 1070 by lane (see gen_levels.py).
 LEVELS = {
@@ -74,6 +79,25 @@ LEVELS = {
  # coral dog loses without it — its charge is what scares the sheep into the hedge here).
  19: ("Lodo y puerta", 107, cl(C,300,800,2,60,34,2)+cl(S,520,350,2,50,80,1)+cl(L,140,320,2,34,34,2), ["C","SL","L","CS"], [(460,700,24,160)], False,
       [(100,450,160,24,"ticks:90")], [(310,740,110,120)]),
+ # Levels 20-22: the power-up milestone (S3). Validated with tools/validate.gd (which plays plain
+ # orders, no power-up buttons); see the per-level notes for the triangulation.
+ # 20 «La piedra»: introduction — one coral sheep hides in the hedge's shadow (no coral gate sees it),
+ # so a plain run blocks on it (validated 0% of plain orders); a stone thrown near it scatters it out of
+ # the shadow into the open, where any coral dog herds it (the post-scatter state validates 100% across
+ # the whole open field — every landing point outside the shadow box wins). Two charges: the scatter only
+ # clears the box on a sideways throw, so a missed throw can be retried.
+ 20: ("La piedra", 131, cl(C,180,820,1)+cl(C,290,400,1)+cl(S,520,820,2,40,34,2), ["CS","CS"], [(150,540,280,24)], False,
+      [], [], 2, 0),
+ # 21 «Piedra entre setos»: ordering level — a ticks:90 door fences the sky lanes until the clock runs and a
+ # vertical hedge shades one lime cluster, so plain orderings strand sheep; the two stones are the rescue
+ # tool for a human who strands one (scatter it out of the shadow), and the level also validates with the
+ # door open for the late orders. Design fixed mid-review: six sheep need six dogs (lanes were five).
+ 21: ("Piedra entre setos", 151, cl(C,300,800,2,60,34,2)+cl(S,520,350,2,50,80,1)+cl(L,140,320,2,34,34,2), ["CS","SL","LC"], [(460,700,24,160)], False,
+      [(100,450,160,24,"ticks:90")], [], 2, 0),
+ # 22 «La piedra maestra»: capstone — a coral sheep hides in the hedge shadow (plain 0%); the stone
+ # scatters it into the open below. (design pending validation)
+ 22: ("La piedra maestra", 149, cl(C,180,850,1)+cl(C,280,450,1)+cl(S,520,820,2,40,34,2), ["CS","CS"], [(140,600,290,24)], False,
+      [], [], 3, 0),
 }
 
 # Levels 11-13 carry the optional 6th spec element (jump=True); gen_levels.py emits `jump = true`

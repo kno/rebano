@@ -14,7 +14,7 @@ COLOURS = {"C": "coral", "S": "sky", "L": "lime"}
 PENS = {"coral": (70, 600), "sky": (650, 600), "lime": (360, 130)}
 
 
-def tres(title, seed, sheep, lanes, hedges=(), jump=False, gates=(), mud=()):
+def tres(title, seed, sheep, lanes, hedges=(), jump=False, gates=(), mud=(), stones=0, whistles=0):
     count = {}
     for colour, _x, _y in sheep:
         count[colour] = count.get(colour, 0) + 1
@@ -53,6 +53,12 @@ def tres(title, seed, sheep, lanes, hedges=(), jump=False, gates=(), mud=()):
     if gates:
         items = [f'{{\n"on": "{on}",\n"rect": Rect2({x:g}, {y:g}, {w:g}, {h:g})\n}}' for x, y, w, h, on in gates]
         out.append("gates = Array[Dictionary]([" + ", ".join(items) + "])")
+    # stones/whistles: power-up charges (LevelDef.stones/whistles -> LevelSim.throw_stone / LevelSim.whistle).
+    # Emitted after gates, matching the LevelDef property order; omitted (default 0) when not set.
+    if stones:
+        out.append(f"stones = {stones}")
+    if whistles:
+        out.append(f"whistles = {whistles}")
     return "\n".join(out) + "\n"
 
 
