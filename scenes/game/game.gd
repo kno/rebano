@@ -101,7 +101,7 @@ func _on_tapped(i: int) -> void:
 # cancels aiming; a refused action (no charges, no dog out) shakes the button and vibrates, like a
 # refused dog tap. A field tap outside the field does nothing (aiming stays on).
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or hud.menu_open or sim == null:
+	if not visible or hud.menu_open or sim == null or sim.status() != LevelSim.PLAYING:
 		return
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
 		return
@@ -111,6 +111,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if DogBench.whistle_button_rect().has_point(p):
 		_on_whistle_pressed()
+		return
+	if DogBench.jump_button_rect().has_point(p):
+		_on_jump_pressed()
 		return
 	if not _aiming:
 		return
@@ -135,6 +138,15 @@ func _on_whistle_pressed() -> void:
 		return
 	bench.shake_power("whistle")
 	Settings.vibrate_if_enabled()
+
+# The jump button arms or disarms the leap: the next released dog crosses one hedge (T10). While armed
+# the field's visibility follows the leap (sight rings and the shown shadow exempt the jumpable hedge).
+func _on_jump_pressed() -> void:
+	if sim.jumps_left() <= 0 and not sim.jump_armed():
+		bench.shake_power("jump")
+		Settings.vibrate_if_enabled()
+		return
+	sim.set_jump_armed(not sim.jump_armed())
 
 # Stone aiming mode: while it is on the bench shows its ring and the next field tap throws. It never
 # stays on a level that is not playing (a win/loss covers or ends the field).

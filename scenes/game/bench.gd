@@ -22,6 +22,7 @@ const TILE_COLOUR := Color("6B4326")
 const HINT_RECT := Rect2(185.0, 1112.0, 350.0, 50.0)
 const STONE_BTN := Rect2(28.0, 1096.0, 72.0, 72.0)     # power-up buttons beside the bench (screen px, T7)
 const WHISTLE_BTN := Rect2(620.0, 1096.0, 72.0, 72.0)
+const JUMP_BTN := Rect2(538.0, 1096.0, 72.0, 72.0)   # jump power-up (T10): arms the leap of the next dog
 const HOLD_TIME := 0.4
 const SHAKE_TIME := 0.35      # a refused dog shakes this long
 const SHAKE_AMPLITUDE := 9.0
@@ -66,6 +67,9 @@ static func stone_button_rect() -> Rect2:
 
 static func whistle_button_rect() -> Rect2:
 	return WHISTLE_BTN
+
+static func jump_button_rect() -> Rect2:
+	return JUMP_BTN
 
 # Centre of the front dog's art (the 80x68 box at card x+4, y 700).
 static func front_pos_of(n: int, l: int) -> Vector2:
@@ -200,6 +204,7 @@ func _draw() -> void:
 func _draw_power_buttons() -> void:
 	_draw_power_button("stone", STONE_BTN, int(snap.get("stones", 0)))
 	_draw_power_button("whistle", WHISTLE_BTN, int(snap.get("whistles", 0)))
+	_draw_power_button("jump", JUMP_BTN, int(snap.get("jumps_left", 0)))
 
 func _draw_power_button(kind: String, rect: Rect2, charges: int) -> void:
 	var r := rect
@@ -211,18 +216,28 @@ func _draw_power_button(kind: String, rect: Rect2, charges: int) -> void:
 	draw_style_box(shadow, Rect2(r.position + Vector2(0, 4.0), r.size))
 	var card := StyleBoxFlat.new()
 	card.bg_color = Kit.CREMA.darkened(0.1) if dim else Kit.CREMA
-	card.border_color = Kit.ACENTO if aiming and kind == "stone" else Kit.TINTA
+	card.border_color = Kit.ACENTO if (aiming and kind == "stone") or (kind == "jump" and bool(snap.get("jump_armed", false))) else Kit.TINTA
 	card.set_border_width_all(3)
 	card.set_corner_radius_all(14)
 	draw_style_box(card, r)
 	if kind == "stone":
 		_draw_stone_icon(r.get_center(), dim)
+	elif kind == "jump":
+		_draw_jump_icon(r.get_center(), dim)
 	else:
 		_draw_whistle_icon(r.get_center(), dim)
 	for i in charges:   # one pip per remaining charge, as the queue badges (ink ring, yellow core)
 		var p := Vector2(r.position.x + 15.0 + i * 14.0, r.end.y - 11.0)
 		draw_circle(p, 5.0, Kit.TINTA)
 		draw_circle(p, 3.4, Kit.ACENTO)
+
+# The jump: a white hop arc with an arrowhead over an ink pad (the leap mark, as a button glyph).
+func _draw_jump_icon(c: Vector2, dim: bool) -> void:
+	var a := 0.35 if dim else 1.0
+	var col := Color(Kit.TINTA.lightened(0.9), a)
+	draw_arc(c + Vector2(0, 4.0), 13.0, PI, TAU, 16, col, 3.5)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(13, 4.0), c + Vector2(20, -2.0), c + Vector2(11, -6.0)]), col)
+	draw_circle(c + Vector2(-13, 4.0), 3.0, col)
 
 # The stone: a grey pebble (kit tones, ink outline, hard shadow), dimmed without charges.
 func _draw_stone_icon(c: Vector2, dim: bool) -> void:

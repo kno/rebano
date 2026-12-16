@@ -20,7 +20,7 @@ extends Resource
 @export var dogs: Array[Dictionary] = []
 @export var hedges: Array[Rect2] = []
 @export var mud: Array[Rect2] = []   # rects that slow the sheep whose centre is inside; never solid (LevelSim)
-@export var jump := false   # level rule: a dog may leap over the single hedge blocking its sight (LevelSim)
+@export var jumps := 0   # jump power-up charges: arming one lets the next released dog leap over one hedge
 @export var gates: Array[Dictionary] = []   # [{rect: Rect2, on: String}] doors opened by a release colour or a tick count
 @export var stones := 0    # power-up: stone throws per level (LevelSim.throw_stone)
 @export var whistles := 0   # power-up: whistle recalls per level (LevelSim.whistle)
@@ -32,4 +32,4 @@ func to_sim_def() -> Dictionary:
 	var sim_dogs: Array[Dog] = []
 	for d in dogs:
 		sim_dogs.append(Dog.new(d["colour"], 1, d["gate"], d.get("lane", 0)))
-	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs, "hedges": hedges.duplicate(), "mud": mud.duplicate(), "jump": jump, "gates": gates.duplicate(true), "stones": stones, "whistles": whistles}
+	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs, "hedges": hedges.duplicate(), "mud": mud.duplicate(), "jumps": jumps, "gates": gates.duplicate(true), "stones": stones, "whistles": whistles}

@@ -3,9 +3,9 @@ C, S, L = "coral", "sky", "lime"
 # dx/dy apart, `per` sheep per row.
 def cl(c, x, y, n, dx=34, dy=34, per=3):
     return [(c, x + (i % per) * dx, y + (i // per) * dy) for i in range(n)]
-# N: (title, seed, sheep [(colour, x, y)], lanes [str], hedges [(x, y, w, h)][, jump][, gates][, mud][, stones][, whistles])
-# Optional 6th element `jump` (True) sets LevelDef.jump: a dog may leap the single hedge blocking its
-# sight. Omitted = False. gen_levels.py emits `jump = true` into the .tres when set.
+# N: (title, seed, sheep [(colour, x, y)], lanes [str], hedges [(x, y, w, h)][, jumps][, gates][, mud][, stones][, whistles])
+# Optional 6th element `jumps` (int) sets LevelDef.jumps: jump power-up charges; arming one lets the next
+# released dog leap over the single hedge blocking its sight. Omitted = 0 (no jump mechanic).
 # Optional 7th element `gates` [(x, y, w, h, on)] sets LevelDef.gates: door segments that start closed (they
 # block sight and dog movement like hedges; sheep pass through them) and open on `on` = "release:<colour>"
 # (a dog of that colour is released) or "ticks:<n>" (the sim tick reaches n); an opened gate stops blocking
@@ -36,9 +36,9 @@ LEVELS = {
  # Levels 11-13: the jump milestone (S3). Every lime sheep sits behind a single hedge no gate can
  # see past, so its dogs must leap; other hedges keep working as plain-sight blockers (and in 12-13
  # two intersecting hedges that cannot be leapt at all). Validated with tools/validate.gd.
- 11: ("El primer salto", 33, cl(C,150,780,3,34,34,3)+cl(S,430,800,2,34,34,2)+cl(L,300,420,2,34,34,2), ["CLC","SC","LS"], [(230,600,260,24),(130,900,40,24)], True),
- 12: ("El seto cruzado", 41, cl(C,150,780,3,34,34,3)+cl(S,430,780,3,34,34,3)+cl(L,330,450,2,34,34,2), ["CS","SL","LC","SC"], [(240,600,240,24),(400,850,120,24),(470,820,24,110)], True),
- 13: ("Ni saltando", 73, cl(C,150,600,3,34,34,3)+cl(S,430,800,3,34,34,3)+cl(L,330,450,2,34,34,2), ["CS","SL","LC","SC"], [(110,700,200,24),(450,880,80,24),(470,840,24,120)], True),
+ 11: ("El primer salto", 33, cl(C,150,780,3,34,34,3)+cl(S,430,800,2,34,34,2)+cl(L,300,420,2,34,34,2), ["CLC","SC","LS"], [(230,600,260,24),(130,900,40,24)], 2),
+ 12: ("El seto cruzado", 41, cl(C,150,780,3,34,34,3)+cl(S,430,780,3,34,34,3)+cl(L,330,450,2,34,34,2), ["CS","SL","LC","SC"], [(240,600,240,24),(400,850,120,24),(470,820,24,110)], 2),
+ 13: ("Ni saltando", 73, cl(C,150,600,3,34,34,3)+cl(S,430,800,3,34,34,3)+cl(L,330,450,2,34,34,2), ["CS","SL","LC","SC"], [(110,700,200,24),(450,880,80,24),(470,840,24,120)], 3),
  # Levels 14-16: the gate milestone (S3). Every level hides at least one release behind a gate and adds
  # a ticks gate that forces ordering or timing. Validated with tools/validate.gd.
  # 14 «La puerta cerrada»: doors only. A release:sky door across the middle hides both lime lanes until a
@@ -100,7 +100,7 @@ LEVELS = {
       [], [], 3, 0),
 }
 
-# Levels 11-13 carry the optional 6th spec element (jump=True); gen_levels.py emits `jump = true`
+# Levels 11-13 carry the optional 6th spec element (jumps=N); gen_levels.py emits `jumps = N`
 # into their .tres, so regenerating them keeps the flag. Levels 14-16 carry the optional 7th element
 # (gates); gen_levels.py emits `gates = [...]` into their .tres. Levels 17-19 carry the optional 8th
 # element (mud); gen_levels.py emits `mud = [...]` into their .tres.

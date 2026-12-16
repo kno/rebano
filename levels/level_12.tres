@@ -86,4 +86,4 @@ dogs = Array[Dictionary]([{
 "lane": 3
 }])
 hedges = Array[Rect2]([Rect2(240, 600, 240, 24), Rect2(400, 850, 120, 24), Rect2(470, 820, 24, 110)])
-jump = true
+jumps = 2

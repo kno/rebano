@@ -97,9 +97,9 @@ Levels are authored in `levels/level_specs.py` and written with `python3 levels/
 | 8 | Rodear el seto | 8 | 3 | 3 | 1 | 115/229 (50%) |
 | 9 | Dos setos | 8 | 4 | 3 | 2 | 100/200 (50%) |
 | 10 | El laberinto | 8 | 4 | 3 | 2 | 98/921 (11%) |
-| 11 | El primer salto | 7 | 3 | 3 | 2 | 210/210 (100%) |
-| 12 | El seto cruzado | 8 | 4 | 3 | 3 | 1018/1183 (86%) |
-| 13 | Ni saltando | 8 | 4 | 3 | 3 | 813/993 (82%) |
+| 11 | El primer salto | 7 | 3 | 3 | 2 | 0/0 (0%, requiere salto) |
+| 12 | El seto cruzado | 8 | 4 | 3 | 3 | 8/8 (100%) |
+| 13 | Ni saltando | 8 | 4 | 3 | 3 | 0/0 (0%, requiere salto) |
 | 14 | La puerta cerrada | 7 | 3 | 3 | 0 | 69/69 (100%) |
 | 15 | Puerta tras puerta | 7 | 3 | 3 | 1 | 29/29 (100%) |
 | 16 | Puerta y salto | 7 | 4 | 3 | 1 | 221/221 (100%) |
@@ -120,12 +120,12 @@ Levels are authored in `levels/level_specs.py` and written with `python3 levels/
 
 Four optional mechanics, one per 3-level milestone, all defined as plain data on `LevelDef` so every level stays hand-authorable and validator-checkable:
 
-- **Jump (11-13, `jump: bool`)**: in a jump level a dog may leap over the single hedge blocking its sight (`LevelSim.jumpable_hedges`; two intersecting blockers still block). The dog walks the hedge instead of around it and the render plays a mid-hop scale bump; the shown dog's shadow excludes the hedge it can leap.
+- **Jump (11-13, `jumps: int` charges)**: a power-up like stone and whistle, not a level rule. Arming it (bench button with charge pips) lets the **next released dog** leap over the single hedge blocking its sight (`LevelSim.jumpable_hedges`; two intersecting blockers still block). While armed the field's visibility follows the leap (sight rings and the shown shadow exempt the jumpable hedge), and a blocked loss is not declared while a charge remains, because the leap can still reach the sheep. The dog walks the hedge instead of around it and the render plays a mid-hop scale bump; leapable hedges wear a hop-arc mark and jump levels carry a ground legend.
 - **Opening gates (14-16, `gates: [{rect, on}]`)**: door segments that start closed and block sight, targeting and dog movement exactly like hedges; they open on `release:<colour>` (a dog of that colour released) or `ticks:<n>`, once each. Opened gates cast no shadow. A closed gate is never jumpable: it must open first for a lone hedge behind it to become leappable.
 - **Mud (17-19, `mud: [Rect2]`)**: pools that halve the velocity of every sheep whose centre is inside, per step (`Flock.mud_slow`). Mud is never solid and never blocks sight or movement; driven or scared sheep settle in or near the pool instead of scattering past it.
 - **Power-ups (20-22, `stones: int`, `whistles: int`)**: per-level charges. A stone makes its tapped point a threat the sheep flee for 30 ticks (`LevelSim.throw_stone`); the whistle recalls the dog out to the end of its lane (`LevelSim.whistle`). The bench draws both buttons with charge pips; a refused use shakes the button and vibrates.
 
-Levels 20 and 22 are charge-required (plain orders block; a sideways stone throw plus plain play wins); 21 validates plain with the stones as the human rescue tool.
+Levels 20 and 22 are charge-required (plain orders block; a sideways stone throw plus plain play wins); 21 validates plain with the stones as the human rescue tool. Levels 11 and 13 are charge-required the same way with the jump (an armed-leap search wins 11 with one charge to spare and 13 spending all three); 12 validates plain.
 
 ## Validator (`sim/level_validator.gd`, `tools/validate.gd`)
 

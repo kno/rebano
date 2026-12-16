@@ -14,7 +14,7 @@ COLOURS = {"C": "coral", "S": "sky", "L": "lime"}
 PENS = {"coral": (70, 600), "sky": (650, 600), "lime": (360, 130)}
 
 
-def tres(title, seed, sheep, lanes, hedges=(), jump=False, gates=(), mud=(), stones=0, whistles=0):
+def tres(title, seed, sheep, lanes, hedges=(), jumps=0, gates=(), mud=(), stones=0, whistles=0):
     count = {}
     for colour, _x, _y in sheep:
         count[colour] = count.get(colour, 0) + 1
@@ -46,8 +46,8 @@ def tres(title, seed, sheep, lanes, hedges=(), jump=False, gates=(), mud=(), sto
     # never block sight). Emitted between hedges and jump, matching the LevelDef property order.
     if mud:
         out.append("mud = Array[Rect2]([" + ", ".join(f"Rect2({x:g}, {y:g}, {w:g}, {h:g})" for x, y, w, h in mud) + "])")
-    if jump:
-        out.append("jump = true")
+    if jumps:
+        out.append(f"jumps = {jumps}")
     # gates: [(x, y, w, h, on)] -> LevelDef.gates [{rect, on}]; closed doors that open on a release
     # colour or a tick count (LevelSim). Keys alphabetical like the other entries.
     if gates:

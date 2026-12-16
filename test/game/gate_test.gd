@@ -177,11 +177,13 @@ func test_gate_state_survives_a_state_round_trip() -> void:
 
 # A jump level with the hedge and the closed gate on the same sight line: neither may be leapt.
 func _jump_sim(on: String) -> LevelSim:
-	return LevelSim.new({"field": FIELD, "seed": 1, "jump": true, "hedges": [Rect2(300, 500, 120, 30)],
+	var sim := LevelSim.new({"field": FIELD, "seed": 1, "jumps": 1, "hedges": [Rect2(300, 500, 120, 30)],
 		"gates": [{"rect": DOOR, "on": on}],
 		"sheep": [{"id": 0, "colour": "red", "pos": SHEEP_POS}],
 		"dogs": [Dog.new("red", 1, GATE_POS, 0)],
 		"pens": [Pen.new("red", 5, PEN_POS)]})
+	sim.set_jump_armed(true)
+	return sim
 
 func test_a_closed_gate_is_never_jumpable_even_in_a_jump_level() -> void:
 	var closed := _jump_sim("ticks:100000")

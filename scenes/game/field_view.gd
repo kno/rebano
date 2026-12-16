@@ -286,7 +286,7 @@ func _draw_mud() -> void:
 
 # In jump levels a ground caption, so the automatic leap reads as a level rule and not as a glitch.
 func _draw_jump_legend() -> void:
-	if not sim.is_jump_level():
+	if not sim.jump_level():
 		return
 	var pill := Rect2(sim.flock.field.position.x + 8.0, sim.flock.field.end.y - 44.0, 470.0, 36.0)
 	Kit.draw_pill(self, pill)

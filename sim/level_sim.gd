@@ -67,7 +67,9 @@ var _dog_pos := Vector2.ZERO
 var _phase := Phase.DRIVE
 var _outing_steps := 0
 var _via := Vector2.INF                  # corner the dog is rounding on its way to its goal, or INF
-var _jump := false                      # level rule: a dog may leap over the single hedge blocking its sight
+var _jumps := 0                         # jump power-up charges of the level (0 = no jump mechanic)
+var _jumps_left := 0
+var _jump_armed := false                # player armed the leap: the next released dog crosses one hedge
 var _jump_hedge := -1                   # hedge the active dog is leaping on this outing, or -1
 var _targets: Array[int] = []            # sheep ids still to pen on this outing
 
@@ -99,7 +101,8 @@ func _init(def: Dictionary) -> void:
 		_gate_opened.append(false)
 	_stone_charges = int(def.get("stones", 0))
 	_whistle_charges = int(def.get("whistles", 0))
-	_jump = bool(def.get("jump", false))
+	_jumps = int(def.get("jumps", 0))
+	_jumps_left = _jumps
 	flock = Flock.new(def["field"], _seed, _hedges, _mud)
 	for s in def["sheep"]:
 		flock.add_sheep(s["id"], s["colour"], s["pos"])
@@ -128,7 +131,7 @@ func act(bench_index: int) -> Dictionary:
 	elif front_of(bench[bench_index].lane) != bench_index:
 		reason = "not_front"
 	elif _pick(bench_index).is_empty():
-		reason = "no_target"
+		reason = "no_jump_target" if _jump_armed and _jumps_left > 0 else "no_target"
 	if reason != "":
 		return {"accepted": false, "events": [] as Array[Dictionary], "reason": reason}
 	var events: Array[Dictionary] = []
@@ -171,11 +174,13 @@ func whistle() -> bool:
 func _release(bench_index: int, events: Array[Dictionary]) -> void:
 	_targets = _pick(bench_index)
 	_jump_hedge = -1
-	if _jump and not _targets.is_empty():
+	if _jump_armed and _jumps_left > 0:
+		_jump_armed = false
+		_jumps_left -= 1
 		var lead := _sheep_by_id(_targets[0])
 		if lead != null:
-			var jh := jumpable_hedges(bench[bench_index].gate, lead.position)
-			_jump_hedge = jh[0] if not jh.is_empty() else -1
+			var hits := Flock.segment_hits(bench[bench_index].gate, lead.position, blockers())
+			_jump_hedge = hits[0] if hits.size() == 1 else -1
 	_used[bench_index] = true
 	_active = bench_index
 	_dog_pos = bench[bench_index].gate
@@ -286,6 +291,8 @@ func is_blocked() -> bool:
 		var f := front_of(l)
 		if f >= 0 and not _pick(f).is_empty():
 			return false
+		if f >= 0 and _jumps_left > 0 and jump_available_for(f):
+			return false
 	return true
 
 # Bench indices per lane (index = Dog.lane), each in queue order, used dogs included.
@@ -353,7 +360,7 @@ func duplicate_state() -> Dictionary:
 	return {
 		"sheep": rows, "rng": flock.rng.state, "used": _used.duplicate(), "penned": _penned.duplicate(),
 		"penned_total": _penned_total, "ticks": _ticks, "queue": _queue.duplicate(), "active": _active,
-		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps, "targets": _targets.duplicate(), "via": _via, "jump_hedge": _jump_hedge,
+		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps, "targets": _targets.duplicate(), "via": _via, "jump_hedge": _jump_hedge, "jumps_left": _jumps_left, "jump_armed": _jump_armed,
 		"gates_opened": _gate_opened.duplicate(),
 		"stones": _stone_charges, "whistles": _whistle_charges, "stone_threats": _stones.duplicate(true),
 		"lanes": _lanes.duplicate(true),
@@ -376,6 +383,8 @@ func restore(state: Dictionary) -> void:
 	_targets = (state["targets"] as Array).duplicate()
 	_via = state["via"]
 	_jump_hedge = state.get("jump_hedge", -1)
+	_jumps_left = state.get("jumps_left", _jumps)
+	_jump_armed = state.get("jump_armed", false)
 	_gate_opened = (state.get("gates_opened", []) as Array).duplicate()
 	_stone_charges = state.get("stones", 0)
 	_whistle_charges = state.get("whistles", 0)
@@ -393,7 +402,7 @@ func snapshot() -> Dictionary:
 		"ticks": _ticks, "status": status(), "active": _active, "queue": _queue.duplicate(), "used": _used.duplicate(),
 		"penned": _penned.duplicate(), "penned_total": _penned_total, "sheep": rows,
 		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps,
-		"targets": _targets.duplicate(), "rng": flock.rng.state, "jump_hedge": _jump_hedge,
+		"targets": _targets.duplicate(), "rng": flock.rng.state, "jump_hedge": _jump_hedge, "jumps_left": _jumps_left, "jump_armed": _jump_armed,
 		"gates_opened": _gate_opened.duplicate(),
 		"stones": _stone_charges, "whistles": _whistle_charges, "stone_threats": _stones.duplicate(true),
 		"lanes": _lanes.duplicate(true),
@@ -426,12 +435,21 @@ func _sees(from: Vector2, s: Sheep) -> bool:
 # intersects the gate-sheep segment (two blockers cannot be leapt in one hop). A closed gate is not a hedge: it
 # cannot be leapt. Hit indices are into blockers(), whose first entries are the hedges.
 func jumpable_hedges(gate: Vector2, target: Vector2) -> Array[int]:
-	if not _jump:
+	if _jump_hedge < 0 and (_jumps_left <= 0 or not _jump_armed):
 		return [] as Array[int]
 	var hits := Flock.segment_hits(gate, target, blockers())
 	if hits.size() != 1 or hits[0] >= _hedges.size():
 		return [] as Array[int]
 	return hits
+
+# True when a front dog could reach a sheep of its colour by leaping one hedge (a charge remains).
+func jump_available_for(f: int) -> bool:
+	for s in flock.sheep:
+		if s.colour != bench[f].colour:
+			continue
+		if Flock.segment_hits(bench[f].gate, s.position, blockers()).size() == 1:
+			return true
+	return false
 
 # The hedge the active dog is leaping on this outing, or -1 (for the hop render).
 func jump_hedge_index() -> int:
@@ -441,9 +459,19 @@ func jump_hedge_index() -> int:
 func hedges() -> Array[Rect2]:
 	return _hedges
 
-# Whether this level lets dogs leap a lone blocking hedge (the jump rule).
-func is_jump_level() -> bool:
-	return _jump
+# Whether this level carries the jump power-up at all.
+func jump_level() -> bool:
+	return _jumps > 0
+
+# Charges left and the armed state (bench pips and the accent border read them from the snapshot).
+func jumps_left() -> int:
+	return _jumps_left
+
+func jump_armed() -> bool:
+	return _jump_armed
+
+func set_jump_armed(v: bool) -> void:
+	_jump_armed = v
 
 var _leapable: Array[int] = []
 var _leapable_ready := false
@@ -451,7 +479,7 @@ var _leapable_ready := false
 # Hedge indices at least one dog can leap for some of its sheep at level start (the sole hedge crossing
 # that gate-sheep segment): the render marks them so the automatic rule reads as a design, not a glitch.
 func leapable_hedges() -> Array[int]:
-	if not _jump:
+	if _jumps <= 0:
 		return [] as Array[int]
 	if not _leapable_ready:
 		_leapable_ready = true
