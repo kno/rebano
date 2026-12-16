@@ -1,20 +1,25 @@
 class_name DogBench
 extends Node2D
-## The dog bench at the bottom: draws lane columns (front dog + queued colours) and queue badges, and turns touches into
-## `tapped` / `hold_started` / `hold_ended`. It never decides: Game asks the sim.
+## The dog bench at the bottom (wooden panel of the proposal): a cream card per lane with its front dog big on a coloured
+## cushion, up to two dark tiles below with the next dogs, a wooden gate above it and a "+N" badge for the rest.
+## Turns touches into `tapped` / `hold_started` / `hold_ended`. It never decides: Game asks the sim.
 
 signal tapped(index: int)
 signal hold_started(index: int)
 signal hold_ended
 
-const SLOT_WIDTH := 104.0     # a lane column
-const SIDE_MARGIN := 24.0
-const VISIBLE := 3            # dogs drawn per lane: the front one + the next two
-const ROW_Y := [1131.0, 1195.0, 1253.0]   # centre of row 0 (front dog, top) .. row 2; field ends ~y=1070
-const FRONT_SCALE := 1.45
-const QUEUE_SCALE := 1.05
-const FRONT_SIZE := 100.0     # front dog's tap box (square)
-const HINT_Y := 1080.0
+const S := Kit.SCALE
+const PANEL_TOP := 664.0 * S    # the wooden panel runs from here to the bottom of the screen
+const LANE_PITCH := 94.0 * S
+const SLOT_WIDTH := 88.0 * S    # a lane card
+const CARD_Y := 688.0 * S
+const CARD_HEIGHT := 92.0 * S
+const ZONE_Y := 638.0 * S       # the front dog's tap zone: the proposal's button over the gate and the card
+const ZONE_HEIGHT := 142.0 * S
+const VISIBLE := 3              # dogs drawn per lane: the front one + the next two
+const FRONT_SCALE := 0.8 * S    # px per art unit of the front dog (80x68 box of the proposal)
+const TILE_COLOUR := Color("6B4326")
+const HINT_RECT := Rect2(185.0, 1112.0, 350.0, 50.0)
 const HOLD_TIME := 0.4
 const SHAKE_TIME := 0.35      # a refused dog shakes this long
 const SHAKE_AMPLITUDE := 9.0
@@ -25,32 +30,53 @@ var lanes: Array = []         # LevelSim.lanes(): bench indices per lane, front 
 var playing := true
 var locked := false   # set while a menu covers the field: touches are ignored
 var show_hint := true
-var shown_dog := -1   # bench index whose sight the field shows (held, or the blocked-loss rotation): framed with a pulsing halo
+var shown_dog := -1   # bench index whose sight the field shows (held, or the blocked-loss rotation): framed with a halo
 var _press := -1
 var _hold := 0.0
 var _holding := false
 var _shake_dog := -1
 var _shake_left := 0.0
+var _gates: Array[float] = []   # openness of each lane's gate, 0 closed .. 1 open (view state, frame time)
 
-# Centres of n lane columns, evenly spread over the screen width, each at least SLOT_WIDTH apart and inside it.
-static func slot_xs(n: int, width := 720.0) -> Array[float]:
+# Left edge of lane `l`'s card with `n` lanes: the proposal's 94 px pitch, centred (the 4 lanes of level 10 sit as in the design).
+static func card_left(n: int, l: int) -> float:
+	return (390.0 - (n * 94.0 - 6.0)) / 2.0 * S + l * LANE_PITCH
+
+# Centres of the n lane cards.
+static func slot_xs(n: int) -> Array[float]:
 	var xs: Array[float] = []
-	var step := (width - 2.0 * SIDE_MARGIN) / maxf(n, 1)
 	for i in n:
-		xs.append(SIDE_MARGIN + step * (i + 0.5))
+		xs.append(card_left(n, i) + SLOT_WIDTH / 2.0)
 	return xs
 
-# Centre y of row `k` (0 = front dog on top, then the queued ones below it in order).
-static func row_y(k: int) -> float:
-	return ROW_Y[k]
+static func card_rect(n: int, l: int) -> Rect2:
+	return Rect2(card_left(n, l), CARD_Y, SLOT_WIDTH, CARD_HEIGHT)
 
-# Vertical extent (top, bottom) of the dog sprite drawn on row `k`.
-static func row_span(k: int) -> Vector2:
-	var sc := FRONT_SCALE if k == 0 else QUEUE_SCALE
-	return Vector2(row_y(k) - 30.0 * sc, row_y(k) + 21.0 * sc)
+static func zone_rect(n: int, l: int) -> Rect2:
+	return Rect2(card_left(n, l), ZONE_Y, SLOT_WIDTH, ZONE_HEIGHT)
+
+# Centre of the front dog's art (the 80x68 box at card x+4, y 700).
+static func front_pos_of(n: int, l: int) -> Vector2:
+	return Vector2(card_left(n, l) + 44.0 * S, 700.0 * S + 34.0 * S)
+
+# Dark tile of the dog on row `k` (1 or 2). A lane of three dogs gets two thinner tiles so all fit above the screen's bottom;
+# a lane of one or two dogs has the proposal's 68x48 tile.
+static func tile_rect(n: int, l: int, k: int, three: bool) -> Rect2:
+	var x := card_left(n, l)
+	if not three:
+		return Rect2(x + 10.0 * S, 786.0 * S, 68.0 * S, 48.0 * S)
+	if k == 1:
+		return Rect2(x + 10.0 * S, 784.0 * S, 68.0 * S, 29.0 * S)
+	return Rect2(x + 18.0 * S, 816.0 * S, 52.0 * S, 25.0 * S)
+
+# Px per art unit of the dog drawn on the tile of row `k`.
+static func tile_scale(k: int, three: bool) -> float:
+	if not three:
+		return 39.0 / 82.0 * S
+	return (24.0 if k == 1 else 20.0) / 82.0 * S
 
 func front_pos(lane: int) -> Vector2:
-	return Vector2(slot_xs(lanes.size())[lane], row_y(0))
+	return front_pos_of(lanes.size(), lane)
 
 # Bench index of the front dog of `lane`, or -1.
 func _front(lane: int) -> int:
@@ -62,7 +88,7 @@ func _front(lane: int) -> int:
 func dog_at(p: Vector2) -> int:
 	for l in lanes.size():
 		var f := _front(l)
-		if f >= 0 and Rect2(front_pos(l) - Vector2(SLOT_WIDTH, FRONT_SIZE) / 2.0, Vector2(SLOT_WIDTH, FRONT_SIZE)).has_point(p):
+		if f >= 0 and zone_rect(lanes.size(), l).has_point(p):
 			return f
 	return -1
 
@@ -91,6 +117,9 @@ func _process(delta: float) -> void:
 			_holding = true
 			hold_started.emit(_press)
 	_shake_left = maxf(_shake_left - delta, 0.0)
+	_gates.resize(lanes.size())
+	for l in lanes.size():
+		_gates[l] = GateArt.step(_gates[l], 1.0 if GateArt.is_open(snap, dogs, l) else 0.0, delta)
 	queue_redraw()
 
 # Shakes the dog at bench index `i` briefly (refused: it sees no sheep). Purely visual.
@@ -104,53 +133,67 @@ func shake_offset(i: int) -> float:
 		return 0.0
 	return sin(_shake_left / SHAKE_TIME * TAU * 3.0) * SHAKE_AMPLITUDE * (_shake_left / SHAKE_TIME)
 
+# Closes every gate at once (a level starts or restarts).
+func reset_gates() -> void:
+	_gates.clear()
+	_gates.resize(lanes.size())
+
+# Openness (0..1) of lane `l`'s gate.
+func gate_openness(l: int) -> float:
+	return _gates[l] if l < _gates.size() else 0.0
+
 func held_dog() -> int:
 	return _press if _holding else -1
 
 func _draw() -> void:
 	if lanes.is_empty() or snap.is_empty():
 		return
-	var font := ThemeDB.fallback_font
+	var n := lanes.size()
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 5.0)
-	for l in lanes.size():
-		var x: float = slot_xs(lanes.size())[l]
+	draw_rect(Rect2(0, PANEL_TOP, 720.0, FieldView.SCREEN.y - PANEL_TOP), Kit.MADERA)
+	var lefts := []
+	var open := []
+	for l in n:
+		lefts.append(card_left(n, l))
+		open.append(gate_openness(l))
 		var waiting: Array[int] = []
 		for i in lanes[l]:
 			if not snap["used"][i]:
 				waiting.append(i)
-		if waiting.is_empty():
-			continue
-		for k in range(mini(waiting.size(), VISIBLE) - 1, -1, -1):   # far rows first
-			var i := waiting[k]
-			var fcol: Color = Palette.COLOURS[dogs[i].colour]
-			var c := Vector2(x + shake_offset(i), row_y(k))
-			var stuck: bool = k == 0 and snap["no_target"].has(i)   # sees no sheep of its colour: cannot go out
-			if stuck:
-				fcol = fcol.lerp(Color(0.6, 0.6, 0.6), 0.7)
-			var sc := FRONT_SCALE if k == 0 else QUEUE_SCALE
-			draw_set_transform(c + Vector2(0, 17.0 * sc), 0.0, Vector2(1.0, 0.3))
-			draw_circle(Vector2.ZERO, 31.0 * sc, fcol.darkened(0.45))
-			draw_circle(Vector2.ZERO, 28.0 * sc, fcol)
-			draw_circle(Vector2(0, -3), 22.0 * sc, fcol.lightened(0.25))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			if k == 0:
-				if i == shown_dog:
-					draw_circle(c, 62.0 + pulse * 6.0, Color(1, 1, 1, 0.25 + 0.2 * pulse))
-					draw_arc(c, 62.0, 0.0, TAU, 40, Color.WHITE, 5.0)
-				if show_hint and playing and not stuck:
-					draw_arc(c + Vector2(0, 0), 58.0 + pulse * 6.0, PI, TAU, 32, Color(1, 1, 1, 0.9 - pulse * 0.5), 4.0)
-				var qpos: int = snap["queue"].find(i)
-				if qpos >= 0:
-					draw_arc(c + Vector2(0, 0), 58.0, PI, TAU, 32, Color(1, 0.95, 0.4, 0.55 + 0.35 * pulse), 4.0)
-			DogArt.draw(self, c, 1.0, sc, fcol, stuck)
-			if k == 0:
-				var qpos2: int = snap["queue"].find(i)
-				if qpos2 >= 0:
-					var qb := c + Vector2(-44, -24)
-					draw_circle(qb, 18.0, Palette.INK)
-					draw_circle(qb, 15.5, Color(1, 0.92, 0.35))
-					draw_string(font, qb + Vector2(-18, 7), "%dº" % (qpos2 + 1), HORIZONTAL_ALIGNMENT_CENTER, 36, 20, Palette.INK)
-		if waiting.size() > VISIBLE:
-			draw_string(font, Vector2(x + 24, row_y(VISIBLE - 1) + 30), "+%d" % (waiting.size() - VISIBLE), HORIZONTAL_ALIGNMENT_LEFT, 40, 18, Palette.INK)
+		_draw_lane(l, n, waiting, pulse)
+	GateArt.draw_strip(self, lefts, open)
 	if show_hint and playing:
-		draw_string(font, Vector2(0, HINT_Y), "¡Toca un perro!", HORIZONTAL_ALIGNMENT_CENTER, 720, 24, Color(0.1, 0.25, 0.1, 0.6 + 0.4 * pulse))
+		var a := 0.6 + 0.4 * pulse
+		Kit.draw_pill(self, HINT_RECT)
+		draw_string(Kit.text_font(800), HINT_RECT.position + Vector2(0, 33.0), "¡Toca un perro!", HORIZONTAL_ALIGNMENT_CENTER, HINT_RECT.size.x, 26, Color(Kit.TINTA, a))
+
+func _draw_lane(l: int, n: int, waiting: Array[int], pulse: float) -> void:
+	var card := card_rect(n, l)
+	Cards.lane_card(self, card)
+	if waiting.is_empty():
+		return
+	var three: bool = lanes[l].size() >= VISIBLE
+	for k in range(mini(waiting.size(), VISIBLE) - 1, 0, -1):   # queued dogs, on their dark tiles
+		var tile := tile_rect(n, l, k, three)
+		var ts := StyleBoxFlat.new()
+		ts.bg_color = TILE_COLOUR
+		ts.set_corner_radius_all(int(round(14.0 * S * (tile.size.y / (48.0 * S)))))
+		draw_style_box(ts, tile)
+		DogArt.draw(self, tile.get_center(), 1.0, tile_scale(k, three), dogs[waiting[k]].colour)
+	var i := waiting[0]
+	var stuck: bool = snap["no_target"].has(i)   # sees no sheep of its colour: cannot go out
+	if i == shown_dog:
+		Cards.ring(self, card, Color(Kit.ACENTO, 0.6 + 0.4 * pulse), 6.0, 5.0, 24.0 * S)
+	DogArt.draw(self, front_pos_of(n, l) + Vector2(shake_offset(i), 0.0), 1.0, FRONT_SCALE, dogs[i].colour, stuck)
+	var qpos: int = snap["queue"].find(i)
+	if qpos >= 0:   # tapped while another dog is out: its turn number
+		var qb := card.position + Vector2(17.0, 16.0) * S
+		draw_circle(qb, 12.0 * S, Kit.TINTA)
+		draw_circle(qb, 10.0 * S, Kit.ACENTO)
+		draw_string(Kit.title_font(700), qb + Vector2(-18.0, 4.5 * S), "%dº" % (qpos + 1), HORIZONTAL_ALIGNMENT_CENTER, 36, int(13.0 * S), Kit.TINTA)
+	if waiting.size() > VISIBLE:   # more dogs than rows: "+N" at the corner of the last tile
+		var last := tile_rect(n, l, VISIBLE - 1, three)
+		var bc := last.end - Vector2(2.0, 2.0) * S
+		draw_circle(bc, 11.0 * S, Kit.TINTA)
+		draw_circle(bc, 9.0 * S, Kit.ACENTO)
+		draw_string(Kit.title_font(700), bc + Vector2(-20.0, 4.0 * S), "+%d" % (waiting.size() - VISIBLE), HORIZONTAL_ALIGNMENT_CENTER, 40, int(11.0 * S), Kit.TINTA)

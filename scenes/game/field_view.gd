@@ -7,21 +7,30 @@ const FLASH_TIME := 0.7
 const SHADOW := Color(0, 0, 0, 0.45)
 const SHADOW_REACH := 5000.0            # hedge corners are projected this far from the gate (well outside the field)
 const ROTATE_TIME := 1.0                # after a blocked loss, the dog whose sight shows changes every second
+# The sim field (70,130)-(650,1070) is drawn OFFSET px lower (the node sits at (0, OFFSET)): the proposal (x1.846) puts the top
+# pens at y~233 and the bench from y~1226 on 720x1558. 130 + 100 = 230 (pens top) and 1070 + 100 = 1170 (dog gates), 56 px above
+# the bench: the field stays inside its band and the 100 px also clears the header cards (bottom ~y 181).
+const OFFSET := 100.0
+const SCREEN := Vector2(720, 1558)
+const PEN_SCALE := Kit.SCALE            # pen art is drawn at the proposal's scale
+const PEN_CENTRE := Vector2(82, 46)     # interior centre inside pen_*.svg (units)
+const PEN_INSET := {"side": 31.0, "top": 87.0}   # px from the pen's opening to the interior centre: as the proposal (side / top and bottom pens)
+const HEDGE_SCALE := 1.25
+const HEDGE_PITCH := 19.0               # bush spacing of hedge_long.svg (units)
+const HEDGE_CAP := 25.5                 # end caps of hedge_long.svg up to the midpoint of the 1st/last bush gap
 
 var sim: LevelSim
 var snap: Dictionary = {}               # LevelSim.snapshot(), set by Game
-var bg_seed := 0                        # per-level variation (ground tone + scenery)
 var hold_dog := -1                      # bench index of the dog being held, or -1 (set by Game)
 var _rot_t := 0.0                       # seconds since the blocked loss began
 var _shadow_gate := Vector2.INF         # gate the cached shadow was computed for
 var _shadow: Array[PackedVector2Array] = []
 var _t := 0.0
-var _headings := {}                     # sheep id -> visual angle
+var _facing := {}                       # sheep id -> 1 looks right, -1 left
 var _dog_dir := 1.0                     # 1 faces right, -1 left
 var _last_dog := Vector2.ZERO
 var _flash := {}                        # colour -> seconds left of the counter flash
 var _last_penned := {}
-var _scenery: Array = []                # deterministic tufts/flowers drawn under everything
 var _puffs: Array = []                  # wool puffs when a sheep enters its pen
 
 func reset(p_sim: LevelSim) -> void:
@@ -31,11 +40,10 @@ func reset(p_sim: LevelSim) -> void:
 	_rot_t = 0.0
 	_shadow_gate = Vector2.INF
 	_shadow = [] as Array[PackedVector2Array]
-	_headings.clear()
+	_facing.clear()
 	_flash.clear()
 	_last_penned.clear()
 	_puffs.clear()
-	_make_scenery()
 
 func _process(delta: float) -> void:
 	_t += delta
@@ -56,15 +64,12 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var ground: Color = Palette.GROUNDS[bg_seed % Palette.GROUNDS.size()]
-	draw_rect(Rect2(0, 0, 720, 1280), ground)
-	draw_rect(Rect2(0, 1100, 720, 180), ground.darkened(0.12))
-	_draw_scenery()
+	draw_rect(Rect2(0, -OFFSET, SCREEN.x, SCREEN.y), Kit.PRADERA)
+	draw_texture_rect(Kit.art("meadow"), Rect2(0, -OFFSET, SCREEN.x, SCREEN.y), false)   # whole screen, incl. under the header and bench
 	if sim == null or snap.is_empty():
 		return
-	var font := ThemeDB.fallback_font
 	for colour in sim.pens:
-		_draw_pen(colour, sim.pens[colour], font)
+		_draw_pen(colour, sim.pens[colour])
 	for h in sim.flock.hedges:
 		_draw_hedge(h)
 	var shown := shown_dog()
@@ -75,6 +80,13 @@ func _draw() -> void:
 		_draw_sight_marks(sim.bench[shown])
 	_draw_active_dog()
 	_draw_puffs()
+
+# Sim coordinates -> screen coordinates and back (the field is drawn OFFSET px lower).
+static func to_screen(p: Vector2) -> Vector2:
+	return p + Vector2(0, OFFSET)
+
+static func to_sim(p: Vector2) -> Vector2:
+	return p - Vector2(0, OFFSET)
 
 # Pure: the zone a dog at `gate` cannot see, as non-overlapping polygons with straight edges. Per hedge: the convex hull of its
 # corners and those corners projected away from the gate (the sim's sight rule, Flock.segment_blocked, is exactly this region),
@@ -162,13 +174,13 @@ func _draw_sight_marks(dog: Dog) -> void:
 		if s.colour != dog.colour:
 			continue
 		if sheep_visible(sim.bench.find(dog), s.id):
-			draw_circle(s.position, 40.0, Color(1, 1, 0.85, 0.35))
-			draw_arc(s.position, 28.0, 0.0, TAU, 32, Color.WHITE, 4.0)
-			draw_arc(s.position, 28.0, 0.0, TAU, 32, Color(0, 0, 0, 0.5), 1.5)
+			draw_circle(s.position, 46.0, Color(1, 1, 0.85, 0.35))
+			draw_arc(s.position, 36.0, 0.0, TAU, 32, Color.WHITE, 4.0)
+			draw_arc(s.position, 36.0, 0.0, TAU, 32, Color(0, 0, 0, 0.5), 1.5)
 		else:
-			draw_circle(s.position, 26.0, Color(0, 0, 0, 0.4))
+			draw_circle(s.position, 33.0, Color(0, 0, 0, 0.4))
 			for k in 8:
-				draw_arc(s.position, 28.0, k * TAU / 8.0, k * TAU / 8.0 + TAU / 16.0, 6, Color(0.9, 0.15, 0.1), 4.0)
+				draw_arc(s.position, 36.0, k * TAU / 8.0, k * TAU / 8.0 + TAU / 16.0, 6, Color(0.9, 0.15, 0.1), 4.0)
 
 func _draw_active_dog() -> void:
 	var active: int = snap["active"]
@@ -176,6 +188,7 @@ func _draw_active_dog() -> void:
 		return
 	var dp: Vector2 = snap["dog_pos"]
 	var ccol: Color = Palette.COLOURS[sim.bench[active].colour]
+	var dcol: String = sim.bench[active].colour
 	var pen_pos: Vector2 = sim.pens[sim.bench[active].colour].position
 	var to_pen := pen_pos - dp
 	if absf(to_pen.x) > 1.0 and snap["phase"] == LevelSim.Phase.DRIVE:
@@ -191,39 +204,7 @@ func _draw_active_dog() -> void:
 			draw_colored_polygon(PackedVector2Array([end + dir * 22.0, end + dir.orthogonal() * 12.0, end - dir.orthogonal() * 12.0]), ccol.darkened(0.25))
 	draw_arc(dp, Flock.FEAR_RADIUS, 0.0, TAU, 64, Color(0, 0, 0, 0.18), 2.0)
 	var gait := _t * 16.0 if snap["phase"] == LevelSim.Phase.DRIVE else 0.0
-	DogArt.draw(self, dp, _dog_dir, 1.3, ccol, false, gait)
-
-# Deterministic scenery: grass tufts and small flowers scattered over the pasture (render only).
-func _make_scenery() -> void:
-	_scenery.clear()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1000 + bg_seed * 7919
-	for i in 30:
-		_scenery.append({
-			"p": Vector2(rng.randf_range(60, 660), rng.randf_range(150, 1060)),
-			"k": rng.randi_range(0, 2),
-			"r": rng.randf(),
-		})
-
-func _draw_scenery() -> void:
-	for s in _scenery:
-		var p: Vector2 = s["p"]
-		match int(s["k"]):
-			0:  # grass tuft
-				var g := Palette.GRASS.darkened(0.12)
-				draw_line(p, p + Vector2(-4, -9), g, 2.5)
-				draw_line(p, p + Vector2(0, -11), g, 2.5)
-				draw_line(p, p + Vector2(4, -9), g, 2.5)
-			1:  # pink flower
-				for a in 5:
-					var d := Vector2.from_angle(a * TAU / 5.0 + s["r"] * TAU)
-					draw_circle(p + d * 3.4, 2.6, Palette.FLOWER_PINK)
-				draw_circle(p, 2.2, Palette.FLOWER_YELLOW)
-			2:  # white flower
-				for a in 5:
-					var d := Vector2.from_angle(a * TAU / 5.0 + s["r"] * TAU)
-					draw_circle(p + d * 3.0, 2.2, Palette.FLOWER_WHITE)
-				draw_circle(p, 1.8, Palette.FLOWER_YELLOW)
+	DogArt.draw(self, dp, _dog_dir, 1.1, dcol, false, gait)
 
 # Wool puffs that expand and fade when a sheep is penned (render only).
 func _spawn_puffs(colour: String) -> void:
@@ -243,84 +224,66 @@ func _draw_puffs() -> void:
 		var t: float = pf["t"]
 		draw_circle(pf["p"], 5.0 + t * 13.0, Color(1, 1, 1, 0.75 * (1.0 - t)))
 
-# Sheep seen from above: +x is the heading. Wool = tinted cloud of circles, dark head and ears, 4 legs.
+# Sheep of the kit: colour + symbol; the face flips with the horizontal heading (no rotation) and the sheep bobs while it moves.
 func _draw_sheep() -> void:
 	for s in sim.flock.sheep:
 		var moving: bool = s.velocity.length() > 4.0
-		var h: float = _headings.get(s.id, 0.0)
-		if moving:
-			h = lerp_angle(h, s.velocity.angle(), 0.2)
-		_headings[s.id] = h
-		var col: Color = Palette.COLOURS[s.colour].lerp(Color.WHITE, 0.25)
-		var bob := sin(_t * 16.0 + s.id) * 2.0 if moving else 0.0
-		SheepArt.draw(self, s.position, h, col, bob)
+		if absf(s.velocity.x) > 4.0:
+			_facing[s.id] = 1.0 if s.velocity.x > 0.0 else -1.0
+		var bob := absf(sin(_t * 12.0 + s.id)) * 2.0 if moving else 0.0
+		SheepArt.draw_team(self, s.position, s.colour, _facing.get(s.id, 1.0), bob)
 
-# Dark-green hedge: a row of overlapping round bushes along the rectangle (outline, body, highlight).
+# Hedge from hedge_long.svg: left cap + n-2 repeated one-bush strips + right cap, so any length keeps round bushes. Vertical
+# hedges are the same strip turned 90 deg; a hedge shorter than two bushes is one hedge_round.svg.
 func _draw_hedge(h: Rect2) -> void:
-	var r := minf(minf(h.size.x, h.size.y) * 0.5, 22.0)
 	var along_x := h.size.x >= h.size.y
 	var length := h.size.x if along_x else h.size.y
-	var n := maxi(2, int(length / (r * 1.1)))
-	var shades := [Color(0.11, 0.33, 0.14), Color(0.15, 0.42, 0.18), Color(0.2, 0.5, 0.22)]
-	draw_rect(h.grow(-r * 0.4), shades[0])
-	for pass_i in 3:
-		for k in n:
-			var f := (float(k) + 0.5) / n
-			var c := Vector2(h.position.x + r + (h.size.x - 2.0 * r) * f, h.get_center().y) if along_x \
-				else Vector2(h.get_center().x, h.position.y + r + (h.size.y - 2.0 * r) * f)
-			var wob := 1.0 + 0.12 * sin(float(k) * 2.3)
-			var rr := r * wob
-			if pass_i == 0:
-				draw_circle(c, rr + 2.5, Palette.OUTLINE)
-			elif pass_i == 1:
-				draw_circle(c, rr, shades[1])
-			else:
-				draw_circle(c + Vector2(-rr * 0.25, -rr * 0.3), rr * 0.5, shades[2])
-
-func _draw_fence(a: Vector2, b: Vector2, col: Color) -> void:
-	var wood := col.darkened(0.45)
-	for off in [-5.0, 5.0]:
-		var n: Vector2 = (b - a).orthogonal().normalized() * off
-		draw_line(a + n, b + n, wood, 4.0)
-	var steps := maxi(1, int((b - a).length() / 28.0))
-	for k in steps + 1:
-		var q := a.lerp(b, float(k) / steps)
-		draw_circle(q, 6.5, Palette.OUTLINE)
-		draw_circle(q, 5.0, col.darkened(0.15))
-
-func _draw_pen(colour: String, p: Pen, font: Font) -> void:
-	var col: Color = Palette.COLOURS[colour]
-	var inward := sim.flock.field.get_center() - p.position
-	inward = Vector2(signf(inward.x), 0.0) if absf(inward.x) > absf(inward.y) else Vector2(0.0, signf(inward.y))
-	var side := inward.orthogonal()
-	var w := 70.0
-	var back := p.position + inward * 4.0
-	var front := p.position + inward * 60.0
-	var c0 := back + side * w
-	var c1 := back - side * w
-	var c2 := front - side * w
-	var c3 := front + side * w
-	draw_colored_polygon(PackedVector2Array([c0, c1, c2, c3]), Color(col.r, col.g, col.b, 0.5))
-	_draw_fence(c0, c1, col)
-	_draw_fence(c0, c3, col)
-	_draw_fence(c1, c2, col)
-	var gap := 30.0
-	_draw_fence(c3, front + side * gap, col)
-	_draw_fence(c2, front - side * gap, col)
-	var hinge := front + side * gap
-	var leaf := hinge + (side * 0.5 + inward * 0.85).normalized() * 34.0
-	draw_line(hinge, leaf, Palette.OUTLINE, 9.0)
-	draw_line(hinge, leaf, col.darkened(0.15), 6.0)
-	var centre := back + inward * 40.0
-	var fl: float = maxf(_flash.get(colour, 0.0), 0.0)
-	var cnt := "%d/%d" % [snap["penned"][colour], p.capacity]
-	var sc := 1.0 + fl * 0.5
-	if fl > 0.0:
-		draw_circle(centre, 36.0 + fl * 20.0, Color(1, 1, 0.5, 0.55 * fl / FLASH_TIME))
-	draw_set_transform(centre + Vector2(-20, 0), 0.0, Vector2(sc, sc) * 0.9)
-	draw_circle(Vector2(0, 0), 10.0, col.darkened(0.4))
-	draw_circle(Vector2(0, 0), 8.5, col.lerp(Color.WHITE, 0.3))
-	draw_circle(Vector2(-6, 2), 6.0, col.lerp(Color.WHITE, 0.3))
-	draw_circle(Vector2(8, -3), 4.5, Palette.OUTLINE)
+	var u := minf(h.size.x, h.size.y) / 24.0 * HEDGE_SCALE   # a 24 px thick sim hedge draws bushes 37 px across (covers its rect)
+	var n := roundi((length / u - 2.0 * HEDGE_CAP) / HEDGE_PITCH) + 2
+	draw_set_transform(h.get_center(), 0.0 if along_x else PI / 2.0, Vector2(u, u))
+	if n < 2:
+		draw_texture_rect(Kit.art("hedge_round"), Rect2(-16, -17, 32, 40), false)
+	else:
+		var tex := Kit.art("hedge_long")
+		var k := tex.get_width() / 127.0              # texture px per unit (import scale)
+		var total := 2.0 * HEDGE_CAP + HEDGE_PITCH * (n - 2)
+		var x := -total * 0.5
+		draw_texture_rect_region(tex, Rect2(x, -17, HEDGE_CAP, 40), Rect2(0, 0, HEDGE_CAP * k, 40 * k))
+		x += HEDGE_CAP
+		for i in n - 2:
+			draw_texture_rect_region(tex, Rect2(x, -17, HEDGE_PITCH, 40), Rect2(44.5 * k, 0, HEDGE_PITCH * k, 40 * k))
+			x += HEDGE_PITCH
+		draw_texture_rect_region(tex, Rect2(x, -17, HEDGE_CAP, 40), Rect2(101.5 * k, 0, HEDGE_CAP * k, 40 * k))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	draw_string(font, centre + Vector2(-2, 9) * sc, cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * sc), Palette.INK if fl <= 0.0 else Color(0.5, 0.1, 0.0))
+
+# Centre of a pen's interior, as the proposal lays it out.
+func pen_centre(p: Pen) -> Vector2:
+	var inward := _pen_inward(p)
+	return p.position + inward * (PEN_INSET["side"] if inward.x != 0.0 else PEN_INSET["top"])
+
+func _pen_inward(p: Pen) -> Vector2:
+	var inward := sim.flock.field.get_center() - p.position
+	return Vector2(signf(inward.x), 0.0) if absf(inward.x) > absf(inward.y) else Vector2(0.0, signf(inward.y))
+
+# Pen art (mouth down at rotation 0, turned to face the field) with its counter pill: symbol + "n/capacity".
+func _draw_pen(colour: String, p: Pen) -> void:
+	var inward := _pen_inward(p)
+	var centre := pen_centre(p)
+	draw_set_transform(centre, inward.angle() - PI / 2.0, Vector2(PEN_SCALE, PEN_SCALE))
+	draw_texture_rect(Kit.art("pen", colour), Rect2(-PEN_CENTRE, Vector2(164, 124)), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var fl: float = maxf(_flash.get(colour, 0.0), 0.0)
+	var sc := 1.0 + fl * 0.5
+	var pill_c := centre - inward * 5.0 * PEN_SCALE
+	var size := Vector2(60, 30) * PEN_SCALE * sc
+	if fl > 0.0:
+		draw_circle(pill_c, 60.0 + fl * 20.0, Color(Kit.ACENTO.r, Kit.ACENTO.g, Kit.ACENTO.b, 0.55 * fl / FLASH_TIME))
+	Kit.draw_pill(self, Rect2(pill_c - size * 0.5, size))
+	var team: Dictionary = Kit.TEAMS[colour]
+	var sym := 14.0 * PEN_SCALE * sc
+	Kit.draw_symbol(self, team["symbol"], pill_c + Vector2(-18.0 * PEN_SCALE * sc, 0), sym, team["dark"])
+	var cnt := "%d/%d" % [snap["penned"][colour], p.capacity]
+	var fs := int(16.0 * PEN_SCALE * sc)
+	var font := Kit.title_font(600)
+	var w := font.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(font, Vector2(pill_c.x + 8.0 * PEN_SCALE * sc - w * 0.5, pill_c.y + fs * 0.35), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Kit.TINTA)
