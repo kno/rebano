@@ -10,6 +10,7 @@ extends Resource
 ## gates: [{rect: Rect2, on: String}] door segments that start closed (they block sight and movement like a hedge) and
 ## open on "release:<colour>" (a dog of that colour is released) or "ticks:<n>" (the sim tick reaches n); an opened
 ## gate stops blocking (LevelSim).
+## stones / whistles: power-up charges per level (LevelSim.throw_stone / LevelSim.whistle); none by default.
 
 @export var title := ""
 @export var field := Rect2(70, 130, 580, 940)
@@ -21,6 +22,8 @@ extends Resource
 @export var mud: Array[Rect2] = []   # rects that slow the sheep whose centre is inside; never solid (LevelSim)
 @export var jump := false   # level rule: a dog may leap over the single hedge blocking its sight (LevelSim)
 @export var gates: Array[Dictionary] = []   # [{rect: Rect2, on: String}] doors opened by a release colour or a tick count
+@export var stones := 0    # power-up: stone throws per level (LevelSim.throw_stone)
+@export var whistles := 0   # power-up: whistle recalls per level (LevelSim.whistle)
 
 func to_sim_def() -> Dictionary:
 	var sim_pens: Array[Pen] = []
@@ -29,4 +32,4 @@ func to_sim_def() -> Dictionary:
 	var sim_dogs: Array[Dog] = []
 	for d in dogs:
 		sim_dogs.append(Dog.new(d["colour"], 1, d["gate"], d.get("lane", 0)))
-	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs, "hedges": hedges.duplicate(), "mud": mud.duplicate(), "jump": jump, "gates": gates.duplicate(true)}
+	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs, "hedges": hedges.duplicate(), "mud": mud.duplicate(), "jump": jump, "gates": gates.duplicate(true), "stones": stones, "whistles": whistles}

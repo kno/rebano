@@ -17,6 +17,7 @@ var _frame := 0
 var _won_emitted := false
 var _play_ticks := 0   # game time since the first release, pauses excluded (stars)
 var _timing := false
+var _aiming := false   # stone aiming mode (T7): the next field tap throws the stone
 
 @onready var field_view: FieldView = $FieldView
 @onready var bench: DogBench = $Bench
@@ -78,6 +79,7 @@ func _restart() -> void:
 	_won_emitted = false
 	_play_ticks = 0
 	_timing = false
+	_set_aiming(false)
 	field_view.reset(sim)
 	bench.dogs = sim.bench
 	bench.lanes = sim.lanes()
@@ -93,6 +95,52 @@ func _on_tapped(i: int) -> void:
 	else:
 		bench.shake(i)
 		Settings.vibrate_if_enabled()
+
+# Power-up input (T7): the stone button toggles aiming (the next field tap throws the stone at the
+# tapped field coordinate); the whistle button recalls the dog out at once. Tapping a button again
+# cancels aiming; a refused action (no charges, no dog out) shakes the button and vibrates, like a
+# refused dog tap. A field tap outside the field does nothing (aiming stays on).
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or hud.menu_open or sim == null:
+		return
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
+		return
+	var p: Vector2 = bench.make_input_local(event).position   # screen px: the bench sits at the origin
+	if DogBench.stone_button_rect().has_point(p):
+		_on_stone_pressed()
+		return
+	if DogBench.whistle_button_rect().has_point(p):
+		_on_whistle_pressed()
+		return
+	if not _aiming:
+		return
+	var sp: Vector2 = FieldView.to_sim(p)
+	if sim.status() == LevelSim.PLAYING and sim.flock.field.has_point(sp):
+		_set_aiming(false)
+		sim.throw_stone(sp)
+
+func _on_stone_pressed() -> void:
+	if _aiming:
+		_set_aiming(false)   # tapping the stone button again cancels the aim
+		return
+	if sim.status() != LevelSim.PLAYING or sim.stone_charges() <= 0:
+		bench.shake_power("stone")
+		Settings.vibrate_if_enabled()
+		return
+	_set_aiming(true)
+
+func _on_whistle_pressed() -> void:
+	_set_aiming(false)
+	if sim.whistle():
+		return
+	bench.shake_power("whistle")
+	Settings.vibrate_if_enabled()
+
+# Stone aiming mode: while it is on the bench shows its ring and the next field tap throws. It never
+# stays on a level that is not playing (a win/loss covers or ends the field).
+func _set_aiming(on: bool) -> void:
+	_aiming = on and sim != null and sim.status() == LevelSim.PLAYING
+	bench.aiming = _aiming
 
 func _sync_hud_visibility() -> void:
 	hud.visible = visible
@@ -115,6 +163,8 @@ func _physics_process(_delta: float) -> void:
 
 func _publish() -> void:
 	var snap := sim.snapshot()
+	if _aiming and snap["status"] != LevelSim.PLAYING:
+		_set_aiming(false)
 	field_view.snap = snap
 	bench.snap = snap
 	bench.shown_dog = field_view.shown_dog()

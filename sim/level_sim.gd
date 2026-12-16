@@ -3,11 +3,17 @@ extends RefCounted
 ## One level: a Flock plus a bench of dogs and one pen per colour. Plain data + fixed steps, no nodes.
 ## Level definition (Dictionary): {field: Rect2, seed: int, sheep: [{id, colour, pos}], pens: [Pen], dogs: [Dog],
 ## hedges: [Rect2] (optional, default none), mud: [Rect2] (optional, default none), gates: [{rect: Rect2, on: String}]
-## (optional, default none)}. Hedges are static: they block a dog's sight and are solid for sheep and dog. Mud rects
-## slow the sheep whose centre is inside (velocity halved per step, Flock.mud_slow); mud never blocks sight or
-## movement. A gate is a door segment that starts closed (it blocks like a hedge) and opens on "release:<colour>" (a
-## dog of that colour is released) or "ticks:<n>" (the tick count reaches n); an opened gate stops blocking. Sight,
-## targeting and dog movement all read blockers() (hedges plus the gates not yet opened).
+## (optional, default none), stones: int (optional, default 0), whistles: int (optional, default 0)}. Hedges are static:
+## they block a dog's sight and are solid for sheep and dog. Mud rects slow the sheep whose centre is inside
+## (velocity halved per step, Flock.mud_slow); mud never blocks sight or movement. A gate is a door segment that starts
+## closed (it blocks like a hedge) and opens on "release:<colour>" (a dog of that colour is released) or "ticks:<n>"
+## (the tick count reaches n); an opened gate stops blocking. Sight, targeting and dog movement all read blockers()
+## (hedges plus the gates not yet opened).
+## Power-ups (stones/whistles charges): throw_stone(pos) spends one stone charge and the impact point joins the threats
+## fed to Flock.step for STONE_TICKS ticks (sheep flee it like the dog). whistle() spends one whistle charge only when a
+## dog is out: that dog leaves the field, stays unused, and its lane queue puts it last (it is front again only when the
+## dogs before it are used). Both are refused, changing nothing, without a charge or when the level is not playing; the
+## events they emit are flushed by the next tick().
 ## The dog bench order is the definition order; a move is the bench index to release.
 ## Dogs wait in lanes (Dog.lane); within a lane the bench order is the queue order and only the first unused dog
 ## (the front) can be acted on. Each dog herds ONE sheep: the nearest visible one of its colour. A dog that sees no sheep
@@ -15,8 +21,8 @@ extends RefCounted
 ## if it sees none by then, is skipped (dog_skipped) and stays unused. A dog is never spent without a target.
 ## One dog is out at a time; acting on another dog meanwhile queues it (released in tap order when the active one leaves).
 ## If nothing is out or queued and no front dog sees a sheep of its colour while sheep remain, the level is lost (blocked).
-## Events are Dictionaries with a "type": dog_queued, dog_released, dog_skipped, sheep_penned, dog_left, gate_opened,
-## won, lost.
+## Events are Dictionaries with a "type": dog_queued, dog_released, dog_skipped, sheep_penned, dog_left, dog_recalled,
+## stone_thrown, gate_opened, won, lost.
 
 const PLAYING := "playing"
 const WON := "won"
@@ -29,6 +35,7 @@ const PEN_RADIUS := 50.0            # a targeted sheep this close to its pen's o
 const DRIVE_MAX_STEPS := 300        # hard cap (ticks) on the driving part of an outing (5 s at 60 fps)
 const LEAVE_MAX_STEPS := 75         # hard cap (ticks) on the walk back to the gate
 const HEDGE_MARGIN := 6.0           # the dog rounds a hedge this far outside its corners
+const STONE_TICKS := 30             # a thrown stone is a threat for this many ticks
 
 enum Phase { DRIVE, LEAVE }
 
@@ -45,7 +52,11 @@ var _gate_release: Array[String] = []    # colour whose release opens the gate, 
 var _gate_ticks: Array[int] = []         # tick the gate opens at, -1 for a release gate
 var _gate_opened: Array[bool] = []       # per gate: opened (stops blocking, draws nothing)
 var _used: Array[bool] = []
-var _lanes: Array = []                   # lane id -> Array[int] of bench indices in queue order (static)
+var _lanes: Array = []                   # lane id -> Array[int] of bench indices in queue order (a recalled dog goes to the end of its lane)
+var _stone_charges := 0                  # stone power-up charges left (LevelDef stones)
+var _whistle_charges := 0                # whistle power-up charges left (LevelDef whistles)
+var _stones: Array[Dictionary] = []      # [{pos: Vector2, left: int}] stone threats, aged once per tick()
+var _pending: Array[Dictionary] = []     # events of the power-ups thrown since the last tick(), flushed by tick()
 var _penned: Dictionary = {}             # colour -> count
 var _total: int
 var _penned_total := 0
@@ -86,6 +97,8 @@ func _init(def: Dictionary) -> void:
 			continue
 		_gate_rects.append(g["rect"])
 		_gate_opened.append(false)
+	_stone_charges = int(def.get("stones", 0))
+	_whistle_charges = int(def.get("whistles", 0))
 	_jump = bool(def.get("jump", false))
 	flock = Flock.new(def["field"], _seed, _hedges, _mud)
 	for s in def["sheep"]:
@@ -126,6 +139,35 @@ func act(bench_index: int) -> Dictionary:
 		_release(bench_index, events)
 	return {"accepted": true, "events": events, "reason": ""}
 
+# Remaining stone charges (LevelDef stones).
+func stone_charges() -> int:
+	return _stone_charges
+
+# Remaining whistle charges (LevelDef whistles).
+func whistle_charges() -> int:
+	return _whistle_charges
+
+# Throws a stone at `pos`: the impact point joins the threats fed to Flock.step for STONE_TICKS ticks
+# (sheep flee it like the dog). Spends one stone charge; refused, changing nothing, without a charge
+# or when the level is not playing.
+func throw_stone(pos: Vector2) -> bool:
+	if _stone_charges <= 0 or status() != PLAYING:
+		return false
+	_stone_charges -= 1
+	_stones.append({"pos": pos, "left": STONE_TICKS})
+	_pending.append({"type": "stone_thrown", "pos": pos})
+	return true
+
+# Whistles the dog out back: it leaves the field, stays unused, and its lane queue puts it last (it is
+# only front again when the dogs before it are used). The rest of the outing ends like a normal leave:
+# the next queued dog (if any) takes the field. Spends one whistle charge, only when a dog is out.
+func whistle() -> bool:
+	if _whistle_charges <= 0 or _active < 0 or status() != PLAYING:
+		return false
+	_whistle_charges -= 1
+	_recall(_pending)
+	return true
+
 func _release(bench_index: int, events: Array[Dictionary]) -> void:
 	_targets = _pick(bench_index)
 	_jump_hedge = -1
@@ -146,9 +188,12 @@ func _release(bench_index: int, events: Array[Dictionary]) -> void:
 		if _gate_ticks[i] == -1 and _gate_release[i] == colour:
 			_open_gate(i, events)
 
-# Advance one tick = SUBSTEPS fixed steps. The sheep always move; the active dog (if any) is a threat to all of them.
+# Advance one tick = SUBSTEPS fixed steps. The sheep always move; the active dog (if any) and the
+# stones in the air are threats to all of them.
 func tick() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
+	events.append_array(_pending)   # the events of the power-ups thrown since the last tick
+	_pending.clear()
 	_ticks += 1
 	for i in _gate_rects.size():
 		if _gate_ticks[i] >= 0 and _ticks >= _gate_ticks[i]:
@@ -161,6 +206,8 @@ func tick() -> Array[Dictionary]:
 			_outing_steps = 0
 	for _k in SUBSTEPS:
 		var threats: Array[Vector2] = []
+		for st in _stones:
+			threats.append(st["pos"])
 		if _active >= 0:
 			if _phase == Phase.DRIVE:
 				if not _targets.is_empty():
@@ -175,6 +222,11 @@ func tick() -> Array[Dictionary]:
 			elif _dog_pos == bench[_active].gate or _outing_steps >= LEAVE_MAX_STEPS:
 				_finish_outing(events)
 				break
+	# The stone threats age once per tick: each is a threat for exactly STONE_TICKS ticks.
+	for i in range(_stones.size() - 1, -1, -1):
+		_stones[i]["left"] -= 1
+		if _stones[i]["left"] <= 0:
+			_stones.remove_at(i)
 	return events
 
 # The dog leaves; the next queued dog (if the level goes on) is released in the same tick.
@@ -182,6 +234,23 @@ func _finish_outing(events: Array[Dictionary]) -> void:
 	events.append({"type": "dog_left", "dog": _active})
 	_active = -1
 	_targets.clear()
+	_after_outing(events)
+
+# The whistle recall: dog_recalled event; the dog goes back to the bench unused and last in its lane.
+func _recall(events: Array[Dictionary]) -> void:
+	var dog := _active
+	events.append({"type": "dog_recalled", "dog": dog})
+	_active = -1
+	_targets.clear()
+	_jump_hedge = -1
+	_used[dog] = false
+	_lanes[bench[dog].lane].erase(dog)
+	_lanes[bench[dog].lane].append(dog)
+	_after_outing(events)
+
+# The shared end of an outing: the queued dogs get their turn (a queued dog that sees no sheep is
+# skipped) and a lost level says so.
+func _after_outing(events: Array[Dictionary]) -> void:
 	if flock.sheep.is_empty():
 		_queue.clear()
 	else:
@@ -286,6 +355,8 @@ func duplicate_state() -> Dictionary:
 		"penned_total": _penned_total, "ticks": _ticks, "queue": _queue.duplicate(), "active": _active,
 		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps, "targets": _targets.duplicate(), "via": _via, "jump_hedge": _jump_hedge,
 		"gates_opened": _gate_opened.duplicate(),
+		"stones": _stone_charges, "whistles": _whistle_charges, "stone_threats": _stones.duplicate(true),
+		"lanes": _lanes.duplicate(true),
 	}
 
 func restore(state: Dictionary) -> void:
@@ -306,6 +377,12 @@ func restore(state: Dictionary) -> void:
 	_via = state["via"]
 	_jump_hedge = state.get("jump_hedge", -1)
 	_gate_opened = (state.get("gates_opened", []) as Array).duplicate()
+	_stone_charges = state.get("stones", 0)
+	_whistle_charges = state.get("whistles", 0)
+	_stones = (state.get("stone_threats", []) as Array).duplicate(true)
+	var lanes_state: Variant = state.get("lanes")
+	if lanes_state != null:
+		_lanes = (lanes_state as Array).duplicate(true)
 
 # Full observable state, for determinism / unchanged-state checks.
 func snapshot() -> Dictionary:
@@ -318,6 +395,8 @@ func snapshot() -> Dictionary:
 		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps,
 		"targets": _targets.duplicate(), "rng": flock.rng.state, "jump_hedge": _jump_hedge,
 		"gates_opened": _gate_opened.duplicate(),
+		"stones": _stone_charges, "whistles": _whistle_charges, "stone_threats": _stones.duplicate(true),
+		"lanes": _lanes.duplicate(true),
 		"fronts": _fronts(), "no_target": _fronts_without_target(),
 	}
 

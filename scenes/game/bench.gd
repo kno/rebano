@@ -20,6 +20,8 @@ const VISIBLE := 3              # dogs drawn per lane: the front one + the next 
 const FRONT_SCALE := 0.8 * S    # px per art unit of the front dog (80x68 box of the proposal)
 const TILE_COLOUR := Color("6B4326")
 const HINT_RECT := Rect2(185.0, 1112.0, 350.0, 50.0)
+const STONE_BTN := Rect2(28.0, 1096.0, 72.0, 72.0)     # power-up buttons beside the bench (screen px, T7)
+const WHISTLE_BTN := Rect2(620.0, 1096.0, 72.0, 72.0)
 const HOLD_TIME := 0.4
 const SHAKE_TIME := 0.35      # a refused dog shakes this long
 const SHAKE_AMPLITUDE := 9.0
@@ -31,11 +33,14 @@ var playing := true
 var locked := false   # set while a menu covers the field: touches are ignored
 var show_hint := true
 var shown_dog := -1   # bench index whose sight the field shows (held, or the blocked-loss rotation): framed with a halo
+var aiming := false   # set by Game while the stone aims: the ring follows the touch/cursor (T7)
 var _press := -1
 var _hold := 0.0
 var _holding := false
 var _shake_dog := -1
 var _shake_left := 0.0
+var _shake_power := ""        # kind of the power button shaking (refused: no charges, or no dog out)
+var _power_shake_left := 0.0
 var _gates: Array[float] = []   # openness of each lane's gate, 0 closed .. 1 open (view state, frame time)
 
 # Left edge of lane `l`'s card with `n` lanes: the proposal's 94 px pitch, centred (the 4 lanes of level 10 sit as in the design).
@@ -54,6 +59,13 @@ static func card_rect(n: int, l: int) -> Rect2:
 
 static func zone_rect(n: int, l: int) -> Rect2:
 	return Rect2(card_left(n, l), ZONE_Y, SLOT_WIDTH, ZONE_HEIGHT)
+
+# Power-up button rects (T7), in bench-local px (the bench sits at the origin); Game reads them to route taps.
+static func stone_button_rect() -> Rect2:
+	return STONE_BTN
+
+static func whistle_button_rect() -> Rect2:
+	return WHISTLE_BTN
 
 # Centre of the front dog's art (the 80x68 box at card x+4, y 700).
 static func front_pos_of(n: int, l: int) -> Vector2:
@@ -117,6 +129,7 @@ func _process(delta: float) -> void:
 			_holding = true
 			hold_started.emit(_press)
 	_shake_left = maxf(_shake_left - delta, 0.0)
+	_power_shake_left = maxf(_power_shake_left - delta, 0.0)
 	_gates.resize(lanes.size())
 	for l in lanes.size():
 		_gates[l] = GateArt.step(_gates[l], 1.0 if GateArt.is_open(snap, dogs, l) else 0.0, delta)
@@ -127,11 +140,22 @@ func shake(i: int) -> void:
 	_shake_dog = i
 	_shake_left = SHAKE_TIME
 
+# Shakes a power button briefly (refused: no charges, or no dog out to whistle). Purely visual.
+func shake_power(kind: String) -> void:
+	_shake_power = kind
+	_power_shake_left = SHAKE_TIME
+
 # Horizontal offset of dog `i` at this moment of its shake (0 when it is not shaking).
 func shake_offset(i: int) -> float:
 	if i != _shake_dog or _shake_left <= 0.0:
 		return 0.0
 	return sin(_shake_left / SHAKE_TIME * TAU * 3.0) * SHAKE_AMPLITUDE * (_shake_left / SHAKE_TIME)
+
+# Horizontal offset of the `kind` power button at this moment of its shake (0 when it is not shaking).
+func power_shake_offset(kind: String) -> float:
+	if kind != _shake_power or _power_shake_left <= 0.0:
+		return 0.0
+	return sin(_power_shake_left / SHAKE_TIME * TAU * 3.0) * SHAKE_AMPLITUDE * (_power_shake_left / SHAKE_TIME)
 
 # Closes every gate at once (a level starts or restarts).
 func reset_gates() -> void:
@@ -166,6 +190,75 @@ func _draw() -> void:
 		var a := 0.6 + 0.4 * pulse
 		Kit.draw_pill(self, HINT_RECT)
 		draw_string(Kit.text_font(800), HINT_RECT.position + Vector2(0, 33.0), "¡Toca un perro!", HORIZONTAL_ALIGNMENT_CENTER, HINT_RECT.size.x, 26, Color(Kit.TINTA, a))
+	_draw_power_buttons()
+	if aiming:
+		_draw_aim_ring()
+
+# The two power-up buttons beside the bench (T7): a small kit card each, its icon, and one pip per
+# remaining charge (the button dims at 0 charges). While the stone aims, its button wears the accent
+# border and the ring follows the touch/cursor.
+func _draw_power_buttons() -> void:
+	_draw_power_button("stone", STONE_BTN, int(snap.get("stones", 0)))
+	_draw_power_button("whistle", WHISTLE_BTN, int(snap.get("whistles", 0)))
+
+func _draw_power_button(kind: String, rect: Rect2, charges: int) -> void:
+	var r := rect
+	r.position.x += power_shake_offset(kind)
+	var dim := charges <= 0
+	var shadow := StyleBoxFlat.new()
+	shadow.bg_color = Color(Kit.TINTA, 0.35)
+	shadow.set_corner_radius_all(14)
+	draw_style_box(shadow, Rect2(r.position + Vector2(0, 4.0), r.size))
+	var card := StyleBoxFlat.new()
+	card.bg_color = Kit.CREMA.darkened(0.1) if dim else Kit.CREMA
+	card.border_color = Kit.ACENTO if aiming and kind == "stone" else Kit.TINTA
+	card.set_border_width_all(3)
+	card.set_corner_radius_all(14)
+	draw_style_box(card, r)
+	if kind == "stone":
+		_draw_stone_icon(r.get_center(), dim)
+	else:
+		_draw_whistle_icon(r.get_center(), dim)
+	for i in charges:   # one pip per remaining charge, as the queue badges (ink ring, yellow core)
+		var p := Vector2(r.position.x + 15.0 + i * 14.0, r.end.y - 11.0)
+		draw_circle(p, 5.0, Kit.TINTA)
+		draw_circle(p, 3.4, Kit.ACENTO)
+
+# The stone: a grey pebble (kit tones, ink outline, hard shadow), dimmed without charges.
+func _draw_stone_icon(c: Vector2, dim: bool) -> void:
+	var a := 0.35 if dim else 1.0
+	draw_circle(c + Vector2(0, 2.0), 15.0, Color(Kit.TINTA, 0.3 * a))                    # hard shadow
+	draw_circle(c, 15.0, Color(Kit.TINTA, a))                                             # ink outline
+	draw_circle(c, 12.5, Color(Kit.TINTA.lightened(0.5), a))                              # grey fill
+	draw_circle(c + Vector2(-4.0, -4.0), 3.5, Color(Kit.TINTA.lightened(0.8), a))         # highlight
+
+# The whistle: an accent body with its mouthpiece and air hole (kit flat shapes, ink outline).
+func _draw_whistle_icon(c: Vector2, dim: bool) -> void:
+	var a := 0.35 if dim else 1.0
+	var part := StyleBoxFlat.new()
+	part.bg_color = Color(Kit.ACENTO, a)
+	part.border_color = Color(Kit.TINTA, a)
+	part.set_border_width_all(3)
+	part.set_corner_radius_all(8)
+	draw_style_box(part, Rect2(c - Vector2(17.0, 9.0), Vector2(26.0, 18.0)))   # body
+	var mouth := StyleBoxFlat.new()
+	mouth.bg_color = Color(Kit.ACENTO, a)
+	mouth.border_color = Color(Kit.TINTA, a)
+	mouth.set_border_width_all(3)
+	mouth.set_corner_radius_all(4)
+	draw_style_box(mouth, Rect2(c + Vector2(8.0, -5.0), Vector2(11.0, 10.0)))   # mouthpiece
+	draw_circle(c + Vector2(-6.0, 0), 3.5, Color(Kit.TINTA, a))                  # air hole
+
+# The aiming ring while the stone aims: the sight-ring look (accent arc + thin ink contour) at the
+# touch/cursor, with the stone's grey pebble at its centre.
+func _draw_aim_ring() -> void:
+	var mp := to_local(get_global_mouse_position())
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 5.0)
+	var a := 0.55 + 0.45 * pulse
+	draw_circle(mp, 30.0, Color(1, 1, 1, 0.16 * a))
+	draw_circle(mp, 8.0, Color(Kit.TINTA.lightened(0.5), a))
+	draw_arc(mp, 26.0, 0.0, TAU, 48, Color(Kit.ACENTO, a), 4.0)
+	draw_arc(mp, 26.0, 0.0, TAU, 48, Color(Kit.TINTA, 0.5), 1.5)
 
 func _draw_lane(l: int, n: int, waiting: Array[int], pulse: float) -> void:
 	var card := card_rect(n, l)
