@@ -57,16 +57,16 @@ dogs = Array[Dictionary]([{
 "gate": Vector2(166.7, 1070),
 "lane": 0
 }, {
+"colour": "sky",
+"gate": Vector2(360, 1070),
+"lane": 1
+}, {
 "colour": "lime",
 "gate": Vector2(360, 1070),
 "lane": 1
 }, {
 "colour": "coral",
-"gate": Vector2(360, 1070),
-"lane": 1
-}, {
-"colour": "sky",
 "gate": Vector2(553.3, 1070),
 "lane": 2
 }])
-hedges = Array[Rect2]([Rect2(320, 700, 24, 160)])
+hedges = Array[Rect2]([Rect2(320, 720, 24, 140)])

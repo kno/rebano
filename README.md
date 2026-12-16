@@ -20,7 +20,7 @@ Lane gates (`GateArt`, `scenes/ui/gate_art.gd`): the strip over the cards is, pe
 
 The victory modal (`Hud`, proposal `Victoria.dc.html`) dims the field with confetti strips and shows a cream card: three stars that pop in one by one, "¡Nivel N completado!", "Las N ovejas están en su corral", one summary card per colour with its sheep and its symbol pill, green "Siguiente nivel" and cream "Repetir nivel", and the dog on its cushion below.
 
-Stars are earned by game time (user choice: "Por tiempo de partida"): the timer starts at the first accepted release and stops at the win, paused while the menu is open (`game.gd` `_play_ticks`, counted in `_physics_process` ticks). Thresholds per level come from `Stars.par(dogs)`: 3 stars under `5 + 4.5·dogs` seconds, 2 under `12 + 9·dogs`, 1 above (calibrated by `tools/calibrate_stars.gd` against the validator's example order, whose sim minima run 1.2-5.4 s). `Stars.for_time(seconds, dogs)` is pure. The best stars per level persist in `StarSave` (`user://rebano.stars.cfg`, best-of, tolerant of missing or corrupt files) and show in the level select.
+Stars are earned by game time (user choice: "Por tiempo de partida"): the timer starts at the first accepted release and stops at the win, paused while the menu is open (`game.gd` `_play_ticks`, counted in `_physics_process` ticks). Thresholds per level come from `Stars.par(dogs)`: 3 stars under `5 + 4.5·dogs` seconds, 2 under `12 + 9·dogs`, 1 above (calibrated by `tools/calibrate_stars.gd` against the validator's example order, whose sim minima run 1.2-5.9 s across the twenty solvable levels (the two charge-required levels win in ~2.2 s once the stone lands, still far under their 3-star par)). `Stars.for_time(seconds, dogs)` is pure. The best stars per level persist in `StarSave` (`user://rebano.stars.cfg`, best-of, tolerant of missing or corrupt files) and show in the level select.
 
 The loss overlay keeps the same card style as a compact band under the header ("Perdido", the reason, green "Reintentar") so the field and its sight shadow stay visible.
 
@@ -77,7 +77,7 @@ Vendored gdUnit4: **v6.2.3** (`addons/gdUnit4`), from https://github.com/godot-g
 
 ## Levels (`levels/`, `sim/level_def.gd`)
 
-`LevelDef` is a plain-data `Resource`: `title`, `field: Rect2`, `seed`, `sheep: [{id, colour, pos}]`, `pens: [{colour, capacity, position}]`, `dogs: [{colour, lane, gate}]` (within a lane the array order is the queue, first = front; capacity is always 1), `hedges: Array[Rect2]` (default empty; keep them inside the field, away from gates and pens, thicker than ~8 units). `to_sim_def()` converts it to the Dictionary `LevelSim` takes. The game starts at level 1 and follows `Levels.PATHS` (`levels/levels.gd`): "Siguiente" loads the next level (after level 10 it shows "¡Has terminado!" and goes back to 1), "Reintentar" reloads the current one; the HUD shows `Nivel N/10 · title`. Override the start with `-- --level res://levels/x.tres` (a path outside the list works; "Siguiente" then goes to level 1).
+`LevelDef` is a plain-data `Resource`: `title`, `field: Rect2`, `seed`, `sheep: [{id, colour, pos}]`, `pens: [{colour, capacity, position}]`, `dogs: [{colour, lane, gate}]` (within a lane the array order is the queue, first = front; capacity is always 1), `hedges: Array[Rect2]` (default empty; keep them inside the field, away from gates and pens, thicker than ~8 units). `to_sim_def()` converts it to the Dictionary `LevelSim` takes. The game starts at level 1 and follows `Levels.PATHS` (`levels/levels.gd`): "Siguiente" loads the next level (after the last level in `Levels.PATHS` it shows "¡Has terminado!" and goes back to 1), "Reintentar" reloads the current one; the HUD shows `Nivel N · title`. Override the start with `-- --level res://levels/x.tres` (a path outside the list works; "Siguiente" then goes to level 1).
 
 Add a level: add an entry to `levels/level_specs.py`, run `python3 levels/gen_levels.py N` to write `levels/level_NN.tres`, add the path to `Levels.PATHS` (`levels/levels.gd`) and validate it (below). Don't hand-edit the `.tres`. Keep it inside the safe area so nothing is cut: field within x 60..660, y 110..1090 (sim coordinates; drawn 100 px lower, see Visual kit); pen positions and dog gates on the field edge; sheep inside the field. Colours: `coral`, `sky`, `lime`. One pen per colour. Dogs are authored as lanes (`lanes` in `level_specs.py`: one string per lane, front dog first, e.g. `"CS"`), with exactly one dog per sheep per colour; each lane has one gate x, spread along y 1070. `test/levels/` checks that `level_01.tres` loads, fits the safe area and plays to rest, and that every level in the list loads, has exactly one dog per sheep per colour, pen capacity = sheep and sane hedges (no validator run in the suite: too slow).
 
@@ -90,19 +90,42 @@ Levels are authored in `levels/level_specs.py` and written with `python3 levels/
 | 1 | Primer perro | 4 | 2 | 2 | 0 | 6/6 (100%) |
 | 2 | Dos de un color | 5 | 3 | 2 | 1 | 18/21 (86%) |
 | 3 | Un seto | 6 | 3 | 3 | 1 | 46/57 (81%) |
-| 4 | Tras la valla | 6 | 3 | 3 | 1 | 31/34 (91%) |
+| 4 | Tras la valla | 6 | 3 | 3 | 1 | 42/53 (79%) |
 | 5 | Cada perro a lo suyo | 6 | 3 | 3 | 1 | 40/55 (73%) |
 | 6 | Un pasillo | 7 | 3 | 3 | 2 | 54/77 (70%) |
 | 7 | Pasto escondido | 7 | 3 | 3 | 1 | 52/93 (56%) |
 | 8 | Rodear el seto | 8 | 3 | 3 | 1 | 115/229 (50%) |
 | 9 | Dos setos | 8 | 4 | 3 | 2 | 100/200 (50%) |
 | 10 | El laberinto | 8 | 4 | 3 | 2 | 98/921 (11%) |
+| 11 | El primer salto | 7 | 3 | 3 | 2 | 210/210 (100%) |
+| 12 | El seto cruzado | 8 | 4 | 3 | 3 | 1018/1183 (86%) |
+| 13 | Ni saltando | 8 | 4 | 3 | 3 | 813/993 (82%) |
+| 14 | La puerta cerrada | 7 | 3 | 3 | 0 | 69/69 (100%) |
+| 15 | Puerta tras puerta | 7 | 3 | 3 | 1 | 29/29 (100%) |
+| 16 | Puerta y salto | 7 | 4 | 3 | 1 | 221/221 (100%) |
+| 17 | El lodazal | 6 | 4 | 3 | 1 | 180/180 (100%) |
+| 18 | Barro y seto | 7 | 4 | 3 | 1 | 420/420 (100%) |
+| 19 | Lodo y puerta | 6 | 4 | 3 | 1 | 78/78 (100%) |
+| 20 | La piedra | 4 | 2 | 2 | 1 | 0/2 (0%, requiere piedra) |
+| 21 | Piedra entre setos | 6 | 3 | 3 | 1 | 9/9 (100%) |
+| 22 | La piedra maestra | 4 | 2 | 2 | 1 | 0/2 (0%, requiere piedra) |
 
 - A dog that sees no sheep of its colour from its gate cannot go out: it is shown dimmed and, when tapped, shakes and nothing changes (`act` returns reason `no_target`); a queued dog is checked again when its turn comes and, if it sees none, is skipped (`dog_skipped`) and stays unused. A dog is never spent without a target. If nothing is out or queued and no front dog sees a sheep of its colour while sheep remain, the level is lost ("Ningún perro puede ver las ovejas que quedan"). Move other dogs first to reorganise the field.
 - Tight counts: per colour, dogs == sheep == pen capacity (no spare dogs; a missed sheep loses that colour).
 - Order matters through the lane queues (which colours sit behind which) and, with hedges hiding sheep from a gate, through which sheep each dog can reach; the ratio column is won/valid orders (only actions that a dog with a visible sheep can take are explored; L1 is trivial by design).
 - At most 8 dogs/sheep per level (validator limit `MAX_DOGS`; lanes cut the number of orders); hedges inside the field, away from gates and pens, thicker than ~8 units.
-- Targets: win ratio roughly decreases with the level (L1 100%, L2-9 50-91%, L10 11%) and every level keeps at least one winning order; every level solvable with seed 1 and sensitive orders <= 10% with `--seeds 3`.
+- Targets: win ratio roughly decreases with the level (L1 100%, L2-9 50-86%, L10 11%) and every level keeps at least one winning order; every level solvable with seed 1 and sensitive orders <= 10% with `--seeds 3`. Milestones 11-22 restart easy by design (each introduces one mechanic: jump, gates, mud, power-ups) and decrease within the milestone; 20 and 22 are charge-required (plain orders block, a stone throw plus plain play wins).
+
+### Mechanics beyond hedges (levels 11-22)
+
+Four optional mechanics, one per 3-level milestone, all defined as plain data on `LevelDef` so every level stays hand-authorable and validator-checkable:
+
+- **Jump (11-13, `jump: bool`)**: in a jump level a dog may leap over the single hedge blocking its sight (`LevelSim.jumpable_hedges`; two intersecting blockers still block). The dog walks the hedge instead of around it and the render plays a mid-hop scale bump; the shown dog's shadow excludes the hedge it can leap.
+- **Opening gates (14-16, `gates: [{rect, on}]`)**: door segments that start closed and block sight, targeting and dog movement exactly like hedges; they open on `release:<colour>` (a dog of that colour released) or `ticks:<n>`, once each. Opened gates cast no shadow. A closed gate is never jumpable: it must open first for a lone hedge behind it to become leappable.
+- **Mud (17-19, `mud: [Rect2]`)**: pools that halve the velocity of every sheep whose centre is inside, per step (`Flock.mud_slow`). Mud is never solid and never blocks sight or movement; driven or scared sheep settle in or near the pool instead of scattering past it.
+- **Power-ups (20-22, `stones: int`, `whistles: int`)**: per-level charges. A stone makes its tapped point a threat the sheep flee for 30 ticks (`LevelSim.throw_stone`); the whistle recalls the dog out to the end of its lane (`LevelSim.whistle`). The bench draws both buttons with charge pips; a refused use shakes the button and vibrates.
+
+Levels 20 and 22 are charge-required (plain orders block; a sideways stone throw plus plain play wins); 21 validates plain with the stones as the human rescue tool.
 
 ## Validator (`sim/level_validator.gd`, `tools/validate.gd`)
 
