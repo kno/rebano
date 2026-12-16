@@ -1,7 +1,8 @@
 class_name FieldView
 extends Node2D
-## Draws the field: background, fenced pens, sheep, the active dog with its dotted arrow, and a dog's sight: the part of the
-## field its gate cannot see is shaded (long-press, or the remaining front dogs after a blocked loss). Reads the sim, never changes it.
+## Draws the field: background, fenced pens, sheep, the active dog with its dotted arrow, closed gates as wooden door
+## segments (opened gates draw nothing), and a dog's sight: the part of the field its gate cannot see is shaded
+## (long-press, or the remaining front dogs after a blocked loss). Reads the sim, never changes it.
 
 const FLASH_TIME := 0.7
 const SHADOW := Color(0, 0, 0, 0.45)
@@ -24,6 +25,7 @@ var snap: Dictionary = {}               # LevelSim.snapshot(), set by Game
 var hold_dog := -1                      # bench index of the dog being held, or -1 (set by Game)
 var _rot_t := 0.0                       # seconds since the blocked loss began
 var _shadow_gate := Vector2.INF         # gate the cached shadow was computed for
+var _shadow_rects: Array[Rect2] = []    # blockers the cached shadow was computed for
 var _shadow: Array[PackedVector2Array] = []
 var _t := 0.0
 var _facing := {}                       # sheep id -> 1 looks right, -1 left
@@ -39,6 +41,7 @@ func reset(p_sim: LevelSim) -> void:
 	hold_dog = -1
 	_rot_t = 0.0
 	_shadow_gate = Vector2.INF
+	_shadow_rects = [] as Array[Rect2]
 	_shadow = [] as Array[PackedVector2Array]
 	_facing.clear()
 	_flash.clear()
@@ -72,6 +75,9 @@ func _draw() -> void:
 		_draw_pen(colour, sim.pens[colour])
 	for h in sim.flock.hedges:
 		_draw_hedge(h)
+	for i in sim.gate_rects().size():
+		if not sim.gate_open(i):
+			_draw_field_gate(sim.gate_rects()[i])
 	var shown := shown_dog()
 	if shown >= 0:
 		_draw_shadow(sim.bench[shown])
@@ -149,11 +155,12 @@ func _advance_rotation(delta: float) -> void:
 	else:
 		_rot_t = 0.0
 
-# True if the dog at bench index `dog` sees `sheep_id`: same rule as the sim (line from its gate to the sheep's centre).
+# True if the dog at bench index `dog` sees `sheep_id`: same rule as the sim (line from its gate to the sheep's centre,
+# against the sim's blockers: hedges plus the gates not yet opened).
 func sheep_visible(dog: int, sheep_id: int) -> bool:
 	for s in sim.flock.sheep:
 		if s.id == sheep_id:
-			return not Flock.segment_blocked(sim.bench[dog].gate, s.position, sim.flock.hedges) \
+			return not Flock.segment_blocked(sim.bench[dog].gate, s.position, sim.blockers()) \
 				or not sim.jumpable_hedges(sim.bench[dog].gate, s.position).is_empty()
 	return false
 
@@ -181,10 +188,11 @@ var _shadow_jump := -1
 
 func _draw_shadow(dog: Dog) -> void:
 	var jh := jump_hedge_for(dog)
-	var hs := shadow_hedges(sim.flock.hedges, jh)
-	if dog.gate != _shadow_gate or jh != _shadow_jump:
+	var hs := shadow_hedges(sim.blockers(), jh)
+	if dog.gate != _shadow_gate or jh != _shadow_jump or hs != _shadow_rects:
 		_shadow_gate = dog.gate
 		_shadow_jump = jh
+		_shadow_rects = hs
 		_shadow = shadow_polygons(dog.gate, hs, sim.flock.field)
 	for poly in _shadow:
 		draw_colored_polygon(poly, SHADOW)
@@ -293,6 +301,42 @@ func _draw_hedge(h: Rect2) -> void:
 			x += HEDGE_PITCH
 		draw_texture_rect_region(tex, Rect2(x, -17, HEDGE_CAP, 40), Rect2(101.5 * k, 0, HEDGE_CAP * k, 40 * k))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+# A closed gate: a wooden door segment across its rect — plank door with a post at each end, as the bench gates
+# (GateArt's wood). Opened gates draw nothing.
+func _draw_field_gate(g: Rect2) -> void:
+	var along_x := g.size.x >= g.size.y
+	var door := StyleBoxFlat.new()
+	door.bg_color = GateArt.WOOD
+	door.border_color = Kit.TINTA
+	door.set_border_width_all(3)
+	door.set_corner_radius_all(4)
+	draw_style_box(door, g)
+	var inner := g.grow(-4.0)
+	var seam := Color(Kit.TINTA, 0.28)
+	var x := inner.position.x + 24.0
+	var y := inner.position.y + 24.0
+	while (x if along_x else y) < (inner.end.x if along_x else inner.end.y):
+		if along_x:
+			draw_rect(Rect2(x, inner.position.y, 2.0, inner.size.y), seam)
+			x += 24.0
+		else:
+			draw_rect(Rect2(inner.position.x, y, inner.size.x, 2.0), seam)
+			y += 24.0
+	if along_x:
+		_draw_gate_post(Rect2(g.position.x - 7.0, g.position.y - 5.0, 7.0, g.size.y + 10.0))
+		_draw_gate_post(Rect2(g.end.x, g.position.y - 5.0, 7.0, g.size.y + 10.0))
+	else:
+		_draw_gate_post(Rect2(g.position.x - 5.0, g.position.y - 7.0, g.size.x + 10.0, 7.0))
+		_draw_gate_post(Rect2(g.position.x - 5.0, g.end.y, g.size.x + 10.0, 7.0))
+
+func _draw_gate_post(r: Rect2) -> void:
+	var post := StyleBoxFlat.new()
+	post.bg_color = GateArt.RAIL
+	post.border_color = Kit.TINTA
+	post.set_border_width_all(2)
+	post.set_corner_radius_all(2)
+	draw_style_box(post, r)
 
 # Centre of a pen's interior, as the proposal lays it out.
 func pen_centre(p: Pen) -> Vector2:

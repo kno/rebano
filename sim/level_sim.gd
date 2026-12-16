@@ -2,7 +2,11 @@ class_name LevelSim
 extends RefCounted
 ## One level: a Flock plus a bench of dogs and one pen per colour. Plain data + fixed steps, no nodes.
 ## Level definition (Dictionary): {field: Rect2, seed: int, sheep: [{id, colour, pos}], pens: [Pen], dogs: [Dog],
-## hedges: [Rect2] (optional, default none)}. Hedges are static: they block a dog's sight and are solid for sheep and dog.
+## hedges: [Rect2] (optional, default none), gates: [{rect: Rect2, on: String}] (optional, default none)}. Hedges are
+## static: they block a dog's sight and are solid for sheep and dog. A gate is a door segment that starts closed (it
+## blocks like a hedge) and opens on "release:<colour>" (a dog of that colour is released) or "ticks:<n>" (the tick
+## count reaches n); an opened gate stops blocking. Sight, targeting and dog movement all read blockers() (hedges plus
+## the gates not yet opened).
 ## The dog bench order is the definition order; a move is the bench index to release.
 ## Dogs wait in lanes (Dog.lane); within a lane the bench order is the queue order and only the first unused dog
 ## (the front) can be acted on. Each dog herds ONE sheep: the nearest visible one of its colour. A dog that sees no sheep
@@ -10,7 +14,8 @@ extends RefCounted
 ## if it sees none by then, is skipped (dog_skipped) and stays unused. A dog is never spent without a target.
 ## One dog is out at a time; acting on another dog meanwhile queues it (released in tap order when the active one leaves).
 ## If nothing is out or queued and no front dog sees a sheep of its colour while sheep remain, the level is lost (blocked).
-## Events are Dictionaries with a "type": dog_queued, dog_released, dog_skipped, sheep_penned, dog_left, won, lost.
+## Events are Dictionaries with a "type": dog_queued, dog_released, dog_skipped, sheep_penned, dog_left, gate_opened,
+## won, lost.
 
 const PLAYING := "playing"
 const WON := "won"
@@ -33,6 +38,10 @@ var drive_step_limit := DRIVE_MAX_STEPS  # per-instance so tests can shorten it
 
 var _seed: int
 var _hedges: Array[Rect2] = []
+var _gate_rects: Array[Rect2] = []       # door segments of the level, in definition order
+var _gate_release: Array[String] = []    # colour whose release opens the gate, "" for a tick gate
+var _gate_ticks: Array[int] = []         # tick the gate opens at, -1 for a release gate
+var _gate_opened: Array[bool] = []       # per gate: opened (stops blocking, draws nothing)
 var _used: Array[bool] = []
 var _lanes: Array = []                   # lane id -> Array[int] of bench indices in queue order (static)
 var _penned: Dictionary = {}             # colour -> count
@@ -53,6 +62,26 @@ func _init(def: Dictionary) -> void:
 	_seed = def["seed"]
 	for h in def.get("hedges", []):
 		_hedges.append(h)
+	for g in def.get("gates", []):
+		if not (g is Dictionary) or not (g.get("rect") is Rect2):
+			continue
+		var on := str(g.get("on", ""))
+		if on.begins_with("release:"):
+			var colour := on.substr("release:".length())
+			if colour.is_empty():
+				continue
+			_gate_release.append(colour)
+			_gate_ticks.append(-1)
+		elif on.begins_with("ticks:"):
+			var at := on.substr("ticks:".length())
+			if at.is_empty():
+				continue
+			_gate_release.append("")
+			_gate_ticks.append(int(at))
+		else:
+			continue
+		_gate_rects.append(g["rect"])
+		_gate_opened.append(false)
 	_jump = bool(def.get("jump", false))
 	flock = Flock.new(def["field"], _seed, _hedges)
 	for s in def["sheep"]:
@@ -108,11 +137,18 @@ func _release(bench_index: int, events: Array[Dictionary]) -> void:
 	_outing_steps = 0
 	_via = Vector2.INF
 	events.append({"type": "dog_released", "dog": bench_index, "targets": _targets.duplicate()})
+	var colour := bench[bench_index].colour
+	for i in _gate_rects.size():
+		if _gate_ticks[i] == -1 and _gate_release[i] == colour:
+			_open_gate(i, events)
 
 # Advance one tick = SUBSTEPS fixed steps. The sheep always move; the active dog (if any) is a threat to all of them.
 func tick() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	_ticks += 1
+	for i in _gate_rects.size():
+		if _gate_ticks[i] >= 0 and _ticks >= _gate_ticks[i]:
+			_open_gate(i, events)
 	if _active >= 0:
 		_outing_steps += 1
 		if _phase == Phase.DRIVE and (_targets.is_empty() or _outing_steps > drive_step_limit):
@@ -245,6 +281,7 @@ func duplicate_state() -> Dictionary:
 		"sheep": rows, "rng": flock.rng.state, "used": _used.duplicate(), "penned": _penned.duplicate(),
 		"penned_total": _penned_total, "ticks": _ticks, "queue": _queue.duplicate(), "active": _active,
 		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps, "targets": _targets.duplicate(), "via": _via, "jump_hedge": _jump_hedge,
+		"gates_opened": _gate_opened.duplicate(),
 	}
 
 func restore(state: Dictionary) -> void:
@@ -264,6 +301,7 @@ func restore(state: Dictionary) -> void:
 	_targets = (state["targets"] as Array).duplicate()
 	_via = state["via"]
 	_jump_hedge = state.get("jump_hedge", -1)
+	_gate_opened = (state.get("gates_opened", []) as Array).duplicate()
 
 # Full observable state, for determinism / unchanged-state checks.
 func snapshot() -> Dictionary:
@@ -275,6 +313,7 @@ func snapshot() -> Dictionary:
 		"penned": _penned.duplicate(), "penned_total": _penned_total, "sheep": rows,
 		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps,
 		"targets": _targets.duplicate(), "rng": flock.rng.state, "jump_hedge": _jump_hedge,
+		"gates_opened": _gate_opened.duplicate(),
 		"fronts": _fronts(), "no_target": _fronts_without_target(),
 	}
 
@@ -292,19 +331,24 @@ func _fronts_without_target() -> Array[int]:
 			out.append(f)
 	return out
 
-# Sight: the segment from the gate to the sheep's centre (the sheep's size is ignored) must not touch a hedge.
+# Sight: the segment from the gate to the sheep's centre (the sheep's size is ignored) must not touch a blocker
+# (a hedge or a closed gate).
 func _sees(from: Vector2, s: Sheep) -> bool:
-	if not Flock.segment_blocked(from, s.position, _hedges):
+	var hs := blockers()
+	if not Flock.segment_blocked(from, s.position, hs):
 		return true
 	return not jumpable_hedges(from, s.position).is_empty()
 
-# Hedges this dog can leap over to reach `target`: only in a jump level, and only when exactly one hedge
-# intersects the gate-sheep segment (two blockers cannot be leapt in one hop).
+# Hedges this dog can leap over to reach `target`: only in a jump level, and only when exactly one blocker
+# intersects the gate-sheep segment (two blockers cannot be leapt in one hop). A closed gate is not a hedge: it
+# cannot be leapt. Hit indices are into blockers(), whose first entries are the hedges.
 func jumpable_hedges(gate: Vector2, target: Vector2) -> Array[int]:
 	if not _jump:
 		return [] as Array[int]
-	var hits := Flock.segment_hits(gate, target, _hedges)
-	return hits if hits.size() == 1 else [] as Array[int]
+	var hits := Flock.segment_hits(gate, target, blockers())
+	if hits.size() != 1 or hits[0] >= _hedges.size():
+		return [] as Array[int]
+	return hits
 
 # The hedge the active dog is leaping on this outing, or -1 (for the hop render).
 func jump_hedge_index() -> int:
@@ -313,6 +357,29 @@ func jump_hedge_index() -> int:
 # All hedges of the level (render and shadow).
 func hedges() -> Array[Rect2]:
 	return _hedges
+
+# The rects that block sight and movement: the hedges plus every gate that has not opened yet.
+func blockers() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	out.append_array(_hedges)
+	for i in _gate_rects.size():
+		if not _gate_opened[i]:
+			out.append(_gate_rects[i])
+	return out
+
+# All gate rects of the level, in definition order (render).
+func gate_rects() -> Array[Rect2]:
+	return _gate_rects
+
+# True once gate `index` has opened: it stops blocking and draws nothing.
+func gate_open(index: int) -> bool:
+	return index >= 0 and index < _gate_opened.size() and _gate_opened[index]
+
+# Opens gate `i` (once) and records the gate_opened event.
+func _open_gate(i: int, events: Array[Dictionary]) -> void:
+	if not _gate_opened[i]:
+		_gate_opened[i] = true
+		events.append({"type": "gate_opened", "gate": i})
 
 # The one sheep this dog takes: the nearest of its colour it sees from its gate (ties to the lower id).
 func _pick(bench_index: int) -> Array[int]:
@@ -353,14 +420,15 @@ func _drive_point() -> Vector2:
 # The dog walks straight to `point`; if a hedge is in the way it follows the shortest path through the corners of the
 # hedges (grown by HEDGE_MARGIN). The first corner of that path is kept (_via) until the dog reaches it or loses sight
 # of it, so the dog does not flip between corners while the goal moves. The drive cap ends outings that still fail.
-# Hedges the active dog walks around: the hedge it is leaping on this outing is passable for it.
+# Blockers the active dog walks around: the hedge it is leaping on this outing is passable for it.
 func _move_hedges() -> Array[Rect2]:
+	var hs := blockers()
 	if _jump_hedge < 0 or _jump_hedge >= _hedges.size():
-		return _hedges
+		return hs
 	var out: Array[Rect2] = []
-	for i in _hedges.size():
+	for i in hs.size():
 		if i != _jump_hedge:
-			out.append(_hedges[i])
+			out.append(hs[i])
 	return out
 
 func _move_dog_toward(point: Vector2) -> void:

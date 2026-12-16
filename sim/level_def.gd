@@ -5,6 +5,9 @@ extends Resource
 ## dogs: [{colour, lane: int, gate: Vector2}] (a dog herds one sheep). Within a lane the array order is the queue order
 ## (first = front, the only one that can be tapped).
 ## hedges: axis-aligned Rect2 in field coordinates, inside the field: block a dog's sight and are solid (none by default).
+## gates: [{rect: Rect2, on: String}] door segments that start closed (they block sight and movement like a hedge) and
+## open on "release:<colour>" (a dog of that colour is released) or "ticks:<n>" (the sim tick reaches n); an opened
+## gate stops blocking (LevelSim).
 
 @export var title := ""
 @export var field := Rect2(70, 130, 580, 940)
@@ -14,6 +17,7 @@ extends Resource
 @export var dogs: Array[Dictionary] = []
 @export var hedges: Array[Rect2] = []
 @export var jump := false   # level rule: a dog may leap over the single hedge blocking its sight (LevelSim)
+@export var gates: Array[Dictionary] = []   # [{rect: Rect2, on: String}] doors opened by a release colour or a tick count
 
 func to_sim_def() -> Dictionary:
 	var sim_pens: Array[Pen] = []
@@ -22,4 +26,4 @@ func to_sim_def() -> Dictionary:
 	var sim_dogs: Array[Dog] = []
 	for d in dogs:
 		sim_dogs.append(Dog.new(d["colour"], 1, d["gate"], d.get("lane", 0)))
-	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs, "hedges": hedges.duplicate(), "jump": jump}
+	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs, "hedges": hedges.duplicate(), "jump": jump, "gates": gates.duplicate(true)}
