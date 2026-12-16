@@ -273,7 +273,7 @@ func _pen_inward(p: Pen) -> Vector2:
 	var inward := sim.flock.field.get_center() - p.position
 	return Vector2(signf(inward.x), 0.0) if absf(inward.x) > absf(inward.y) else Vector2(0.0, signf(inward.y))
 
-# Pen art (mouth down at rotation 0, turned to face the field) with its counter pill: symbol + "n/capacity".
+# Pen art (mouth down at rotation 0, turned to face the field) with its counter pill: "n/capacity".
 func _draw_pen(colour: String, p: Pen) -> void:
 	var inward := _pen_inward(p)
 	var centre := pen_centre(p)
@@ -287,11 +287,8 @@ func _draw_pen(colour: String, p: Pen) -> void:
 	if fl > 0.0:
 		draw_circle(pill_c, 60.0 + fl * 20.0, Color(Kit.ACENTO.r, Kit.ACENTO.g, Kit.ACENTO.b, 0.55 * fl / FLASH_TIME))
 	Kit.draw_pill(self, Rect2(pill_c - size * 0.5, size))
-	var team: Dictionary = Kit.TEAMS[colour]
-	var sym := 14.0 * PEN_SCALE * sc
-	Kit.draw_symbol(self, team["symbol"], pill_c + Vector2(-18.0 * PEN_SCALE * sc, 0), sym, team["dark"])
 	var cnt := "%d/%d" % [snap["penned"][colour], p.capacity]
 	var fs := int(16.0 * PEN_SCALE * sc)
 	var font := Kit.title_font(600)
 	var w := font.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(font, Vector2(pill_c.x + 8.0 * PEN_SCALE * sc - w * 0.5, pill_c.y + fs * 0.35), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Kit.TINTA)
+	draw_string(font, Vector2(pill_c.x - w * 0.5, pill_c.y + fs * 0.35), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Kit.TINTA)
