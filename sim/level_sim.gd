@@ -408,7 +408,7 @@ func snapshot() -> Dictionary:
 		"ticks": _ticks, "status": status(), "active": _active, "queue": _queue.duplicate(), "used": _used.duplicate(),
 		"penned": _penned.duplicate(), "penned_total": _penned_total, "sheep": rows,
 		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps,
-		"targets": _targets.duplicate(), "rng": flock.rng.state, "jump_hedge": _jump_hedge, "jumps_left": _jumps_left, "jump_armed": _jump_armed,
+		"targets": _targets.duplicate(), "rng": flock.rng.state, "jump_hedge": _jump_hedge, "jumps": _jumps, "jumps_left": _jumps_left, "jump_armed": _jump_armed,
 		"gates_opened": _gate_opened.duplicate(),
 		"stones": _stone_charges, "whistles": _whistle_charges, "stone_threats": _stones.duplicate(true),
 		"lanes": _lanes.duplicate(true),

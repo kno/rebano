@@ -14,7 +14,8 @@ const ROTATE_TIME := 1.0                # after a blocked loss, the dog whose si
 # The sim field (70,130)-(650,1070) is drawn OFFSET px lower (the node sits at (0, OFFSET)): the proposal (x1.846) puts the top
 # pens at y~233 and the bench from y~1226 on 720x1558. 130 + 100 = 230 (pens top) and 1070 + 100 = 1170 (dog gates), 56 px above
 # the bench: the field stays inside its band and the 100 px also clears the header cards (bottom ~y 181).
-const OFFSET := 100.0
+const FIELD_K := 0.937   # field draw scale: a smaller field so the bench and its power row fit under it
+const FIELD_T := 230.0 - 130.0 * FIELD_K   # screen y of sim y 0 under the scale (field top sim 130 -> 230)
 const SCREEN := Vector2(720, 1558)
 const PEN_SCALE := Kit.SCALE            # pen art is drawn at the proposal's scale
 const PEN_CENTRE := Vector2(82, 46)     # interior centre inside pen_*.svg (units)
@@ -70,10 +71,11 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(0, -OFFSET, SCREEN.x, SCREEN.y), Kit.PRADERA)
-	draw_texture_rect(Kit.art("meadow"), Rect2(0, -OFFSET, SCREEN.x, SCREEN.y), false)   # whole screen, incl. under the header and bench
+	draw_rect(Rect2(0, 0, SCREEN.x, SCREEN.y), Kit.PRADERA)
+	draw_texture_rect(Kit.art("meadow"), Rect2(0, 0, SCREEN.x, SCREEN.y), false)   # whole screen, incl. under the header and bench
 	if sim == null or snap.is_empty():
 		return
+	draw_set_transform(Vector2(0.0, FIELD_T), 0.0, Vector2(FIELD_K, FIELD_K))   # the field is drawn scaled: sim coords inside
 	for colour in sim.pens:
 		_draw_pen(colour, sim.pens[colour])
 	for hi in sim.flock.hedges.size():
@@ -82,26 +84,27 @@ func _draw() -> void:
 		if not sim.gate_open(i):
 			_draw_field_gate(sim.gate_rects()[i])
 	_draw_mud()
-	_draw_jump_legend()
 	var shown := shown_dog()
 	var jh := -1
 	if shown >= 0:
 		jh = jump_hedge_for(sim.bench[shown])
 		_draw_shadow(sim.bench[shown], jh)
-		if jh >= 0:
-			_draw_leap_mark(sim.flock.hedges[jh].get_center())
 	_draw_sheep()
 	if shown >= 0:
 		_draw_sight_marks(sim.bench[shown])
 	_draw_active_dog()
 	_draw_puffs()
+	if shown >= 0 and jh >= 0:
+		_draw_leap_mark(sim.flock.hedges[jh].get_center())
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_jump_legend()
 
-# Sim coordinates -> screen coordinates and back (the field is drawn OFFSET px lower).
-static func to_screen(p: Vector2) -> Vector2:
-	return p + Vector2(0, OFFSET)
+# Screen <-> sim: the field is drawn scaled by FIELD_K under FIELD_T (game taps convert through these).
+func to_screen(p: Vector2) -> Vector2:
+	return Vector2(0.0, FIELD_T) + p * FIELD_K
 
-static func to_sim(p: Vector2) -> Vector2:
-	return p - Vector2(0, OFFSET)
+func to_sim(p: Vector2) -> Vector2:
+	return (p - Vector2(0.0, FIELD_T)) / FIELD_K
 
 # Pure: the zone a dog at `gate` cannot see, as non-overlapping polygons with straight edges. Per hedge: the convex hull of its
 # corners and those corners projected away from the gate (the sim's sight rule, Flock.segment_blocked, is exactly this region),
@@ -291,7 +294,7 @@ func _draw_mud() -> void:
 func _draw_jump_legend() -> void:
 	if not sim.jump_level():
 		return
-	var pill := Rect2(110.0, 100.0, 500.0, 32.0)   # field_view local: screen y 200, between header and pens
+	var pill := Rect2(110.0, 990.0, 500.0, 32.0)   # screen px: free grass band between the sheep and the hint
 	Kit.draw_pill(self, pill)
 	draw_string(Kit.text_font(700), pill.position + Vector2(14.0, 22.0), "Salto: arma el power-up para cruzar un seto", HORIZONTAL_ALIGNMENT_LEFT, pill.size.x - 28.0, 18, Kit.TINTA)
 

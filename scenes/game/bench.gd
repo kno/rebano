@@ -9,20 +9,20 @@ signal hold_started(index: int)
 signal hold_ended
 
 const S := Kit.SCALE
-const PANEL_TOP := 664.0 * S    # the wooden panel runs from here to the bottom of the screen
+const PANEL_TOP := 1152.0   # the wooden panel runs from here to the bottom of the screen
 const LANE_PITCH := 94.0 * S
 const SLOT_WIDTH := 88.0 * S    # a lane card
-const CARD_Y := 688.0 * S
-const CARD_HEIGHT := 92.0 * S
-const ZONE_Y := 638.0 * S       # the front dog's tap zone: the proposal's button over the gate and the card
-const ZONE_HEIGHT := 142.0 * S
+const CARD_Y := 1156.0
+const CARD_HEIGHT := 170.0
+const ZONE_Y := 1112.0       # the front dog's tap zone: just below the gate posts, over the card
+const ZONE_HEIGHT := 214.0
 const VISIBLE := 3              # dogs drawn per lane: the front one + the next two
 const FRONT_SCALE := 0.8 * S    # px per art unit of the front dog (80x68 box of the proposal)
 const TILE_COLOUR := Color("6B4326")
-const HINT_RECT := Rect2(185.0, 1112.0, 350.0, 50.0)
-const STONE_BTN := Rect2(28.0, 1096.0, 72.0, 72.0)     # power-up buttons beside the bench (screen px, T7)
-const WHISTLE_BTN := Rect2(620.0, 1096.0, 72.0, 72.0)
-const JUMP_BTN := Rect2(538.0, 1096.0, 72.0, 72.0)   # jump power-up (T10): arms the leap of the next dog
+const HINT_RECT := Rect2(185.0, 1046.0, 350.0, 50.0)
+const POWER_SIZE := 96.0      # power-up box: square and thumb-sized (user: below the lanes)
+const POWER_Y := 1430.0
+const POWER_GAP := 24.0
 const HOLD_TIME := 0.4
 const SHAKE_TIME := 0.35      # a refused dog shakes this long
 const SHAKE_AMPLITUDE := 9.0
@@ -61,29 +61,50 @@ static func card_rect(n: int, l: int) -> Rect2:
 static func zone_rect(n: int, l: int) -> Rect2:
 	return Rect2(card_left(n, l), ZONE_Y, SLOT_WIDTH, ZONE_HEIGHT)
 
-# Power-up button rects (T7), in bench-local px (the bench sits at the origin); Game reads them to route taps.
-static func stone_button_rect() -> Rect2:
-	return STONE_BTN
+# Power-up boxes (user: below the lanes, square, thumb-sized): one per power-up the level carries,
+# in jump/stone/whistle order; Game reads them to route taps.
+static func _power_kinds(jumps: int, stones: int, whistles: int) -> Array[String]:
+	var kinds: Array[String] = []
+	if jumps > 0:
+		kinds.append("jump")
+	if stones > 0:
+		kinds.append("stone")
+	if whistles > 0:
+		kinds.append("whistle")
+	return kinds
 
-static func whistle_button_rect() -> Rect2:
-	return WHISTLE_BTN
+static func power_rects_for(jumps: int, stones: int, whistles: int) -> Array[Rect2]:
+	var kinds := _power_kinds(jumps, stones, whistles)
+	var total := kinds.size() * POWER_SIZE + maxi(kinds.size() - 1, 0) * POWER_GAP
+	var x := (720.0 - total) / 2.0
+	var out: Array[Rect2] = []
+	for k in kinds.size():
+		out.append(Rect2(x, POWER_Y, POWER_SIZE, POWER_SIZE))
+		x += POWER_SIZE + POWER_GAP
+	return out
 
-static func jump_button_rect() -> Rect2:
-	return JUMP_BTN
+# Rect of one power-up box in bench-local px (the bench sits at the origin), empty when the level has none.
+func power_rect(kind: String) -> Rect2:
+	var jumps := int(snap.get("jumps", 0))
+	var stones := int(snap.get("stones", 0))
+	var whistles := int(snap.get("whistles", 0))
+	var i := _power_kinds(jumps, stones, whistles).find(kind)
+	var rects := power_rects_for(jumps, stones, whistles)
+	return rects[i] if i >= 0 else Rect2()
 
 # Centre of the front dog's art (the 80x68 box at card x+4, y 700).
 static func front_pos_of(n: int, l: int) -> Vector2:
-	return Vector2(card_left(n, l) + 44.0 * S, 700.0 * S + 34.0 * S)
+	return Vector2(card_left(n, l) + 44.0 * S, 1241.0)
 
 # Dark tile of the dog on row `k` (1 or 2). A lane of three dogs gets two thinner tiles so all fit above the screen's bottom;
 # a lane of one or two dogs has the proposal's 68x48 tile.
 static func tile_rect(n: int, l: int, k: int, three: bool) -> Rect2:
 	var x := card_left(n, l)
 	if not three:
-		return Rect2(x + 10.0 * S, 786.0 * S, 68.0 * S, 48.0 * S)
+		return Rect2(x + 10.0 * S, 1333.0, 68.0 * S, 48.0 * S)
 	if k == 1:
-		return Rect2(x + 10.0 * S, 784.0 * S, 68.0 * S, 29.0 * S)
-	return Rect2(x + 18.0 * S, 816.0 * S, 52.0 * S, 25.0 * S)
+		return Rect2(x + 10.0 * S, 1330.0, 68.0 * S, 26.0 * S)
+	return Rect2(x + 18.0 * S, 1380.0, 52.0 * S, 24.0 * S)
 
 # Px per art unit of the dog drawn on the tile of row `k`.
 static func tile_scale(k: int, three: bool) -> float:
@@ -198,13 +219,13 @@ func _draw() -> void:
 	if aiming:
 		_draw_aim_ring()
 
-# The two power-up buttons beside the bench (T7): a small kit card each, its icon, and one pip per
-# remaining charge (the button dims at 0 charges). While the stone aims, its button wears the accent
-# border and the ring follows the touch/cursor.
+# The power-up boxes below the lanes (user): a kit card each, its icon, and one pip per remaining
+# charge (the box dims at 0 charges). While the stone aims, its box wears the accent border and the
+# ring follows the touch/cursor.
 func _draw_power_buttons() -> void:
-	_draw_power_button("stone", STONE_BTN, int(snap.get("stones", 0)))
-	_draw_power_button("whistle", WHISTLE_BTN, int(snap.get("whistles", 0)))
-	_draw_power_button("jump", JUMP_BTN, int(snap.get("jumps_left", 0)))
+	for kind in _power_kinds(int(snap.get("jumps", 0)), int(snap.get("stones", 0)), int(snap.get("whistles", 0))):
+		var charges := int(snap.get("jumps_left", 0)) if kind == "jump" else int(snap.get(kind + "s", 0))
+		_draw_power_button(kind, power_rect(kind), charges)
 
 func _draw_power_button(kind: String, rect: Rect2, charges: int) -> void:
 	var r := rect

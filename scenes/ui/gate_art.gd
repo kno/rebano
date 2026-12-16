@@ -11,10 +11,10 @@ const WOOD := Color("C9955F")
 const WOOD_LIGHT := Color("D89A5E")
 const RAIL := Color("B57B48")
 const LEAF := Vector2(43.0 * S, 34.0 * S)
-const LEAF_Y := 643.0 * S
+const LEAF_Y := 1109.0
 const POST := Vector2(14.0 * S, 46.0 * S)
-const POST_Y := 638.0 * S
-const RAIL_Y := 654.0 * S
+const POST_Y := 1104.0
+const RAIL_Y := 1120.0
 const RAIL_H := 12.0 * S
 
 # True when the lane's gate must be open: the dog out on the field (snapshot "active") came from that lane.

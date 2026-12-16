@@ -25,7 +25,7 @@ var _aiming := false   # stone aiming mode (T7): the next field tap throws the s
 
 func _ready() -> void:
 	Engine.physics_ticks_per_second = 60
-	field_view.position = Vector2(0, FieldView.OFFSET)   # sim coordinates stay as authored; only the drawing moves
+	field_view.position = Vector2.ZERO   # the field draws itself scaled inside _draw (FIELD_K); sim coordinates stay as authored
 	_demo = "--demo" in OS.get_cmdline_user_args()
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--level")
@@ -106,18 +106,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
 		return
 	var p: Vector2 = bench.make_input_local(event).position   # screen px: the bench sits at the origin
-	if DogBench.stone_button_rect().has_point(p):
+	if bench.power_rect("stone").has_point(p):
 		_on_stone_pressed()
 		return
-	if DogBench.whistle_button_rect().has_point(p):
+	if bench.power_rect("whistle").has_point(p):
 		_on_whistle_pressed()
 		return
-	if DogBench.jump_button_rect().has_point(p):
+	if bench.power_rect("jump").has_point(p):
 		_on_jump_pressed()
 		return
 	if not _aiming:
 		return
-	var sp: Vector2 = FieldView.to_sim(p)
+	var sp: Vector2 = field_view.to_sim(p)
 	if sim.status() == LevelSim.PLAYING and sim.flock.field.has_point(sp):
 		_set_aiming(false)
 		sim.throw_stone(sp)

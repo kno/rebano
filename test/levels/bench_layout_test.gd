@@ -7,9 +7,9 @@ func test_four_lane_cards_sit_where_the_proposal_puts_them() -> void:
 	for l in 4:
 		var r := DogBench.card_rect(4, l)
 		assert_float(r.position.x).is_equal_approx((10.0 + 94.0 * l) * S, 1.0)
-		assert_float(r.position.y).is_equal_approx(688.0 * S, 1.0)
+		assert_float(r.position.y).is_equal_approx(1156.0, 1.0)
 		assert_vector(r.size).is_equal_approx(Vector2(88.0, 92.0) * S, Vector2(1, 1))
-	assert_float(DogBench.PANEL_TOP).is_equal_approx(1226.0, 1.0)
+	assert_float(DogBench.PANEL_TOP).is_equal_approx(1152.0, 1.0)
 
 func test_cards_do_not_overlap_and_stay_inside_the_screen() -> void:
 	for n in range(1, 5):
@@ -25,9 +25,10 @@ func test_cards_do_not_overlap_and_stay_inside_the_screen() -> void:
 				assert_float(xs[l] - xs[l - 1]).is_equal_approx(DogBench.LANE_PITCH, 0.01)
 
 func test_bench_starts_below_the_field_and_cards_below_the_panel_top() -> void:
-	assert_float(DogBench.PANEL_TOP).is_greater_equal(FieldView.to_screen(Vector2(0, 1070)).y)
+	var gate_row := FieldView.FIELD_T + 1070.0 * FieldView.FIELD_K   # the dog gates' screen y
+	assert_float(DogBench.PANEL_TOP).is_greater_equal(gate_row)
 	assert_float(DogBench.card_rect(4, 0).position.y).is_greater(DogBench.PANEL_TOP)
-	assert_float(DogBench.zone_rect(4, 0).position.y).is_greater(FieldView.to_screen(Vector2(0, 1070)).y)
+	assert_float(DogBench.zone_rect(4, 0).position.y).is_greater(gate_row)
 
 func test_three_dogs_fit_each_lane_without_overlap_inside_the_screen() -> void:
 	assert_int(DogBench.VISIBLE).is_equal(3)
@@ -52,7 +53,7 @@ func test_three_dogs_fit_each_lane_without_overlap_inside_the_screen() -> void:
 func test_tile_of_a_two_dog_lane_is_the_proposals() -> void:
 	var t := DogBench.tile_rect(4, 1, 1, false)
 	assert_float(t.position.x).is_equal_approx((104.0 + 10.0) * S, 1.0)
-	assert_float(t.position.y).is_equal_approx(786.0 * S, 1.0)
+	assert_float(t.position.y).is_equal_approx(1333.0, 1.0)
 	assert_vector(t.size).is_equal_approx(Vector2(68.0, 48.0) * S, Vector2(1, 1))
 	assert_float(DogBench.tile_scale(1, false)).is_greater(DogBench.tile_scale(1, true))
 	assert_float(DogBench.tile_scale(1, true)).is_greater(DogBench.tile_scale(2, true))   # the third dog is the smallest
