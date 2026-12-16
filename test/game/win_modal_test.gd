@@ -52,3 +52,6 @@ func test_loss_band_keeps_the_big_retry_button() -> void:
 	var b: Button = h._overlay_button
 	assert_bool(b.size.x >= 260.0 and b.size.y >= 72.0).is_true()
 	assert_bool(Rect2(Vector2.ZERO, h._overlay.size).encloses(Rect2(b.position, b.size))).is_true()
+	# the button (and its 6 px drop shadow) must sit inside the cream card, not hang out of it
+	assert_bool(Hud.LOSS_CARD.encloses(Rect2(b.position, b.size))).is_true()
+	assert_float(Hud.LOSS_CARD.end.y).is_greater_equal(b.position.y + b.size.y + 6.0)

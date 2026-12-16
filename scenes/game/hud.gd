@@ -14,6 +14,7 @@ const SHEEP_CARD := Rect2(130.0 * S, 36.0 * S, 168.0 * S, 62.0 * S)
 const GEAR_CARD := Rect2(310.0 * S, 36.0 * S, 66.0 * S, 62.0 * S)
 const HEADER_HEIGHT := 192.0   # below the cards and their shadow: the end overlay starts here
 const OVERLAY_HEIGHT := 190.0
+const LOSS_CARD := Rect2(24.0, 10.0, 672.0, 186.0)   # the retry button and its shadow must stay inside
 
 # Victory modal of Victoria.dc.html (proposal pixels x S): card, stars, buttons, dog.
 const WIN_CARD := Rect2(30.0 * S, 218.0 * S, 330.0 * S, 482.0 * S)
@@ -165,7 +166,7 @@ func _build_loss_band() -> void:
 	_overlay.size = Vector2(720, OVERLAY_HEIGHT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(func():
-		Buttons.card(_overlay, Rect2(24, 10, 672, 170)))
+		Buttons.card(_overlay, LOSS_CARD))
 	add_child(_overlay)
 	_overlay_title = _label(_overlay, Vector2(0, 16), 40, Kit.TINTA)
 	_overlay_title.text = "Perdido"
@@ -174,7 +175,7 @@ func _build_loss_band() -> void:
 	_overlay_sub.add_theme_font_override("font", Kit.text_font(800))
 	_overlay_button = Button.new()
 	_overlay_button.position = Vector2(210, 100)
-	_overlay_button.size = Vector2(300, 78)
+	_overlay_button.size = Vector2(300, 74)
 	_overlay_button.add_theme_font_override("font", Kit.title_font(600))
 	_overlay_button.add_theme_font_size_override("font_size", 34)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
