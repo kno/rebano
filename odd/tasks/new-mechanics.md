@@ -17,7 +17,7 @@ Four mechanics (jump hedge, opening gate, mud, stone/whistle power-ups), no new 
 - T2 (S1, S3): levels 11-13 with jump, generated in `levels/level_specs.py`, validated solvable. Inline. Commit: —
 - T3 (S1 gate): opening-gate mechanic — `LevelDef.gates` entries `{rect, on}` opened by a colour's dog release or a tick count; active-hedge list replaces static hedges for sight, `no_target` and shadow; wooden door render swinging open. Inline. Commit: 570dc21 (179 cases green; opened gates draw nothing, no swing animation yet).
 - T4 (S1, S3): levels 14-16 with gates. Inline. Commit: —
-- T5 (S1 mud): mud mechanic — `LevelDef.mud` rects; sheep centre inside mud halves velocity per step (`Flock.mud_slow`); deterministic settle tests; brown patch render. Inline. Commit: —
+- T5 (S1 mud): mud mechanic — `LevelDef.mud` rects; sheep centre inside mud halves velocity per step (`Flock.mud_slow`); deterministic settle tests; brown patch render. Inline. Commit: f3355ad (187 cases green). Note: the handoff's "ends further" wording was physically unsatisfiable with a slow mechanic; the test pins the true consequence (muddy sheep ends closer, entered the mud, not pushed out).
 - T6 (S1, S3): levels 17-19 with mud. Inline. Commit: —
 - T7 (S1 power-ups): stone (tap button, tap field: impact point joins threats for 30 ticks) and whistle (recall the dog out to its lane end); per-level charges in `LevelDef`; bench-side buttons with charge pips; events and tests. Inline. Commit: —
 - T8 (S1, S3): levels 20-22 with power-ups. Inline. Commit: —
@@ -29,4 +29,5 @@ Four mechanics (jump hedge, opening gate, mud, stone/whistle power-ups), no new 
 - L2: decisions — mechanics: «Saltar seto (recomendada), Puerta que se abre, Barro, Power-ups: piedra y silbato»; animals: «Ninguno»; pacing: «Una por hito de 3 niveles (recomendada)»; curve: «Sí, junto con los nuevos (recomendada)».
 - L4: T1 done inline (worker failed with no output and left no changes; suite 169 green, commit 9e259c4). Hop and shadow exemption are render-only and will be confirmed visually when level 11 (T2) is playable.
 - L5: T3 done by worker and reviewed inline: gates are not jumpable (`jumpable_hedges` rejects indices past the hedges), shadow cache keyed on the blocker set, gate state in duplicate/restore/snapshot; suite 179 green, commit 570dc21. Gates block sheep movement is out of scope per task routing (flagged by writer; revisit in T4 if levels need it).
+- L6: T5 done by worker, reviewed and committed (f3355ad, 187 green). Mud is not solid and does not block sight (triangulated against hedges).
 - L3: agent-set design defaults (user may veto): jump exempts at most one hedge intersecting the gate-sheep segment and only in jump levels; gate opens on the release of a dog of the linked colour or at a tick count; mud halves sheep velocity per step while their centre is inside; stone = impact point as threat for 30 ticks; whistle recalls the dog currently out to the end of its lane.
