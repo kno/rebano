@@ -14,7 +14,6 @@ var level_index := 0   # position in Levels.PATHS; -1 when --level points outsid
 var sim: LevelSim
 var _demo := false
 var _frame := 0
-var _held := -1
 var _won_emitted := false
 
 @onready var field_view: FieldView = $FieldView
@@ -36,8 +35,8 @@ func _ready() -> void:
 	if level_index >= 0:
 		_load_level()
 	bench.tapped.connect(_on_tapped)
-	bench.hold_started.connect(func(i: int): _held = i)
-	bench.hold_ended.connect(func(): _held = -1; field_view.preview_ids = [] as Array[int])
+	bench.hold_started.connect(func(i: int): field_view.hold_dog = i)
+	bench.hold_ended.connect(func(): field_view.hold_dog = -1)
 	hud.action_pressed.connect(_on_action)
 	hud.back_pressed.connect(func(): back_pressed.emit())
 	hud.restart_pressed.connect(_restart)
@@ -73,17 +72,19 @@ func _on_action() -> void:
 func _restart() -> void:
 	sim = LevelSim.new(def.to_sim_def())
 	_frame = 0
-	_held = -1
 	_won_emitted = false
 	field_view.bg_seed = maxi(level_index, 0)
 	field_view.reset(sim)
 	bench.dogs = sim.bench
+	bench.lanes = sim.lanes()
 	bench.show_hint = true
 	_publish()
 
 func _on_tapped(i: int) -> void:
 	bench.show_hint = false
-	sim.act(i)
+	if sim.act(i)["reason"] == "no_target":
+		bench.shake(i)
+		Settings.vibrate_if_enabled()
 
 func _sync_hud_visibility() -> void:
 	hud.visible = visible
@@ -99,17 +100,16 @@ func _physics_process(_delta: float) -> void:
 		bench.show_hint = false
 		sim.act(DEMO_ACTS[_frame])
 	sim.tick()
-	if _held >= 0:
-		field_view.preview_ids = sim.preview(_held)
 	_publish()
 
 func _publish() -> void:
 	var snap := sim.snapshot()
 	field_view.snap = snap
 	bench.snap = snap
+	bench.shown_dog = field_view.shown_dog()
 	bench.playing = snap["status"] == LevelSim.PLAYING
 	hud.show_progress(_level_label(), def.sheep.size() - int(snap["penned_total"]))
-	hud.show_status(snap["status"], _is_last(), sim.loss_colour())
+	hud.show_status(snap["status"], _is_last(), sim.loss_colour(), sim.loss_is_blocked())
 	if snap["status"] == LevelSim.WON and not _won_emitted:
 		_won_emitted = true
 		won.emit(level_index)

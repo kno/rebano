@@ -1,14 +1,20 @@
 class_name FieldView
 extends Node2D
-## Draws the field: background, fenced pens, sheep, the active dog with its dotted arrow, and preview rings.
-## Reads the sim, never changes it.
+## Draws the field: background, fenced pens, sheep, the active dog with its dotted arrow, and a dog's sight: the part of the
+## field its gate cannot see is shaded (long-press, or the remaining front dogs after a blocked loss). Reads the sim, never changes it.
 
 const FLASH_TIME := 0.7
+const SHADOW := Color(0, 0, 0, 0.45)
+const SHADOW_REACH := 5000.0            # hedge corners are projected this far from the gate (well outside the field)
+const ROTATE_TIME := 1.0                # after a blocked loss, the dog whose sight shows changes every second
 
 var sim: LevelSim
 var snap: Dictionary = {}               # LevelSim.snapshot(), set by Game
 var bg_seed := 0                        # per-level variation (ground tone + scenery)
-var preview_ids: Array[int] = []
+var hold_dog := -1                      # bench index of the dog being held, or -1 (set by Game)
+var _rot_t := 0.0                       # seconds since the blocked loss began
+var _shadow_gate := Vector2.INF         # gate the cached shadow was computed for
+var _shadow: Array[PackedVector2Array] = []
 var _t := 0.0
 var _headings := {}                     # sheep id -> visual angle
 var _dog_dir := 1.0                     # 1 faces right, -1 left
@@ -21,7 +27,10 @@ var _puffs: Array = []                  # wool puffs when a sheep enters its pen
 func reset(p_sim: LevelSim) -> void:
 	sim = p_sim
 	snap = {}
-	preview_ids = [] as Array[int]
+	hold_dog = -1
+	_rot_t = 0.0
+	_shadow_gate = Vector2.INF
+	_shadow = [] as Array[PackedVector2Array]
 	_headings.clear()
 	_flash.clear()
 	_last_penned.clear()
@@ -32,6 +41,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	if snap.is_empty():
 		return
+	_advance_rotation(delta)
 	for c in snap["penned"]:
 		if _last_penned.has(c) and snap["penned"][c] > _last_penned[c]:
 			_flash[c] = FLASH_TIME
@@ -57,14 +67,108 @@ func _draw() -> void:
 		_draw_pen(colour, sim.pens[colour], font)
 	for h in sim.flock.hedges:
 		_draw_hedge(h)
+	var shown := shown_dog()
+	if shown >= 0:
+		_draw_shadow(sim.bench[shown])
 	_draw_sheep()
+	if shown >= 0:
+		_draw_sight_marks(sim.bench[shown])
 	_draw_active_dog()
 	_draw_puffs()
-	for id in preview_ids:
-		for s in sim.flock.sheep:
-			if s.id == id:
-				draw_arc(s.position, 24.0, 0.0, TAU, 24, Color.WHITE, 4.0)
-				draw_arc(s.position, 24.0, 0.0, TAU, 24, Color(0, 0, 0, 0.5), 1.5)
+
+# Pure: the zone a dog at `gate` cannot see, as non-overlapping polygons with straight edges. Per hedge: the convex hull of its
+# corners and those corners projected away from the gate (the sim's sight rule, Flock.segment_blocked, is exactly this region),
+# clipped to the field, plus the hedge itself; all merged so a translucent fill never darkens twice. Degenerate hulls (gate
+# aligned with a hedge side) are dropped.
+static func shadow_polygons(gate: Vector2, hedges: Array[Rect2], field: Rect2) -> Array[PackedVector2Array]:
+	var field_poly := _rect_polygon(field)
+	var pieces: Array[PackedVector2Array] = []
+	for h in hedges:
+		var pts := PackedVector2Array()
+		for c in _rect_polygon(h):
+			pts.append(c)
+			if not c.is_equal_approx(gate):
+				pts.append(gate + (c - gate).normalized() * SHADOW_REACH)
+		for poly in Geometry2D.intersect_polygons(Geometry2D.convex_hull(pts), field_poly):
+			pieces.append(poly)
+		for poly in Geometry2D.intersect_polygons(_rect_polygon(h), field_poly):
+			pieces.append(poly)
+	var out: Array[PackedVector2Array] = []
+	for piece in pieces:
+		if absf(_area(piece)) < 0.01:
+			continue
+		var merged := piece
+		var rest: Array[PackedVector2Array] = []
+		for q in out:
+			var m := Geometry2D.merge_polygons(merged, q)
+			if m.size() == 1:
+				merged = m[0]
+			else:
+				rest.append(q)
+		rest.append(merged)
+		out = rest
+	return out
+
+static func _rect_polygon(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+
+static func _area(poly: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in poly.size():
+		a += poly[i].cross(poly[(i + 1) % poly.size()])
+	return a * 0.5
+
+# Bench index of the dog whose sight is shown: the held one, else (blocked loss with front dogs left) the one the rotation
+# is on, else -1. Not blocked (colour short of dogs) shows nothing.
+func shown_dog() -> int:
+	if hold_dog >= 0:
+		return hold_dog
+	if snap.is_empty() or snap["status"] != LevelSim.LOST or not sim.loss_is_blocked():
+		return -1
+	var fronts: Array = (snap["fronts"] as Array).filter(func(f): return f >= 0)
+	if fronts.is_empty():
+		return -1
+	return fronts[int(_rot_t / ROTATE_TIME) % fronts.size()]
+
+# The rotation clock runs only while a blocked loss is on screen.
+func _advance_rotation(delta: float) -> void:
+	if not snap.is_empty() and snap["status"] == LevelSim.LOST:
+		_rot_t += delta
+	else:
+		_rot_t = 0.0
+
+# True if the dog at bench index `dog` sees `sheep_id`: same rule as the sim (line from its gate to the sheep's centre).
+func sheep_visible(dog: int, sheep_id: int) -> bool:
+	for s in sim.flock.sheep:
+		if s.id == sheep_id:
+			return not Flock.segment_blocked(sim.bench[dog].gate, s.position, sim.flock.hedges)
+	return false
+
+func _draw_shadow(dog: Dog) -> void:
+	if dog.gate != _shadow_gate:
+		_shadow_gate = dog.gate
+		_shadow = shadow_polygons(dog.gate, sim.flock.hedges, sim.flock.field)
+	for poly in _shadow:
+		draw_colored_polygon(poly, SHADOW)
+		draw_polyline(poly + PackedVector2Array([poly[0]]), SHADOW, 1.0, true)   # antialiased contour
+
+# Gate marker plus a ring on each sheep of the dog's colour: seen = bright ring, hidden behind a hedge = dimmed, red dashed ring.
+func _draw_sight_marks(dog: Dog) -> void:
+	var col: Color = Palette.COLOURS[dog.colour]
+	draw_circle(dog.gate, 16.0, Palette.OUTLINE)
+	draw_circle(dog.gate, 12.0, col)
+	draw_arc(dog.gate, 22.0, 0.0, TAU, 24, Color.WHITE, 3.0)
+	for s in sim.flock.sheep:
+		if s.colour != dog.colour:
+			continue
+		if sheep_visible(sim.bench.find(dog), s.id):
+			draw_circle(s.position, 40.0, Color(1, 1, 0.85, 0.35))
+			draw_arc(s.position, 28.0, 0.0, TAU, 32, Color.WHITE, 4.0)
+			draw_arc(s.position, 28.0, 0.0, TAU, 32, Color(0, 0, 0, 0.5), 1.5)
+		else:
+			draw_circle(s.position, 26.0, Color(0, 0, 0, 0.4))
+			for k in 8:
+				draw_arc(s.position, 28.0, k * TAU / 8.0, k * TAU / 8.0 + TAU / 16.0, 6, Color(0.9, 0.15, 0.1), 4.0)
 
 func _draw_active_dog() -> void:
 	var active: int = snap["active"]

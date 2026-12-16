@@ -15,37 +15,37 @@ sheep = Array[Dictionary]([{
 "id": 1,
 "pos": Vector2(234, 620)
 }, {
-"colour": "coral",
-"id": 2,
-"pos": Vector2(268, 620)
-}, {
 "colour": "sky",
-"id": 3,
+"id": 2,
 "pos": Vector2(470, 620)
 }, {
 "colour": "sky",
-"id": 4,
+"id": 3,
 "pos": Vector2(504, 620)
-}, {
-"colour": "sky",
-"id": 5,
-"pos": Vector2(538, 620)
 }])
 pens = Array[Dictionary]([{
-"capacity": 3,
+"capacity": 2,
 "colour": "coral",
 "position": Vector2(70, 600)
 }, {
-"capacity": 3,
+"capacity": 2,
 "colour": "sky",
 "position": Vector2(650, 600)
 }])
 dogs = Array[Dictionary]([{
-"capacity": 3,
 "colour": "coral",
-"gate": Vector2(215, 1070)
+"gate": Vector2(215, 1070),
+"lane": 0
 }, {
-"capacity": 3,
 "colour": "sky",
-"gate": Vector2(505, 1070)
+"gate": Vector2(215, 1070),
+"lane": 0
+}, {
+"colour": "sky",
+"gate": Vector2(505, 1070),
+"lane": 1
+}, {
+"colour": "coral",
+"gate": Vector2(505, 1070),
+"lane": 1
 }])

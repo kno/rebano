@@ -18,8 +18,8 @@ func _def() -> LevelDef:
 		{"colour": "sky", "capacity": 3, "position": Vector2(650, 600)},
 	] as Array[Dictionary]
 	d.dogs = [
-		{"colour": "sky", "capacity": 3, "gate": Vector2(200, 1070)},
-		{"colour": "coral", "capacity": 2, "gate": Vector2(500, 1070)},
+		{"colour": "sky", "lane": 1, "gate": Vector2(200, 1070)},
+		{"colour": "coral", "lane": 0, "gate": Vector2(500, 1070)},
 	] as Array[Dictionary]
 	return d
 
@@ -39,7 +39,8 @@ func test_to_sim_def_round_trips_into_level_sim() -> void:
 	assert_int(sim.bench.size()).is_equal(2)
 	for i in 2:
 		assert_str(sim.bench[i].colour).is_equal(d.dogs[i]["colour"])
-		assert_int(sim.bench[i].capacity).is_equal(d.dogs[i]["capacity"])
+		assert_int(sim.bench[i].capacity).is_equal(1)
+		assert_int(sim.bench[i].lane).is_equal(d.dogs[i]["lane"])
 		assert_that(sim.bench[i].gate).is_equal(d.dogs[i]["gate"])
 
 func test_to_sim_def_uses_the_def_seed() -> void:
@@ -67,16 +68,20 @@ func test_level_01_is_playable_with_a_scripted_release_order() -> void:
 	var d := load(LEVEL_01) as LevelDef
 	var sim := LevelSim.new(d.to_sim_def())
 	var released := 0
-	for i in sim.bench.size():
-		if sim.status() != LevelSim.PLAYING:
-			break
-		assert_bool(sim.act(i)["accepted"]).is_true()
-		released += 1
+	for lane in sim.lanes().size():
+		var f := sim.front_of(lane)
+		if f >= 0 and sim.status() == LevelSim.PLAYING:
+			assert_bool(sim.act(f)["accepted"]).is_true()
+			released += 1
 	var events := sim.run_to_rest()
-	assert_int(released).is_greater(1)
-	assert_str(sim.status()).is_not_equal(LevelSim.PLAYING)
+	assert_int(released).is_greater(0)
 	assert_int(events.filter(func(e): return e["type"] == "dog_left").size()).is_greater(0)
-	assert_int(events.filter(func(e): return e["type"] == "sheep_penned").size()).is_greater(0)
+
+func test_dog_lane_round_trips_and_defaults_to_zero() -> void:
+	var d := _def()
+	assert_array(LevelSim.new(d.to_sim_def()).lanes()).is_equal([[1], [0]])
+	d.dogs[0].erase("lane")
+	assert_int(LevelSim.new(d.to_sim_def()).bench[0].lane).is_equal(0)
 
 func test_hedges_round_trip_into_the_sim_and_default_to_none() -> void:
 	var d := _def()

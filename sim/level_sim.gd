@@ -4,8 +4,13 @@ extends RefCounted
 ## Level definition (Dictionary): {field: Rect2, seed: int, sheep: [{id, colour, pos}], pens: [Pen], dogs: [Dog],
 ## hedges: [Rect2] (optional, default none)}. Hedges are static: they block a dog's sight and are solid for sheep and dog.
 ## The dog bench order is the definition order; a move is the bench index to release.
+## Dogs wait in lanes (Dog.lane); within a lane the bench order is the queue order and only the first unused dog
+## (the front) can be acted on. Each dog herds ONE sheep: the nearest visible one of its colour. A dog that sees no sheep
+## of its colour cannot go out (act is rejected with "no_target"); a queued dog is checked again when its turn comes and,
+## if it sees none by then, is skipped (dog_skipped) and stays unused. A dog is never spent without a target.
 ## One dog is out at a time; acting on another dog meanwhile queues it (released in tap order when the active one leaves).
-## Events are Dictionaries with a "type": dog_queued, dog_released, sheep_penned, dog_left, won, lost.
+## If nothing is out or queued and no front dog sees a sheep of its colour while sheep remain, the level is lost (blocked).
+## Events are Dictionaries with a "type": dog_queued, dog_released, dog_skipped, sheep_penned, dog_left, won, lost.
 
 const PLAYING := "playing"
 const WON := "won"
@@ -29,6 +34,7 @@ var drive_step_limit := DRIVE_MAX_STEPS  # per-instance so tests can shorten it
 var _seed: int
 var _hedges: Array[Rect2] = []
 var _used: Array[bool] = []
+var _lanes: Array = []                   # lane id -> Array[int] of bench indices in queue order (static)
 var _penned: Dictionary = {}             # colour -> count
 var _total: int
 var _penned_total := 0
@@ -55,6 +61,9 @@ func _init(def: Dictionary) -> void:
 	for d in def["dogs"]:
 		bench.append(d)
 		_used.append(false)
+		while _lanes.size() <= d.lane:
+			_lanes.append([] as Array[int])
+		_lanes[d.lane].append(bench.size() - 1)
 
 # Release the dog at bench index, or queue it if a dog is out. Rejected moves change nothing.
 func act(bench_index: int) -> Dictionary:
@@ -67,6 +76,10 @@ func act(bench_index: int) -> Dictionary:
 		reason = "dog_used"
 	elif bench_index in _queue:
 		reason = "dog_queued"
+	elif front_of(bench[bench_index].lane) != bench_index:
+		reason = "not_front"
+	elif _pick(bench_index).is_empty():
+		reason = "no_target"
 	if reason != "":
 		return {"accepted": false, "events": [] as Array[Dictionary], "reason": reason}
 	var events: Array[Dictionary] = []
@@ -122,8 +135,14 @@ func _finish_outing(events: Array[Dictionary]) -> void:
 	_targets.clear()
 	if flock.sheep.is_empty():
 		_queue.clear()
-	elif not _queue.is_empty():
-		_release(_queue.pop_front(), events)
+	else:
+		while not _queue.is_empty():
+			var next: int = _queue.pop_front()
+			if _pick(next).is_empty():
+				events.append({"type": "dog_skipped", "dog": next})
+				continue
+			_release(next, events)
+			break
 	if status() == LOST:
 		events.append({"type": "lost"})
 
@@ -139,57 +158,71 @@ func run_to_rest(max_ticks := 8 * (DRIVE_MAX_STEPS + LEAVE_MAX_STEPS + 2)) -> Ar
 func status() -> String:
 	if flock.sheep.is_empty():
 		return WON
-	# A colour with sheep on the field that no dog can still act for ends the game now, even if
-	# dogs of OTHER colours are out or queued (they can never save this colour).
-	var colours := {}
-	for s in flock.sheep:
-		colours[s.colour] = true
-	for colour in colours:
-		if not _dog_can_act_for(colour):
-			return LOST
-	if _active >= 0 or not _queue.is_empty():
-		return PLAYING
-	for i in bench.size():
-		if not _used[i] and _can_ever_take(i):
-			return PLAYING
-	return LOST
+	return LOST if loss_colour() != "" else PLAYING
 
-# True when a bench dog of `colour` can still act for it: unused, or currently out/queued, with pen room.
-func _dog_can_act_for(colour: String) -> bool:
-	if _room(colour) <= 0:
+# True when nothing is out or queued, sheep remain and no front dog sees a sheep of its colour: no action is possible.
+func is_blocked() -> bool:
+	if _active >= 0 or not _queue.is_empty() or flock.sheep.is_empty():
 		return false
-	for i in bench.size():
-		if bench[i].colour != colour:
-			continue
-		if not _used[i] or i in _queue or i == _active:
-			return true
-	return false
+	for l in _lanes.size():
+		var f := front_of(l)
+		if f >= 0 and not _pick(f).is_empty():
+			return false
+	return true
 
-# True when a bench dog of `colour` is still unused and its pen can still hold sheep.
-func _dog_left_for(colour: String) -> bool:
-	for i in bench.size():
-		if bench[i].colour != colour or _used[i]:
-			continue
-		if _room(colour) > 0:
-			return true
-	return false
+# Bench indices per lane (index = Dog.lane), each in queue order, used dogs included.
+func lanes() -> Array:
+	return _lanes
 
-# The colour that stranded the game (sheep on the field but no dog left for it), or "" when not lost.
+# The dog that can be acted on in `lane` (its first unused dog), or -1.
+func front_of(lane: int) -> int:
+	if lane < 0 or lane >= _lanes.size():
+		return -1
+	for i in _lanes[lane]:
+		if not _used[i]:
+			return i
+	return -1
+
+func is_used(bench_index: int) -> bool:
+	return _used[bench_index]
+
+# Dogs that can still herd a sheep of `colour`: unused ones (queued included) plus the one out driving a sheep.
+func _dogs_left(colour: String) -> int:
+	var n := 0
+	for i in bench.size():
+		if bench[i].colour == colour and not _used[i]:
+			n += 1
+	if _active >= 0 and bench[_active].colour == colour and _phase == Phase.DRIVE and not _targets.is_empty():
+		n += 1
+	return n
+
+# The colour that makes the game lost, or "" when it is not lost: one with more sheep on the field than dogs left for it,
+# or, when blocked (is_blocked), the first colour still on the field (its dogs cannot see its sheep).
 func loss_colour() -> String:
-	var colours := {}
+	var short := _short_colour()
+	if short != "":
+		return short
+	return flock.sheep[0].colour if is_blocked() else ""
+
+# True when the loss is the blocked one (not a colour short of dogs): the HUD words it differently.
+func loss_is_blocked() -> bool:
+	return _short_colour() == "" and is_blocked()
+
+func _short_colour() -> String:
+	var counts := {}
 	for s in flock.sheep:
-		colours[s.colour] = true
-	for colour in colours:
-		if not _dog_left_for(colour):
+		counts[s.colour] = counts.get(s.colour, 0) + 1
+	for colour in counts:
+		if _dogs_left(colour) < counts[colour]:
 			return colour
 	return ""
 
 func progress() -> float:
 	return 1.0 if _total == 0 else float(_penned_total) / float(_total)
 
-# The sheep ids (nearest first) that this dog would take if released now (also for a queued dog). Pure.
+# The sheep id (at most one) that this dog would take if released now (also for a queued dog). Pure.
 func preview(bench_index: int) -> Array[int]:
-	if bench_index < 0 or bench_index >= bench.size() or _used[bench_index] or status() != PLAYING:
+	if bench_index < 0 or bench_index >= bench.size() or _used[bench_index] or status() != PLAYING or front_of(bench[bench_index].lane) != bench_index:
 		return [] as Array[int]
 	return _pick(bench_index)
 
@@ -232,36 +265,43 @@ func snapshot() -> Dictionary:
 		"penned": _penned.duplicate(), "penned_total": _penned_total, "sheep": rows,
 		"dog_pos": _dog_pos, "phase": _phase, "outing_steps": _outing_steps,
 		"targets": _targets.duplicate(), "rng": flock.rng.state,
+		"fronts": _fronts(), "no_target": _fronts_without_target(),
 	}
+
+func _fronts() -> Array[int]:
+	var out: Array[int] = []
+	for l in _lanes.size():
+		out.append(front_of(l))
+	return out
+
+# Front dogs that see no sheep of their colour (they cannot go out).
+func _fronts_without_target() -> Array[int]:
+	var out: Array[int] = []
+	for f in _fronts():
+		if f >= 0 and _pick(f).is_empty():
+			out.append(f)
+	return out
 
 # Sight: the segment from the gate to the sheep's centre (the sheep's size is ignored) must not touch a hedge.
 func _sees(from: Vector2, s: Sheep) -> bool:
 	return not Flock.segment_blocked(from, s.position, _hedges)
 
-func _room(colour: String) -> int:
-	return pens[colour].capacity - _penned[colour] if pens.has(colour) else 0
-
+# The one sheep this dog takes: the nearest of its colour it sees from its gate (ties to the lower id).
 func _pick(bench_index: int) -> Array[int]:
 	var dog := bench[bench_index]
-	var room := mini(dog.capacity, _room(dog.colour))
-	var cands: Array = []
+	var best: Sheep = null
+	var best_d := 0.0
 	for s in flock.sheep:
-		if s.colour == dog.colour and _sees(dog.gate, s):
-			cands.append([dog.gate.distance_squared_to(s.position), s.id])
-	cands.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+		if s.colour != dog.colour or not _sees(dog.gate, s):
+			continue
+		var d := dog.gate.distance_squared_to(s.position)
+		if best == null or d < best_d or (d == best_d and s.id < best.id):
+			best = s
+			best_d = d
 	var ids: Array[int] = []
-	for k in mini(room, cands.size()):
-		ids.append(cands[k][1])
+	if best != null:
+		ids.append(best.id)
 	return ids
-
-func _can_ever_take(bench_index: int) -> bool:
-	var colour := bench[bench_index].colour
-	if _room(colour) <= 0:
-		return false
-	for s in flock.sheep:
-		if s.colour == colour:
-			return true
-	return false
 
 func _sheep_by_id(id: int) -> Sheep:
 	for s in flock.sheep:

@@ -10,10 +10,11 @@ import sys
 from level_specs import LEVELS
 
 # Pen position per colour: on the field edge, away from the dog gates (y 1070) and the sheep.
+COLOURS = {"C": "coral", "S": "sky", "L": "lime"}
 PENS = {"coral": (70, 600), "sky": (650, 600), "lime": (360, 130)}
 
 
-def tres(title, seed, sheep, dogs, hedges=()):
+def tres(title, seed, sheep, lanes, hedges=()):
     count = {}
     for colour, _x, _y in sheep:
         count[colour] = count.get(colour, 0) + 1
@@ -29,11 +30,15 @@ def tres(title, seed, sheep, dogs, hedges=()):
         for c, n in count.items()
     ]
     out.append("pens = Array[Dictionary]([" + ", ".join(items) + "])")
-    n = len(dogs)
+    for colour, n in count.items():
+        if sum(lane.count(k) for lane in lanes for k, v in COLOURS.items() if v == colour) != n:
+            raise ValueError(f"{title}: need exactly one dog per {colour} sheep")
+    # lanes: one string per lane, front dog first ("CS" = coral in front of sky). One dog per sheep.
     items = []
-    for i, (c, cap) in enumerate(dogs):
-        gx = round(70 + 580 * (i + 0.5) / n, 1)
-        items.append(f'{{\n"capacity": {cap},\n"colour": "{c}",\n"gate": Vector2({gx:g}, 1070)\n}}')
+    for li, lane in enumerate(lanes):
+        gx = round(70 + 580 * (li + 0.5) / len(lanes), 1)
+        for ch in lane:
+            items.append(f'{{\n"colour": "{COLOURS[ch]}",\n"gate": Vector2({gx:g}, 1070),\n"lane": {li}\n}}')
     out.append("dogs = Array[Dictionary]([" + ", ".join(items) + "])")
     if hedges:
         out.append("hedges = Array[Rect2]([" + ", ".join(f"Rect2({x:g}, {y:g}, {w:g}, {h:g})" for x, y, w, h in hedges) + "])")

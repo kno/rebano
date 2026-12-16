@@ -7,20 +7,17 @@ func test_list_has_ten_levels_and_every_path_loads() -> void:
 		assert_object(d).is_not_null()
 		assert_str(d.title).is_not_empty()
 
-func test_levels_have_two_to_six_dogs_and_tight_capacity_per_colour() -> void:
+func test_levels_have_exactly_one_dog_per_sheep_per_colour() -> void:
 	for p in Levels.PATHS:
 		var d := load(p) as LevelDef
-		assert_int(d.dogs.size()).is_between(2, 6)
 		var sheep := {}
 		for s in d.sheep:
 			sheep[s["colour"]] = sheep.get(s["colour"], 0) + 1
-		var cap := {}
+		var dogs := {}
 		for dog in d.dogs:
-			cap[dog["colour"]] = cap.get(dog["colour"], 0) + dog["capacity"]
-		# Fairness slack: a colour's total dog capacity is its sheep count, or one more so a
-		# single failed pen doesn't strand it.
+			dogs[dog["colour"]] = dogs.get(dog["colour"], 0) + 1
 		for colour in sheep:
-			assert_int(cap.get(colour, 0)).is_between(sheep[colour], sheep[colour] + 1)
+			assert_int(dogs.get(colour, 0)).is_equal(sheep[colour])
 		for pen in d.pens:
 			assert_int(pen["capacity"]).is_equal(sheep[pen["colour"]])
 

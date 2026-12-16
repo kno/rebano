@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
+	if not visible or not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
 		return
 	var p: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * (event as InputEventMouse).position
 	if BTN_PLAY.has_point(p):

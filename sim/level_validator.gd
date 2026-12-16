@@ -1,13 +1,13 @@
 class_name LevelValidator
 extends RefCounted
 ## Plays every release order of a level's dogs and reports how many win. Plain data, no nodes.
-## An order is a permutation of bench indices: each dog goes out after the previous one has left
+## An order is a sequence of bench indices that respects the lane queues (a dog goes out only when it is the front of its lane and sees a sheep of its colour): each dog goes out after the previous one has left
 ## (same as tapping them all and letting the queue release them). LevelSim rules are untouched.
 ## The permutation tree is explored depth-first on ONE LevelSim: after each outing the state is
 ## restored to the parent's (duplicate_state/restore) instead of replaying the prefix, and a branch
 ## stops as soon as the level is won or lost (every completion of that prefix has the same outcome).
 
-const MAX_DOGS := 8   # 8! = 40320 orders; more is not a handmade level
+const MAX_DOGS := 8   # at most 8! = 40320 orders; more is not a handmade level
 
 var _sim: LevelSim
 var _n := 0
@@ -75,38 +75,51 @@ func _explore(sim_def: Dictionary) -> Array:
 	_outings = 0
 	_rows = []
 	if _n <= MAX_DOGS:
-		_dfs([], [])
+		_dfs([])
 	return _rows
 
-func _dfs(prefix: Array, remaining_in: Array) -> void:
-	var remaining: Array = remaining_in
-	if prefix.is_empty():
-		remaining = range(_n)
+func _dfs(prefix: Array) -> void:
+	if _sim.status() != LevelSim.PLAYING:
+		return   # nothing to play (lost from the start): no orders
 	var state := _sim.duplicate_state()
-	for i in remaining:
+	var options: Array = state_fronts()
+	for i in options:
 		_sim.restore(state)
 		_sim.act(i)
 		_sim.run_to_rest()
 		_outings += 1
 		var order := prefix + [i]
-		var rest := remaining.duplicate()
-		rest.erase(i)
 		var status := _sim.status()
 		if status == LevelSim.PLAYING:
-			_dfs(order, rest)
+			_dfs(order)
 		else:
 			# Won or lost: the remaining dogs cannot change it; every completion shares this outcome.
 			var penned: int = _sim.duplicate_state()["penned_total"]
-			for tail in _permutations(rest):
+			var queues := []
+			for lane in _sim.lanes():
+				queues.append(lane.filter(func(b): return not _sim.is_used(b)))
+			for tail in _completions(queues):
 				_rows.append({"order": order + tail, "won": status == LevelSim.WON, "penned": penned})
 
-static func _permutations(items: Array) -> Array:
-	if items.size() <= 1:
-		return [items.duplicate()]
+# Front dog of every lane that still has one and sees a sheep of its colour (the only valid actions).
+func state_fronts() -> Array:
 	var out := []
-	for i in items.size():
-		var rest := items.duplicate()
-		rest.remove_at(i)
-		for p in _permutations(rest):
-			out.append([items[i]] + p)
+	for l in _sim.lanes().size():
+		var f := _sim.front_of(l)
+		if f >= 0 and not _sim.preview(f).is_empty():
+			out.append(f)
 	return out
+
+# All interleavings of the lane queues that keep each queue's order.
+static func _completions(queues: Array) -> Array:
+	var out := []
+	var any := false
+	for q in queues.size():
+		if queues[q].is_empty():
+			continue
+		any = true
+		var rest := queues.duplicate()
+		rest[q] = queues[q].slice(1)
+		for tail in _completions(rest):
+			out.append([queues[q][0]] + tail)
+	return out if any else [[]]
