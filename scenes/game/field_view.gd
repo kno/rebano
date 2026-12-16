@@ -153,13 +153,39 @@ func _advance_rotation(delta: float) -> void:
 func sheep_visible(dog: int, sheep_id: int) -> bool:
 	for s in sim.flock.sheep:
 		if s.id == sheep_id:
-			return not Flock.segment_blocked(sim.bench[dog].gate, s.position, sim.flock.hedges)
+			return not Flock.segment_blocked(sim.bench[dog].gate, s.position, sim.flock.hedges) \
+				or not sim.jumpable_hedges(sim.bench[dog].gate, s.position).is_empty()
 	return false
 
+# The hedge the shown dog can leap over for its target (its preview), or -1.
+func jump_hedge_for(dog: Dog) -> int:
+	for id in sim.preview(sim.bench.find(dog)):
+		for s in sim.flock.sheep:
+			if s.id == id:
+				var hits := sim.jumpable_hedges(dog.gate, s.position)
+				if hits.size() == 1:
+					return hits[0]
+	return -1
+
+# Hedges minus `jump_hedge` (the one a leaping dog crosses: it casts no shadow for it).
+static func shadow_hedges(hedges: Array[Rect2], jump_hedge: int) -> Array[Rect2]:
+	if jump_hedge < 0 or jump_hedge >= hedges.size():
+		return hedges
+	var out: Array[Rect2] = []
+	for i in hedges.size():
+		if i != jump_hedge:
+			out.append(hedges[i])
+	return out
+
+var _shadow_jump := -1
+
 func _draw_shadow(dog: Dog) -> void:
-	if dog.gate != _shadow_gate:
+	var jh := jump_hedge_for(dog)
+	var hs := shadow_hedges(sim.flock.hedges, jh)
+	if dog.gate != _shadow_gate or jh != _shadow_jump:
 		_shadow_gate = dog.gate
-		_shadow = shadow_polygons(dog.gate, sim.flock.hedges, sim.flock.field)
+		_shadow_jump = jh
+		_shadow = shadow_polygons(dog.gate, hs, sim.flock.field)
 	for poly in _shadow:
 		draw_colored_polygon(poly, SHADOW)
 		draw_polyline(poly + PackedVector2Array([poly[0]]), SHADOW, 1.0, true)   # antialiased contour
@@ -212,7 +238,11 @@ func _draw_active_dog() -> void:
 			draw_colored_polygon(PackedVector2Array([end + dir * 22.0, end + dir.orthogonal() * 12.0, end - dir.orthogonal() * 12.0]), ccol.darkened(0.25))
 	draw_arc(dp, Flock.FEAR_RADIUS, 0.0, TAU, 64, Color(0, 0, 0, 0.18), 2.0)
 	var gait := _t * 16.0 if snap["phase"] == LevelSim.Phase.DRIVE else 0.0
-	DogArt.draw(self, dp, _dog_dir, 1.1, dcol, false, gait)
+	var hop_scale := 1.1
+	var jh := sim.jump_hedge_index()
+	if jh >= 0 and jh < sim.hedges().size() and sim.hedges()[jh].grow(10.0).has_point(dp):
+		hop_scale = 1.34   # mid-hop over the hedge it leapt
+	DogArt.draw(self, dp, _dog_dir, hop_scale, dcol, false, gait)
 
 # Wool puffs that expand and fade when a sheep is penned (render only).
 func _spawn_puffs(colour: String) -> void:

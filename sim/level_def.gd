@@ -13,6 +13,7 @@ extends Resource
 @export var pens: Array[Dictionary] = []
 @export var dogs: Array[Dictionary] = []
 @export var hedges: Array[Rect2] = []
+@export var jump := false   # level rule: a dog may leap over the single hedge blocking its sight (LevelSim)
 
 func to_sim_def() -> Dictionary:
 	var sim_pens: Array[Pen] = []
@@ -21,4 +22,4 @@ func to_sim_def() -> Dictionary:
 	var sim_dogs: Array[Dog] = []
 	for d in dogs:
 		sim_dogs.append(Dog.new(d["colour"], 1, d["gate"], d.get("lane", 0)))
-	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs, "hedges": hedges.duplicate()}
+	return {"field": field, "seed": seed, "sheep": sheep.duplicate(true), "pens": sim_pens, "dogs": sim_dogs, "hedges": hedges.duplicate(), "jump": jump}

@@ -190,9 +190,11 @@ static func push_out(p: Vector2, hs: Array[Rect2]) -> Vector2:
 				p.y = h.end.y
 	return p
 
-# True if the closed segment a-b touches any hedge (Liang-Barsky slab clip).
-static func segment_blocked(a: Vector2, b: Vector2, hs: Array[Rect2]) -> bool:
-	for h in hs:
+# Indices of the hedges the closed segment a-b touches (Liang-Barsky slab clip).
+static func segment_hits(a: Vector2, b: Vector2, hs: Array[Rect2]) -> Array[int]:
+	var out: Array[int] = []
+	for i in hs.size():
+		var h := hs[i]
 		var t0 := 0.0
 		var t1 := 1.0
 		var hit := true
@@ -213,8 +215,12 @@ static func segment_blocked(a: Vector2, b: Vector2, hs: Array[Rect2]) -> bool:
 					hit = false
 					break
 		if hit:
-			return true
-	return false
+			out.append(i)
+	return out
+
+# True if the closed segment a-b touches any hedge.
+static func segment_blocked(a: Vector2, b: Vector2, hs: Array[Rect2]) -> bool:
+	return not segment_hits(a, b, hs).is_empty()
 
 # Removes the sheep with this id from the field (e.g. when penned). Order of the rest is kept.
 func remove_sheep(id: int) -> void:
