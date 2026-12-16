@@ -59,3 +59,27 @@ func test_leapable_marks_need_charges_and_a_lone_blocker() -> void:
 	assert_array(_sim([HEDGE], 1).leapable_hedges()).is_equal([0])
 	assert_array(_sim([HEDGE], 0).leapable_hedges()).is_empty()
 	assert_array(_sim([HEDGE, HEDGE2], 1).leapable_hedges()).is_empty()
+
+func test_armed_release_of_a_plain_target_keeps_the_charge() -> void:
+	# The charge pays for the leap actually taken: releasing a dog whose target needs no hedge must
+	# not burn a charge, and must leave the power-up armed for the dog that does need it.
+	var j := _sim([], 2)
+	j.set_jump_armed(true)
+	assert_bool(j.act(0).accepted).is_true()
+	assert_int(j.jumps_left()).is_equal(2)
+	assert_bool(j.jump_armed()).is_true()
+
+func test_leap_preview_follows_the_held_dog_not_the_front() -> void:
+	# A held queued dog previews its leap even though preview() (front-gated) is empty: the shadow
+	# opening and the bright rings come from the same per-line rule, so they cannot disagree.
+	var v: FieldView = auto_free(FieldView.new())
+	var def := {"field": FIELD, "seed": 1, "jumps": 2, "hedges": [HEDGE],
+		"sheep": [{"id": 0, "colour": "red", "pos": SHEEP_POS}],
+		"dogs": [Dog.new("red", 1, GATE, 0), Dog.new("red", 1, GATE, 0)],
+		"pens": [Pen.new("red", 5, Vector2(360, 140))]}
+	var j := LevelSim.new(def)
+	j.set_jump_armed(true)
+	v.reset(j)
+	v.snap = j.snapshot()
+	assert_bool(j.preview(1).is_empty())
+	assert_int(v.jump_hedge_for(j.bench[1])).is_equal(0)

@@ -77,18 +77,19 @@ func _draw() -> void:
 	for colour in sim.pens:
 		_draw_pen(colour, sim.pens[colour])
 	for hi in sim.flock.hedges.size():
-		var h := sim.flock.hedges[hi]
-		_draw_hedge(h)
-		if hi in sim.leapable_hedges():
-			_draw_leap_mark(h.get_center())
+		_draw_hedge(sim.flock.hedges[hi])
 	for i in sim.gate_rects().size():
 		if not sim.gate_open(i):
 			_draw_field_gate(sim.gate_rects()[i])
 	_draw_mud()
 	_draw_jump_legend()
 	var shown := shown_dog()
+	var jh := -1
 	if shown >= 0:
-		_draw_shadow(sim.bench[shown])
+		jh = jump_hedge_for(sim.bench[shown])
+		_draw_shadow(sim.bench[shown], jh)
+		if jh >= 0:
+			_draw_leap_mark(sim.flock.hedges[jh].get_center())
 	_draw_sheep()
 	if shown >= 0:
 		_draw_sight_marks(sim.bench[shown])
@@ -172,14 +173,16 @@ func sheep_visible(dog: int, sheep_id: int) -> bool:
 				or not sim.jumpable_hedges(sim.bench[dog].gate, s.position).is_empty()
 	return false
 
-# The hedge the shown dog can leap over for its target (its preview), or -1.
+# The hedge the shown dog would cross for its nearest reachable sheep, or -1: the same per-line rule as
+# sheep_visible (jumpable_hedges gates on the armed state and charges), so the shadow opening and the
+# bright rings can never disagree. Independent of the front queue: a held queued dog previews its leap too.
 func jump_hedge_for(dog: Dog) -> int:
-	for id in sim.preview(sim.bench.find(dog)):
-		for s in sim.flock.sheep:
-			if s.id == id:
-				var hits := sim.jumpable_hedges(dog.gate, s.position)
-				if hits.size() == 1:
-					return hits[0]
+	for s in sim.flock.sheep:
+		if s.colour != dog.colour:
+			continue
+		var hits := sim.jumpable_hedges(dog.gate, s.position)
+		if hits.size() == 1:
+			return hits[0]
 	return -1
 
 # Hedges minus `jump_hedge` (the one a leaping dog crosses: it casts no shadow for it).
@@ -194,8 +197,7 @@ static func shadow_hedges(hedges: Array[Rect2], jump_hedge: int) -> Array[Rect2]
 
 var _shadow_jump := -1
 
-func _draw_shadow(dog: Dog) -> void:
-	var jh := jump_hedge_for(dog)
+func _draw_shadow(dog: Dog, jh: int) -> void:
 	var hs := shadow_hedges(sim.blockers(), jh)
 	if dog.gate != _shadow_gate or jh != _shadow_jump or hs != _shadow_rects:
 		_shadow_gate = dog.gate
@@ -291,7 +293,7 @@ func _draw_jump_legend() -> void:
 		return
 	var pill := Rect2(110.0, 100.0, 500.0, 32.0)   # field_view local: screen y 200, between header and pens
 	Kit.draw_pill(self, pill)
-	draw_string(Kit.text_font(700), pill.position + Vector2(14.0, 22.0), "Salto: los perros cruzan el seto marcado", HORIZONTAL_ALIGNMENT_LEFT, pill.size.x - 28.0, 18, Kit.TINTA)
+	draw_string(Kit.text_font(700), pill.position + Vector2(14.0, 22.0), "Salto: arma el power-up para cruzar un seto", HORIZONTAL_ALIGNMENT_LEFT, pill.size.x - 28.0, 18, Kit.TINTA)
 
 # A hop arc with an arrowhead over a hedge a dog can leap: "this one jumps".
 func _draw_leap_mark(c: Vector2) -> void:

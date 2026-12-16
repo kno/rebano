@@ -175,12 +175,18 @@ func _release(bench_index: int, events: Array[Dictionary]) -> void:
 	_targets = _pick(bench_index)
 	_jump_hedge = -1
 	if _jump_armed and _jumps_left > 0:
-		_jump_armed = false
-		_jumps_left -= 1
-		var lead := _sheep_by_id(_targets[0])
+		# The charge pays for the leap actually taken: a plain-visible target burns nothing and
+		# leaves the power-up armed for the dog that does need the leap.
+		var lead: Sheep = null
+		if not _targets.is_empty():
+			lead = _sheep_by_id(_targets[0])
+		var hits: Array[int] = []
 		if lead != null:
-			var hits := Flock.segment_hits(bench[bench_index].gate, lead.position, blockers())
-			_jump_hedge = hits[0] if hits.size() == 1 else -1
+			hits = Flock.segment_hits(bench[bench_index].gate, lead.position, blockers())
+		if hits.size() == 1:
+			_jump_armed = false
+			_jumps_left -= 1
+			_jump_hedge = hits[0]
 	_used[bench_index] = true
 	_active = bench_index
 	_dog_pos = bench[bench_index].gate
