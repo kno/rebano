@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 
-func test_list_has_thirteen_levels_and_every_path_loads() -> void:
-	assert_int(Levels.PATHS.size()).is_equal(13)
+func test_list_has_sixteen_levels_and_every_path_loads() -> void:
+	assert_int(Levels.PATHS.size()).is_equal(16)
 	for p in Levels.PATHS:
 		var d := load(p) as LevelDef
 		assert_object(d).is_not_null()
@@ -24,7 +24,7 @@ func test_levels_have_exactly_one_dog_per_sheep_per_colour() -> void:
 func test_next_index_advances_and_wraps() -> void:
 	assert_int(Levels.next_index(0)).is_equal(1)
 	assert_int(Levels.next_index(8)).is_equal(9)
-	assert_int(Levels.next_index(12)).is_equal(0)
+	assert_int(Levels.next_index(15)).is_equal(0)
 	assert_int(Levels.next_index(-1)).is_equal(0)
 
 func test_hedges_stay_inside_the_field_and_are_thick_enough() -> void:
@@ -44,3 +44,25 @@ func test_entities_stay_inside_the_field_and_outside_hedges() -> void:
 			assert_bool(d.field.has_point(s["pos"])).is_true()
 			for h in d.hedges:
 				assert_bool(h.has_point(s["pos"])).is_false()
+
+# Gates are door-segment blockers like hedges (LevelSim routes sight, targeting and dog movement
+# through them until they open): same structural invariants, plus the open event must be one the sim
+# understands — LevelSim silently drops a gate whose rect is not a Rect2 or whose "on" is malformed,
+# which would leave the level quietly missing its puzzle.
+func test_gates_stay_inside_the_field_and_open_on_a_known_event() -> void:
+	for p in Levels.PATHS:
+		var d := load(p) as LevelDef
+		var dog_colours := {}
+		for dog in d.dogs:
+			dog_colours[dog["colour"]] = true
+		for g in d.gates:
+			assert_bool(g["rect"] is Rect2).is_true()
+			var r: Rect2 = g["rect"]
+			assert_bool(d.field.encloses(r)).is_true()
+			assert_float(minf(r.size.x, r.size.y)).is_greater(8.0)
+			var event := str(g.get("on", ""))
+			assert_bool(event.begins_with("release:") or event.begins_with("ticks:")).is_true()
+			if event.begins_with("release:"):
+				assert_bool(dog_colours.has(event.substr("release:".length()))).is_true()
+			elif event.begins_with("ticks:"):
+				assert_bool(event.substr("ticks:".length()).is_valid_int()).is_true()

@@ -14,7 +14,7 @@ COLOURS = {"C": "coral", "S": "sky", "L": "lime"}
 PENS = {"coral": (70, 600), "sky": (650, 600), "lime": (360, 130)}
 
 
-def tres(title, seed, sheep, lanes, hedges=(), jump=False):
+def tres(title, seed, sheep, lanes, hedges=(), jump=False, gates=()):
     count = {}
     for colour, _x, _y in sheep:
         count[colour] = count.get(colour, 0) + 1
@@ -44,6 +44,11 @@ def tres(title, seed, sheep, lanes, hedges=(), jump=False):
         out.append("hedges = Array[Rect2]([" + ", ".join(f"Rect2({x:g}, {y:g}, {w:g}, {h:g})" for x, y, w, h in hedges) + "])")
     if jump:
         out.append("jump = true")
+    # gates: [(x, y, w, h, on)] -> LevelDef.gates [{rect, on}]; closed doors that open on a release
+    # colour or a tick count (LevelSim). Keys alphabetical like the other entries.
+    if gates:
+        items = [f'{{\n"on": "{on}",\n"rect": Rect2({x:g}, {y:g}, {w:g}, {h:g})\n}}' for x, y, w, h, on in gates]
+        out.append("gates = Array[Dictionary]([" + ", ".join(items) + "])")
     return "\n".join(out) + "\n"
 
 
