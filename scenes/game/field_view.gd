@@ -76,12 +76,16 @@ func _draw() -> void:
 		return
 	for colour in sim.pens:
 		_draw_pen(colour, sim.pens[colour])
-	for h in sim.flock.hedges:
+	for hi in sim.flock.hedges.size():
+		var h := sim.flock.hedges[hi]
 		_draw_hedge(h)
+		if hi in sim.leapable_hedges():
+			_draw_leap_mark(h.get_center())
 	for i in sim.gate_rects().size():
 		if not sim.gate_open(i):
 			_draw_field_gate(sim.gate_rects()[i])
 	_draw_mud()
+	_draw_jump_legend()
 	var shown := shown_dog()
 	if shown >= 0:
 		_draw_shadow(sim.bench[shown])
@@ -279,6 +283,21 @@ func _draw_mud() -> void:
 	for m in sim.flock.mud:
 		draw_rect(m, MUD_FILL, true)
 		draw_rect(m, MUD_EDGE, false, 2.0)
+
+# In jump levels a ground caption, so the automatic leap reads as a level rule and not as a glitch.
+func _draw_jump_legend() -> void:
+	if not sim.is_jump_level():
+		return
+	var pill := Rect2(sim.flock.field.position.x + 8.0, sim.flock.field.end.y - 44.0, 470.0, 36.0)
+	Kit.draw_pill(self, pill)
+	draw_string(Kit.text_font(700), pill.position + Vector2(14.0, 24.0), "Salto: los perros cruzan el seto marcado", HORIZONTAL_ALIGNMENT_LEFT, pill.size.x - 28.0, 20, Kit.TINTA)
+
+# A hop arc with an arrowhead over a hedge a dog can leap: "this one jumps".
+func _draw_leap_mark(c: Vector2) -> void:
+	var r := 15.0
+	draw_arc(c + Vector2(0, -6), r, PI, TAU, 16, Color.WHITE, 4.0)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(r, -6), c + Vector2(r + 8, -12), c + Vector2(r - 1, -16)]), Color.WHITE)
+	draw_circle(c + Vector2(-r, -6), 3.5, Color.WHITE)
 
 # Sheep of the kit: colour + symbol; the face flips with the horizontal heading (no rotation) and the sheep bobs while it moves.
 func _draw_sheep() -> void:

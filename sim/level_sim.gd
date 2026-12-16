@@ -441,6 +441,31 @@ func jump_hedge_index() -> int:
 func hedges() -> Array[Rect2]:
 	return _hedges
 
+# Whether this level lets dogs leap a lone blocking hedge (the jump rule).
+func is_jump_level() -> bool:
+	return _jump
+
+var _leapable: Array[int] = []
+var _leapable_ready := false
+
+# Hedge indices at least one dog can leap for some of its sheep at level start (the sole hedge crossing
+# that gate-sheep segment): the render marks them so the automatic rule reads as a design, not a glitch.
+func leapable_hedges() -> Array[int]:
+	if not _jump:
+		return [] as Array[int]
+	if not _leapable_ready:
+		_leapable_ready = true
+		for i in _hedges.size():
+			for d in bench:
+				for s in flock.sheep:
+					if s.colour != d.colour:
+						continue
+					var hits := Flock.segment_hits(d.gate, s.position, blockers())
+					if hits.size() == 1 and hits[0] == i:
+						_leapable.append(i)
+						break
+	return _leapable
+
 # The rects that block sight and movement: the hedges plus every gate that has not opened yet.
 func blockers() -> Array[Rect2]:
 	var out: Array[Rect2] = []

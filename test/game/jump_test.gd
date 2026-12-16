@@ -57,3 +57,8 @@ func test_sight_ring_shows_the_sheep_behind_a_jumpable_hedge() -> void:
 func test_shadow_hedges_drops_only_the_jumpable_one() -> void:
 	assert_array(FieldView.shadow_hedges([HEDGE], 0)).is_empty()
 	assert_array(FieldView.shadow_hedges([HEDGE, HEDGE2], 1)).is_equal([HEDGE])
+
+func test_leapable_hedges_marks_the_leapable_hedge_only_in_jump_levels() -> void:
+	assert_array(_sim([HEDGE], true).leapable_hedges()).is_equal([0])
+	assert_array(_sim([HEDGE], false).leapable_hedges()).is_empty()
+	assert_array(_sim([HEDGE, HEDGE2], true).leapable_hedges()).is_empty()
