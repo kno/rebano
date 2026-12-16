@@ -234,7 +234,7 @@ func _draw_power_button(kind: String, rect: Rect2, charges: int) -> void:
 # The jump: a white hop arc with an arrowhead over an ink pad (the leap mark, as a button glyph).
 func _draw_jump_icon(c: Vector2, dim: bool) -> void:
 	var a := 0.35 if dim else 1.0
-	var col := Color(Kit.TINTA.lightened(0.9), a)
+	var col := Color(Kit.TINTA, a)   # ink: the button face is cream, a lightened tint vanishes on it
 	draw_arc(c + Vector2(0, 4.0), 13.0, PI, TAU, 16, col, 3.5)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(13, 4.0), c + Vector2(20, -2.0), c + Vector2(11, -6.0)]), col)
 	draw_circle(c + Vector2(-13, 4.0), 3.0, col)

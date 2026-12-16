@@ -284,13 +284,14 @@ func _draw_mud() -> void:
 		draw_rect(m, MUD_FILL, true)
 		draw_rect(m, MUD_EDGE, false, 2.0)
 
-# In jump levels a ground caption, so the automatic leap reads as a level rule and not as a glitch.
+# In jump levels a caption band under the header (above the pens), so the automatic leap reads as a
+# level rule and not as a glitch — and never fights the bench buttons and hint pill for space.
 func _draw_jump_legend() -> void:
 	if not sim.jump_level():
 		return
-	var pill := Rect2(sim.flock.field.position.x + 8.0, sim.flock.field.end.y - 44.0, 470.0, 36.0)
+	var pill := Rect2(110.0, 100.0, 500.0, 32.0)   # field_view local: screen y 200, between header and pens
 	Kit.draw_pill(self, pill)
-	draw_string(Kit.text_font(700), pill.position + Vector2(14.0, 24.0), "Salto: los perros cruzan el seto marcado", HORIZONTAL_ALIGNMENT_LEFT, pill.size.x - 28.0, 20, Kit.TINTA)
+	draw_string(Kit.text_font(700), pill.position + Vector2(14.0, 22.0), "Salto: los perros cruzan el seto marcado", HORIZONTAL_ALIGNMENT_LEFT, pill.size.x - 28.0, 18, Kit.TINTA)
 
 # A hop arc with an arrowhead over a hedge a dog can leap: "this one jumps".
 func _draw_leap_mark(c: Vector2) -> void:
