@@ -1,19 +1,14 @@
 class_name OptionsScreen
 extends Node2D
-## The options screen: same sky/grass/wooden-button look as the start screen, a big vibration switch and
-## a Volver button. It saves the setting itself; Root only decides when it shows.
+## The options screen: a cream card with the vibration switch (ON green / OFF grey pill) and a Volver button.
+## It saves the setting itself; Root only decides when it shows.
 
 signal back_pressed
 
-const SKY_TOP := Color("cfe9ff")
-const SKY_LOW := Color("e7f5d9")
-const GRASS := Color("a8d89a")
-const WOOD := Color("b5885a")
-const WOOD_DARK := Color("8a6238")
-const CREAM := Color("fff6e8")
-
-const BTN_VIBRATION := Rect2(110, 520, 500, 120)
-const BTN_BACK := Rect2(130, 790, 460, 100)
+const CARD := Rect2(60, 620, 600, 420)
+const BTN_VIBRATION := Rect2(100, 760, 520, 180)   # clickable row: label + pill
+const PILL := Rect2(430, 810, 160, 80)
+const BTN_BACK := Rect2(120, 1140, 480, 116)
 
 var vibration := true
 
@@ -33,7 +28,7 @@ func toggle_vibration() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
 		return
-	var p: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * (event as InputEventMouse).position
+	var p := Buttons.point(self, event)
 	if BTN_VIBRATION.has_point(p):
 		toggle_vibration()
 		Settings.vibrate_if_enabled()   # feedback when turning it on; silent when off
@@ -41,28 +36,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		back_pressed.emit()
 
 func _draw() -> void:
-	var horizon := 470.0
-	var bands := 10
-	for i in bands:
-		var f := float(i) / float(bands - 1)
-		draw_rect(Rect2(0, horizon * i / bands, 720, horizon / bands + 1), SKY_TOP.lerp(SKY_LOW, f))
-	draw_rect(Rect2(0, horizon, 720, 1280 - horizon), GRASS)
-	draw_circle(Vector2(620, 120), 46, Color("ffd66b"))
-	draw_circle(Vector2(620, 120), 60, Color(1, 0.84, 0.42, 0.3))
-	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(0, 404), "Opciones", HORIZONTAL_ALIGNMENT_CENTER, 720, 64, Color(WOOD_DARK, 0.9))
-	draw_string(font, Vector2(0, 400), "Opciones", HORIZONTAL_ALIGNMENT_CENTER, 720, 64, CREAM)
-	_button(BTN_VIBRATION, "Vibración: " + ("Sí" if vibration else "No"), 40, WOOD if vibration else WOOD.darkened(0.25))
-	_button(BTN_BACK, "Volver", 38, WOOD)
+	Buttons.meadow(self)
+	Buttons.sheep(self, Vector2(360, 260), "sky", 1.0, 0.0, 4.0)
+	for k in 3:
+		Buttons.sheep(self, Vector2(150 + k * 210, 1420), ["coral", "sky", "lime"][k], 1.0 if k != 1 else -1.0, 0.0, 2.4)
+	Buttons.title(self, Vector2(0, 500), "Opciones", 110)
+	Buttons.card(self, CARD)
+	draw_string(Kit.title_font(600), Vector2(100, 700), "Ajustes", HORIZONTAL_ALIGNMENT_LEFT, 520, 40, Color(Kit.TINTA, 0.6))
+	draw_string(Kit.title_font(600), Vector2(100, PILL.position.y + 56), "Vibración", HORIZONTAL_ALIGNMENT_LEFT, 320, 54, Kit.TINTA)
+	_switch()
+	Buttons.secondary(self, BTN_BACK, "Volver", 52)
 
-func _button(r: Rect2, label: String, size: int, fill: Color) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = WOOD_DARK
-	style.set_border_width_all(4)
-	style.set_corner_radius_all(18)
-	style.shadow_color = Color(WOOD_DARK, 0.5)
-	style.shadow_size = 6
-	draw_style_box(style, r)
-	draw_string(ThemeDB.fallback_font, r.position + Vector2(0, r.size.y / 2 + size * 0.35), label,
-		HORIZONTAL_ALIGNMENT_CENTER, int(r.size.x), size, CREAM)
+func _switch() -> void:
+	var s := StyleBoxFlat.new()
+	s.set_corner_radius_all(40)
+	s.bg_color = Color("8EDB48") if vibration else Color("B9B5A8")
+	s.border_color = Kit.TINTA
+	s.set_border_width_all(6)
+	draw_style_box(s, PILL)
+	var knob := PILL.position + Vector2(PILL.size.x - 40 if vibration else 40, 40)
+	draw_circle(knob, 26, Kit.CREMA)
+	draw_arc(knob, 26, 0, TAU, 24, Kit.TINTA, 5.0)
+	var txt := PILL.position + Vector2(18 if vibration else 62, 52)
+	draw_string(Kit.title_font(700), txt, "ON" if vibration else "OFF", HORIZONTAL_ALIGNMENT_LEFT, 80, 34, Kit.TINTA)

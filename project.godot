@@ -9,7 +9,7 @@ config/icon="res://icon.svg"
 [display]
 
 window/size/viewport_width=720
-window/size/viewport_height=1280
+window/size/viewport_height=1558
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 window/handheld/orientation=1
@@ -23,6 +23,8 @@ enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
 pointing/emulate_touch_from_mouse=true
 
 [rendering]
+
+environment/defaults/default_clear_color=Color(0.627451, 0.827451, 0.419608, 1)
 
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true

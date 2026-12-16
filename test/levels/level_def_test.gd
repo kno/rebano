@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 
 const LEVEL_01 := "res://levels/level_01.tres"
-# Pantalla 720x1280: banner arriba (62), banca abajo (desde 1100); el campo debe dejar margen para vallas y sprites.
+# Coordenadas del sim (la pantalla es 720x1558 y el campo se dibuja +FieldView.OFFSET más abajo): banner arriba, banca abajo (desde 1100); el campo debe dejar margen para vallas y sprites.
 const SAFE := Rect2(60, 110, 600, 980)
 
 func _def() -> LevelDef:

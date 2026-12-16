@@ -15,6 +15,7 @@ func _ready() -> void:
 	_levels = load("res://scenes/screens/level_select.tscn").instantiate() as LevelSelect
 	_options = load("res://scenes/screens/options_screen.tscn").instantiate() as OptionsScreen
 	_game = load("res://scenes/game/game.tscn").instantiate() as Game
+	_levels.stars = StarSave.load_all()
 	add_child(_start)
 	add_child(_levels)
 	add_child(_options)
@@ -33,10 +34,13 @@ func _ready() -> void:
 	else:
 		_show_start()
 
-func _on_won(index: int) -> void:
+func _on_won(index: int, stars: int) -> void:
+	if index >= 0:
+		StarSave.save_best(index, stars)
 	_completed = maxi(_completed, index + 1)
 	Progress.save_completed(_completed)
 	_levels.completed = _completed
+	_levels.stars = StarSave.load_all()
 
 func _play(index: int) -> void:
 	_show_game()

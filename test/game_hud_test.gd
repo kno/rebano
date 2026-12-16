@@ -16,8 +16,27 @@ func test_header_shows_level_and_pending_sheep() -> void:
 	var g := _game()
 	g.start_at(2)
 	g._publish()
-	assert_str(g.hud._level_label.text).is_equal("Nivel 3")
-	assert_str(g.hud._sheep_label.text).is_equal("Ovejas: %d" % g.def.sheep.size())
+	assert_str(g.hud._level_label.text).is_equal("3")
+	assert_str(g.hud._sheep_label.text).is_equal(str(g.def.sheep.size()))
+
+func test_header_cards_sit_as_the_proposal_inside_the_screen_without_overlap() -> void:
+	var s := Kit.SCALE
+	var cards := [Hud.LEVEL_CARD, Hud.SHEEP_CARD, Hud.GEAR_CARD]
+	var expected := [Rect2(14, 36, 104, 62), Rect2(130, 36, 168, 62), Rect2(310, 36, 66, 62)]
+	for i in 3:
+		var r: Rect2 = cards[i]
+		assert_float(r.position.x).is_equal_approx(expected[i].position.x * s, 1.0)
+		assert_float(r.position.y).is_equal_approx(expected[i].position.y * s, 1.0)
+		assert_vector(r.size).is_equal_approx(expected[i].size * s, Vector2(1, 1))
+		assert_bool(Rect2(0, 0, 720, Hud.HEADER_HEIGHT).encloses(r)).is_true()
+		for j in range(i + 1, 3):
+			assert_bool(r.intersects(cards[j])).is_false()
+	assert_float(Hud.LEVEL_CARD.size.y + 5.0 * s + Hud.LEVEL_CARD.position.y).is_less_equal(Hud.HEADER_HEIGHT)   # card + shadow above the overlay band
+
+func test_header_labels_sit_inside_their_cards() -> void:
+	var g := _game()
+	assert_bool(Hud.LEVEL_CARD.encloses(Rect2(g.hud._level_label.position + g.hud._header.position, g.hud._level_label.size))).is_true()
+	assert_bool(Hud.SHEEP_CARD.encloses(Rect2(g.hud._sheep_label.position + g.hud._header.position, g.hud._sheep_label.size))).is_true()
 
 func test_menu_pauses_sim_and_locks_bench() -> void:
 	var g := _game()
@@ -74,7 +93,7 @@ func test_end_overlay_is_a_band_under_the_header_and_keeps_a_big_button() -> voi
 	g.hud.show_status(LevelSim.LOST, false, "coral", true)
 	var o: Control = g.hud._overlay
 	assert_float(o.position.y).is_equal(Hud.HEADER_HEIGHT)
-	assert_float(o.position.y + o.size.y).is_less(300.0)   # the middle of the field stays visible
+	assert_float(o.position.y + o.size.y).is_less(420.0)   # the band under the header cards leaves the middle of the field visible
 	var b: Button = g.hud._overlay_button
 	assert_bool(b.size.x >= 260.0 and b.size.y >= 72.0).is_true()
 	assert_bool(Rect2(Vector2.ZERO, o.size).encloses(Rect2(b.position, b.size))).is_true()

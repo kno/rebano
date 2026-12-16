@@ -1,0 +1,32 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Juego · Nivel 10",
+      "is_interactive": true
+    },
+    {
+      "file": "Victoria.dc.html",
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Nivel completado"
+    },
+    {
+      "file": "Kit.dc.html",
+      "x": 940,
+      "y": 0,
+      "w": 720,
+      "h": 844,
+      "title": "Kit visual"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

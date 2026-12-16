@@ -4,7 +4,7 @@ extends Node2D
 
 @export_file("*.tres") var level_path := "res://levels/level_01.tres"
 
-signal won(index: int)
+signal won(index: int, stars: int)
 signal back_pressed
 
 const DEMO_ACTS := {20: 0, 30: 1, 40: 2, 50: 3, 60: 4}   # frame -> bench index (the rest queue)
@@ -15,6 +15,8 @@ var sim: LevelSim
 var _demo := false
 var _frame := 0
 var _won_emitted := false
+var _play_ticks := 0   # game time since the first release, pauses excluded (stars)
+var _timing := false
 
 @onready var field_view: FieldView = $FieldView
 @onready var bench: DogBench = $Bench
@@ -22,6 +24,7 @@ var _won_emitted := false
 
 func _ready() -> void:
 	Engine.physics_ticks_per_second = 60
+	field_view.position = Vector2(0, FieldView.OFFSET)   # sim coordinates stay as authored; only the drawing moves
 	_demo = "--demo" in OS.get_cmdline_user_args()
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--level")
@@ -73,16 +76,21 @@ func _restart() -> void:
 	sim = LevelSim.new(def.to_sim_def())
 	_frame = 0
 	_won_emitted = false
-	field_view.bg_seed = maxi(level_index, 0)
+	_play_ticks = 0
+	_timing = false
 	field_view.reset(sim)
 	bench.dogs = sim.bench
 	bench.lanes = sim.lanes()
 	bench.show_hint = true
+	bench.reset_gates()
 	_publish()
 
 func _on_tapped(i: int) -> void:
 	bench.show_hint = false
-	if sim.act(i)["reason"] == "no_target":
+	var r := sim.act(i)
+	if r["accepted"]:
+		_timing = true
+	else:
 		bench.shake(i)
 		Settings.vibrate_if_enabled()
 
@@ -98,7 +106,10 @@ func _physics_process(_delta: float) -> void:
 	_frame += 1
 	if _demo and DEMO_ACTS.has(_frame):
 		bench.show_hint = false
-		sim.act(DEMO_ACTS[_frame])
+		if sim.act(DEMO_ACTS[_frame])["accepted"]:
+			_timing = true
+	if _timing and sim.status() == LevelSim.PLAYING:
+		_play_ticks += 1
 	sim.tick()
 	_publish()
 
@@ -109,15 +120,32 @@ func _publish() -> void:
 	bench.shown_dog = field_view.shown_dog()
 	bench.playing = snap["status"] == LevelSim.PLAYING
 	hud.show_progress(_level_label(), def.sheep.size() - int(snap["penned_total"]))
-	hud.show_status(snap["status"], _is_last(), sim.loss_colour(), sim.loss_is_blocked())
+	var stars := _stars_for(snap)
+	hud.show_status(snap["status"], _is_last(), sim.loss_colour(), sim.loss_is_blocked(), stars, _summary(snap), def.sheep.size())
 	if snap["status"] == LevelSim.WON and not _won_emitted:
 		_won_emitted = true
-		won.emit(level_index)
+		won.emit(level_index, stars)
+
+# Stars earned this run: game time (60 ticks per second) against the level's dog count.
+func _stars_for(snap: Dictionary) -> int:
+	if snap["status"] != LevelSim.WON:
+		return 0
+	return Stars.for_time(float(_play_ticks) / 60.0, def.dogs.size())
+
+# {colour: [penned, total]} for the victory modal's summary cards.
+func _summary(snap: Dictionary) -> Dictionary:
+	var totals := {}
+	for s in def.sheep:
+		totals[s["colour"]] = int(totals.get(s["colour"], 0)) + 1
+	var out := {}
+	for c in totals:
+		out[c] = [int(snap["penned"].get(c, 0)), totals[c]]
+	return out
 
 func _is_last() -> bool:
 	return Progression.is_last(level_index)
 
 func _level_label() -> String:
 	if level_index < 0:
-		return def.title
-	return "Nivel %d" % (level_index + 1)
+		return "–"   # a level outside the list has no number
+	return str(level_index + 1)

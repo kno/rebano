@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
 
-func test_viewport_is_portrait_720x1280() -> void:
+func test_viewport_is_portrait_720x1558() -> void:
 	assert_int(ProjectSettings.get_setting("display/window/size/viewport_width")).is_equal(720)
-	assert_int(ProjectSettings.get_setting("display/window/size/viewport_height")).is_equal(1280)
+	assert_int(ProjectSettings.get_setting("display/window/size/viewport_height")).is_equal(1558)
 
 func test_main_scene_loads() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene")
