@@ -169,7 +169,10 @@ func _draw() -> void:
 
 func _draw_lane(l: int, n: int, waiting: Array[int], pulse: float) -> void:
 	var card := card_rect(n, l)
-	Cards.lane_card(self, card)
+	var border := Kit.TINTA
+	if not waiting.is_empty() and waiting[0] == shown_dog:
+		border = Kit.ACENTO   # the shown dog's card wears the active colour as its own border: no extra frame
+	Cards.lane_card(self, card, border)
 	if waiting.is_empty():
 		return
 	var three: bool = lanes[l].size() >= VISIBLE
@@ -182,8 +185,6 @@ func _draw_lane(l: int, n: int, waiting: Array[int], pulse: float) -> void:
 		DogArt.draw(self, tile.get_center(), 1.0, tile_scale(k, three), dogs[waiting[k]].colour)
 	var i := waiting[0]
 	var stuck: bool = snap["no_target"].has(i)   # sees no sheep of its colour: cannot go out
-	if i == shown_dog:
-		Cards.ring(self, card, Color(Kit.ACENTO, 0.6 + 0.4 * pulse), 6.0, 5.0, 24.0 * S)
 	DogArt.draw(self, front_pos_of(n, l) + Vector2(shake_offset(i), 0.0), 1.0, FRONT_SCALE, dogs[i].colour, stuck)
 	var qpos: int = snap["queue"].find(i)
 	if qpos >= 0:   # tapped while another dog is out: its turn number

@@ -167,9 +167,7 @@ func _draw_shadow(dog: Dog) -> void:
 # Gate marker plus a ring on each sheep of the dog's colour: seen = bright ring, hidden behind a hedge = dimmed, red dashed ring.
 func _draw_sight_marks(dog: Dog) -> void:
 	var col: Color = Palette.COLOURS[dog.colour]
-	draw_circle(dog.gate, 16.0, Palette.OUTLINE)
-	draw_circle(dog.gate, 12.0, col)
-	draw_arc(dog.gate, 22.0, 0.0, TAU, 24, Color.WHITE, 3.0)
+	_draw_eye(dog.gate, col)
 	for s in sim.flock.sheep:
 		if s.colour != dog.colour:
 			continue
@@ -181,6 +179,16 @@ func _draw_sight_marks(dog: Dog) -> void:
 			draw_circle(s.position, 33.0, Color(0, 0, 0, 0.4))
 			for k in 8:
 				draw_arc(s.position, 36.0, k * TAU / 8.0, k * TAU / 8.0 + TAU / 16.0, 6, Color(0.9, 0.15, 0.1), 4.0)
+
+# The point of view of the shown dog: an eye at its gate (sclera, iris in the dog's colour, pupil).
+func _draw_eye(p: Vector2, iris: Color) -> void:
+	draw_set_transform(p, 0.0, Vector2(1.0, 0.62))
+	draw_circle(Vector2.ZERO, 21.0, Palette.OUTLINE)
+	draw_circle(Vector2.ZERO, 17.0, Color.WHITE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_circle(p, 10.0, iris)
+	draw_circle(p, 4.5, Palette.OUTLINE)
+	draw_circle(p + Vector2(-3.0, -3.0), 2.2, Color.WHITE)
 
 func _draw_active_dog() -> void:
 	var active: int = snap["active"]

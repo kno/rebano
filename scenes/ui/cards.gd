@@ -25,20 +25,12 @@ static func card(ci: CanvasItem, rect: Rect2, fill := Kit.CREMA, radius := 18.0 
 	_box(ci, Rect2(rect.position + Vector2(0, SHADOW), rect.size), Color(Kit.TINTA, 0.35), Color(0, 0, 0, 0), 0.0, r)
 	_box(ci, rect, fill, Kit.TINTA, BORDER, r)
 
-# Lane card of the bench: sand fill, ink border, radius 6 on top and 18 below, inset shadow 8px at the top.
-static func lane_card(ci: CanvasItem, rect: Rect2) -> void:
-	_box(ci, rect, LANE_CARD, Kit.TINTA, BORDER, Vector4(6.0 * S, 6.0 * S, 18.0 * S, 18.0 * S))
+# Lane card of the bench: sand fill, ink border (or `border`, e.g. the active colour for the shown
+# dog), radius 6 on top and 18 below, inset shadow 8px at the top.
+static func lane_card(ci: CanvasItem, rect: Rect2, border := Kit.TINTA) -> void:
+	_box(ci, rect, LANE_CARD, border, BORDER, Vector4(6.0 * S, 6.0 * S, 18.0 * S, 18.0 * S))
 	_box(ci, Rect2(rect.position + Vector2(BORDER, BORDER), Vector2(rect.size.x - 2.0 * BORDER, 8.0 * S)),
 		Color(Kit.TINTA, 0.18), Color(0, 0, 0, 0), 0.0, Vector4(3.0 * S, 3.0 * S, 0, 0))
-
-# Outline only (halo around a card), `grow` px outside `rect`.
-static func ring(ci: CanvasItem, rect: Rect2, col: Color, width: float, grow: float, radius: float) -> void:
-	var s := StyleBoxFlat.new()
-	s.draw_center = false
-	s.border_color = col
-	s.set_border_width_all(int(round(width)))
-	s.set_corner_radius_all(int(round(radius)))
-	ci.draw_style_box(s, rect.grow(grow))
 
 # Dark ellipse/disc helpers for the icons: an ellipse is a unit circle under a scale transform.
 static func _ellipse(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> void:
