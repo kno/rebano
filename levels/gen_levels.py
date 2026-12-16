@@ -14,7 +14,7 @@ COLOURS = {"C": "coral", "S": "sky", "L": "lime"}
 PENS = {"coral": (70, 600), "sky": (650, 600), "lime": (360, 130)}
 
 
-def tres(title, seed, sheep, lanes, hedges=(), jump=False, gates=()):
+def tres(title, seed, sheep, lanes, hedges=(), jump=False, gates=(), mud=()):
     count = {}
     for colour, _x, _y in sheep:
         count[colour] = count.get(colour, 0) + 1
@@ -42,6 +42,10 @@ def tres(title, seed, sheep, lanes, hedges=(), jump=False, gates=()):
     out.append("dogs = Array[Dictionary]([" + ", ".join(items) + "])")
     if hedges:
         out.append("hedges = Array[Rect2]([" + ", ".join(f"Rect2({x:g}, {y:g}, {w:g}, {h:g})" for x, y, w, h in hedges) + "])")
+    # mud: [(x, y, w, h)] -> LevelDef.mud; rects that slow the sheep whose centre is inside (never solid,
+    # never block sight). Emitted between hedges and jump, matching the LevelDef property order.
+    if mud:
+        out.append("mud = Array[Rect2]([" + ", ".join(f"Rect2({x:g}, {y:g}, {w:g}, {h:g})" for x, y, w, h in mud) + "])")
     if jump:
         out.append("jump = true")
     # gates: [(x, y, w, h, on)] -> LevelDef.gates [{rect, on}]; closed doors that open on a release

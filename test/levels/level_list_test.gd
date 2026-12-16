@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 
-func test_list_has_sixteen_levels_and_every_path_loads() -> void:
-	assert_int(Levels.PATHS.size()).is_equal(16)
+func test_list_has_nineteen_levels_and_every_path_loads() -> void:
+	assert_int(Levels.PATHS.size()).is_equal(19)
 	for p in Levels.PATHS:
 		var d := load(p) as LevelDef
 		assert_object(d).is_not_null()
@@ -24,7 +24,7 @@ func test_levels_have_exactly_one_dog_per_sheep_per_colour() -> void:
 func test_next_index_advances_and_wraps() -> void:
 	assert_int(Levels.next_index(0)).is_equal(1)
 	assert_int(Levels.next_index(8)).is_equal(9)
-	assert_int(Levels.next_index(15)).is_equal(0)
+	assert_int(Levels.next_index(18)).is_equal(0)
 	assert_int(Levels.next_index(-1)).is_equal(0)
 
 func test_hedges_stay_inside_the_field_and_are_thick_enough() -> void:
@@ -66,3 +66,12 @@ func test_gates_stay_inside_the_field_and_open_on_a_known_event() -> void:
 				assert_bool(dog_colours.has(event.substr("release:".length()))).is_true()
 			elif event.begins_with("ticks:"):
 				assert_bool(event.substr("ticks:".length()).is_valid_int()).is_true()
+
+# Mud rects are slow-zones the Flock reads (a sheep whose centre is inside has its velocity halved per
+# step): the containment invariant is the one LevelDef documents — a pool outside the field could never
+# be entered (sheep are clamped inside the field), so the level would quietly lose its mud.
+func test_mud_stays_inside_the_field() -> void:
+	for p in Levels.PATHS:
+		var d := load(p) as LevelDef
+		for m in d.mud:
+			assert_bool(d.field.encloses(m)).is_true()

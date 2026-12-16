@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" path="res://sim/level_def.gd" id="1_xsp1e"]
+
+[resource]
+script = ExtResource("1_xsp1e")
+title = "Lodo y puerta"
+seed = 107
+sheep = Array[Dictionary]([{
+"colour": "coral",
+"id": 0,
+"pos": Vector2(300, 800)
+}, {
+"colour": "coral",
+"id": 1,
+"pos": Vector2(360, 800)
+}, {
+"colour": "sky",
+"id": 2,
+"pos": Vector2(520, 350)
+}, {
+"colour": "sky",
+"id": 3,
+"pos": Vector2(520, 430)
+}, {
+"colour": "lime",
+"id": 4,
+"pos": Vector2(140, 320)
+}, {
+"colour": "lime",
+"id": 5,
+"pos": Vector2(174, 320)
+}])
+pens = Array[Dictionary]([{
+"capacity": 2,
+"colour": "coral",
+"position": Vector2(70, 600)
+}, {
+"capacity": 2,
+"colour": "sky",
+"position": Vector2(650, 600)
+}, {
+"capacity": 2,
+"colour": "lime",
+"position": Vector2(360, 130)
+}])
+dogs = Array[Dictionary]([{
+"colour": "coral",
+"gate": Vector2(142.5, 1070),
+"lane": 0
+}, {
+"colour": "sky",
+"gate": Vector2(287.5, 1070),
+"lane": 1
+}, {
+"colour": "lime",
+"gate": Vector2(287.5, 1070),
+"lane": 1
+}, {
+"colour": "lime",
+"gate": Vector2(432.5, 1070),
+"lane": 2
+}, {
+"colour": "coral",
+"gate": Vector2(577.5, 1070),
+"lane": 3
+}, {
+"colour": "sky",
+"gate": Vector2(577.5, 1070),
+"lane": 3
+}])
+hedges = Array[Rect2]([Rect2(460, 700, 24, 160)])
+mud = Array[Rect2]([Rect2(310, 740, 110, 120)])
+gates = Array[Dictionary]([{
+"on": "ticks:90",
+"rect": Rect2(100, 450, 160, 24)
+}])

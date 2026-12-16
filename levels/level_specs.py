@@ -3,7 +3,7 @@ C, S, L = "coral", "sky", "lime"
 # dx/dy apart, `per` sheep per row.
 def cl(c, x, y, n, dx=34, dy=34, per=3):
     return [(c, x + (i % per) * dx, y + (i // per) * dy) for i in range(n)]
-# N: (title, seed, sheep [(colour, x, y)], lanes [str], hedges [(x, y, w, h)][, jump][, gates])
+# N: (title, seed, sheep [(colour, x, y)], lanes [str], hedges [(x, y, w, h)][, jump][, gates][, mud])
 # Optional 6th element `jump` (True) sets LevelDef.jump: a dog may leap the single hedge blocking its
 # sight. Omitted = False. gen_levels.py emits `jump = true` into the .tres when set.
 # Optional 7th element `gates` [(x, y, w, h, on)] sets LevelDef.gates: door segments that start closed (they
@@ -11,6 +11,10 @@ def cl(c, x, y, n, dx=34, dy=34, per=3):
 # (a dog of that colour is released) or "ticks:<n>" (the sim tick reaches n); an opened gate stops blocking
 # and casts no shadow. gen_levels.py emits `gates = [...]` into the .tres when set. A closed gate is never
 # jumpable: in a jump level it must open first for a lone hedge behind it to become leappable.
+# Optional 8th element `mud` [(x, y, w, h)] sets LevelDef.mud: pools that slow the sheep whose centre is
+# inside (velocity halved per step, Flock.mud_slow), so driven or scared sheep settle in or near the pool
+# instead of scattering past it. Mud is never solid and never blocks sight or movement. gen_levels.py emits
+# `mud = [...]` into the .tres when set (between `hedges` and `jump`, matching the LevelDef property order).
 # lanes: one string per lane, front dog first ("CS" = coral dog in front of a sky dog); exactly one dog per
 # sheep per colour. Dog gates are spread over y 1070 by lane (see gen_levels.py).
 LEVELS = {
@@ -48,8 +52,31 @@ LEVELS = {
  # out — then the hedge alone is leappable.
  16: ("Puerta y salto", 97, cl(C,150,780,3,34,34,3)+cl(S,430,800,2,34,34,2)+cl(L,300,420,2,34,34,2), ["CCC","S","SL","L"], [(230,600,260,24)], True,
       [(400,660,45,24,"release:sky"), (330,945,45,24,"ticks:180")]),
+ # Levels 17-19: the mud milestone (S3). Validated with tools/validate.gd; each is triangulated by
+ # emptying its pool (the win rate must change — it does, see the per-level notes below).
+ # The save, in all three: the second coral sheep (360,800) sits on the charge transits of the sky dog
+ # (gate 287.5) and the lime dog (gate 432.5); driving past scares it right into the hedge at x 460, whose
+ # shadow hides the clean settle spot from the second coral dog's gate (577.5, beyond the hedge). The pool
+ # (310..420) halves the velocity of the sheep whose centre is inside, stopping the muddy one short of the
+ # hedge, in sight — so the next coral dog still sees it and herds it home. Empty the pool and the clean
+ # sheep is hidden and those orders are lost (the triangulation below).
+ # 17 «El lodazal»: introduction — the save on its own, six dogs. 100% of orders win with the pool,
+ # 96.5% without it (orders starting with the first coral dog fall from 30/30 to 3/30).
+ 17: ("El lodazal", 61, cl(C,300,800,2,60,34,2)+cl(S,520,350,2,50,80,1)+cl(L,140,320,2,34,34,2), ["C","SL","L","CS"], [(460,700,24,160)], False,
+      [], [(310,740,110,120)]),
+ # 18 «Barro y seto»: the same save with a third sky sheep by the sky pen (inert, short drive home) —
+ # seven dogs and a bigger order space. 100% with the pool, 98.8% without it.
+ 18: ("Barro y seto", 83, cl(C,300,800,2,60,34,2)+cl(S,520,350,3,50,80,2)+cl(L,140,320,2,34,34,2), ["C","SL","L","CSS"], [(460,700,24,160)], False,
+      [], [(310,740,110,120)]),
+ # 19 «Lodo y puerta»: capstone — the save plus a ticks:90 gate fencing the lime pasture (top left) until
+ # the clock runs, so no lime dog can be released before a first outing has aged the ticks. Two mechanics;
+ # the pool is decisive: 100% of orders win with it, 61.3% without (every order starting with the first
+ # coral dog loses without it — its charge is what scares the sheep into the hedge here).
+ 19: ("Lodo y puerta", 107, cl(C,300,800,2,60,34,2)+cl(S,520,350,2,50,80,1)+cl(L,140,320,2,34,34,2), ["C","SL","L","CS"], [(460,700,24,160)], False,
+      [(100,450,160,24,"ticks:90")], [(310,740,110,120)]),
 }
 
 # Levels 11-13 carry the optional 6th spec element (jump=True); gen_levels.py emits `jump = true`
 # into their .tres, so regenerating them keeps the flag. Levels 14-16 carry the optional 7th element
-# (gates); gen_levels.py emits `gates = [...]` into their .tres.
+# (gates); gen_levels.py emits `gates = [...]` into their .tres. Levels 17-19 carry the optional 8th
+# element (mud); gen_levels.py emits `mud = [...]` into their .tres.

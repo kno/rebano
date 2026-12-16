@@ -9,6 +9,7 @@ const PATHS: Array[String] = [
 	"res://levels/level_10.tres",
 	"res://levels/level_11.tres", "res://levels/level_12.tres", "res://levels/level_13.tres",
 	"res://levels/level_14.tres", "res://levels/level_15.tres", "res://levels/level_16.tres",
+	"res://levels/level_17.tres", "res://levels/level_18.tres", "res://levels/level_19.tres",
 ]
 
 # Index after `i`; the last level wraps to the first. -1 (a level outside the list) goes to the first.
