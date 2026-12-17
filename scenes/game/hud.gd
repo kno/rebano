@@ -126,7 +126,7 @@ func _build_menu() -> void:
 	add_child(_menu)
 	var panel := Panel.new()
 	panel.position = Vector2(110, 430)
-	panel.size = Vector2(500, 620)
+	panel.size = Vector2(500, 700)
 	panel.add_theme_stylebox_override("panel", _style(Kit.CREMA, Color(Kit.TINTA, 0.35), 24.0 * S, 5.0 * S))
 	_menu.add_child(panel)
 	var title := Label.new()
@@ -156,7 +156,30 @@ func _build_menu() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(e[2])
 		panel.add_child(b)
+	# Volume sliders (user: music + SFX control): linear 0..1, persisted by the Audio autoload.
+	_add_slider(panel, Vector2(50, 560), "Música", Audio.music_volume(), func(x: float): Audio.set_music_volume(x))
+	_add_slider(panel, Vector2(50, 630), "Efectos", Audio.sfx_volume(), func(x: float): Audio.set_sfx_volume(x))
 	_menu.visible = false
+
+func _add_slider(panel: Panel, at: Vector2, label_text: String, value: float, on_change: Callable) -> void:
+	var l := Label.new()
+	l.position = at
+	l.size = Vector2(150, 44)
+	l.text = label_text
+	l.add_theme_font_override("font", Kit.text_font(700))
+	l.add_theme_font_size_override("font_size", 30)
+	l.add_theme_color_override("font_color", Kit.TINTA)
+	panel.add_child(l)
+	var s := HSlider.new()
+	s.position = at + Vector2(160, 2)
+	s.size = Vector2(240, 44)
+	s.min_value = 0.0
+	s.max_value = 1.0
+	s.step = 0.05
+	s.value = value
+	s.focus_mode = Control.FOCUS_NONE
+	s.value_changed.connect(on_change)
+	panel.add_child(s)
 
 # Loss: a compact cream card in the band under the header; the field below stays visible (the sight
 # shadow keeps cycling). Keeps the members the tests and the loss messages use.

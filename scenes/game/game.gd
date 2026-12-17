@@ -15,6 +15,8 @@ var sim: LevelSim
 var _demo := false
 var _frame := 0
 var _won_emitted := false
+var _lost_emitted := false
+var _last_penned := 0
 var _play_ticks := 0   # game time since the first release, pauses excluded (stars)
 var _timing := false
 var _aiming := false   # stone aiming mode (T7): the next field tap throws the stone
@@ -39,7 +41,7 @@ func _ready() -> void:
 	if level_index >= 0:
 		_load_level()
 	bench.tapped.connect(_on_tapped)
-	bench.hold_started.connect(func(i: int): field_view.hold_dog = i)
+	bench.hold_started.connect(func(i: int): field_view.hold_dog = i; Audio.sfx("tap"))
 	bench.hold_ended.connect(func(): field_view.hold_dog = -1)
 	hud.action_pressed.connect(_on_action)
 	hud.back_pressed.connect(func(): back_pressed.emit())
@@ -77,6 +79,8 @@ func _restart() -> void:
 	sim = LevelSim.new(def.to_sim_def())
 	_frame = 0
 	_won_emitted = false
+	_lost_emitted = false
+	_last_penned = 0
 	_play_ticks = 0
 	_timing = false
 	_set_aiming(false)
@@ -92,6 +96,7 @@ func _on_tapped(i: int) -> void:
 	var r := sim.act(i)
 	if r["accepted"]:
 		_timing = true
+		Audio.sfx("release")
 	else:
 		bench.shake(i)
 		Settings.vibrate_if_enabled()
@@ -182,11 +187,19 @@ func _publish() -> void:
 	bench.shown_dog = field_view.shown_dog()
 	bench.playing = snap["status"] == LevelSim.PLAYING
 	hud.show_progress(_level_label(), def.sheep.size() - int(snap["penned_total"]))
+	var penned: int = int(snap["penned_total"])
+	if penned > _last_penned:
+		Audio.sfx("pen")
+	_last_penned = penned
 	var stars := _stars_for(snap)
 	hud.show_status(snap["status"], _is_last(), sim.loss_colour(), sim.loss_is_blocked(), stars, _summary(snap), def.sheep.size())
 	if snap["status"] == LevelSim.WON and not _won_emitted:
 		_won_emitted = true
+		Audio.sfx("win")
 		won.emit(level_index, stars)
+	if snap["status"] == LevelSim.LOST and not _lost_emitted:
+		_lost_emitted = true
+		Audio.sfx("lose")
 
 # Stars earned this run: game time (60 ticks per second) against the level's dog count.
 func _stars_for(snap: Dictionary) -> int:

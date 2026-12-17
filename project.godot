@@ -6,6 +6,10 @@ config/name="Rebaño"
 run/main_scene="res://scenes/main.tscn"
 config/icon="res://icon.svg"
 
+[autoload]
+
+Audio="*res://scenes/audio.gd"
+
 [display]
 
 window/size/viewport_width=720

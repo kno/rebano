@@ -36,6 +36,16 @@ Sheep are drawn at 68 px (`SheepArt.FIELD_PX`, simulation untouched) and flip wi
 - Editor: `godot -e --path .` (or open `project.godot` in Godot).
 - Run: `godot --path .`
 
+## Audio
+
+The `Audio` autoload (`scenes/audio.gd`) owns two buses, `Music` and `SFX`: a looping CC0 bed
+(`assets/audio/music/fire.ogg`, a 64 s calming loop) plus one-shots for tap (pressing a dog card),
+release (an accepted release), pen (a sheep penned), win and lose. The pause menu carries
+Música/Efectos sliders (linear 0-1) persisted in `user://audio.cfg` through the same tolerant
+save pattern as `Settings`. Every asset is CC0 1.0 with its source recorded in
+`assets/audio/CREDITS.md`; a dog bark was left out of this first pass on purpose: the only CC0
+recording found is a 33 s take with no silence gaps to cut a bark from.
+
 ## Tests (headless)
 
 ```
