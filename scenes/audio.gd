@@ -81,3 +81,9 @@ func sfx(name: String) -> void:
 			p.stream = _streams[name]
 			p.play()
 			return
+
+# Android may hold audio playback until the first user gesture: the bed starts on the first touch
+# if the OS suspended it at boot.
+func _input(event: InputEvent) -> void:
+	if _music and not _music.playing and "pressed" in event and event.pressed:
+		_music.play()
