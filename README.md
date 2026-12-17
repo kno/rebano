@@ -112,7 +112,7 @@ Levels are authored in `levels/level_specs.py` and written with `python3 levels/
 | 13 | Ni saltando | 8 | 4 | 3 | 3 | 0/0 (0%, requiere salto) |
 | 14 | La puerta cerrada | 7 | 3 | 3 | 0 | 69/69 (100%) |
 | 15 | Puerta tras puerta | 7 | 3 | 3 | 1 | 29/29 (100%) |
-| 16 | Puerta y salto | 7 | 4 | 3 | 1 | 221/221 (100%) |
+| 16 | Puerta y salto | 7 | 4 | 3 | 1 | 0/0 (0%, requiere salto y puertas) |
 | 17 | El lodazal | 6 | 4 | 3 | 1 | 180/180 (100%) |
 | 18 | Barro y seto | 7 | 4 | 3 | 1 | 420/420 (100%) |
 | 19 | Lodo y puerta | 6 | 4 | 3 | 1 | 78/78 (100%) |

@@ -21,11 +21,11 @@ sheep = Array[Dictionary]([{
 }, {
 "colour": "sky",
 "id": 3,
-"pos": Vector2(430, 800)
+"pos": Vector2(250, 800)
 }, {
 "colour": "sky",
 "id": 4,
-"pos": Vector2(464, 800)
+"pos": Vector2(430, 800)
 }, {
 "colour": "lime",
 "id": 5,
@@ -78,10 +78,10 @@ dogs = Array[Dictionary]([{
 "lane": 3
 }])
 hedges = Array[Rect2]([Rect2(230, 600, 260, 24)])
-jump = true
+jumps = 2
 gates = Array[Dictionary]([{
 "on": "release:sky",
-"rect": Rect2(400, 660, 45, 24)
+"rect": Rect2(350, 660, 85, 24)
 }, {
 "on": "ticks:180",
 "rect": Rect2(330, 945, 45, 24)

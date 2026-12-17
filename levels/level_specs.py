@@ -51,12 +51,12 @@ LEVELS = {
  # far sky sheep so the lane-1 sky dog never takes it.
  15: ("Puerta tras puerta", 53, cl(C,150,780,3,34,34,3)+cl(S,430,800,2,34,34,2)+cl(L,300,450,2,34,34,2), ["CS","CS","CLL"], [(410,895,30,24)], False,
       [(260,945,150,24,"release:coral"), (325,520,45,24,"ticks:80")]),
- # 16 «Puerta y salto»: jump level, four lanes. A free sky dog and a free lime jumper keep the early
- # game moving; a ticks door holds the second sky dog (the win needs it, so the clock must run first);
- # a release:sky door stacked over the milestone hedge hides the last lime lane until a sky dog goes
- # out — then the hedge alone is leappable.
- 16: ("Puerta y salto", 97, cl(C,150,780,3,34,34,3)+cl(S,430,800,2,34,34,2)+cl(L,300,420,2,34,34,2), ["CCC","S","SL","L"], [(230,600,260,24)], True,
-      [(400,660,45,24,"release:sky"), (330,945,45,24,"ticks:180")]),
+ # 16 «Puerta y salto»: jump level, four lanes, two jump charges for the two lime dogs. The release:sky
+ # door sits across the point where both lime sight lines cross below the milestone hedge, so the lime
+ # pasture stays hidden (and then leappable) only once a sky dog has gone out; one sky sheep sits on the
+ # lane-1 line that the ticks:180 door holds, so the clock must run before the last sky sheep is seen.
+ 16: ("Puerta y salto", 97, cl(C,150,780,3,34,34,3)+cl(S,250,800,1,34,34,1)+cl(S,430,800,1,34,34,1)+cl(L,300,420,2,34,34,2), ["CCC","S","SL","L"], [(230,600,260,24)], 2,
+      [(350,660,85,24,"release:sky"), (330,945,45,24,"ticks:180")]),
  # Levels 17-19: the mud milestone (S3). Validated with tools/validate.gd; each is triangulated by
  # emptying its pool (the win rate must change — it does, see the per-level notes below).
  # The save, in all three: the second coral sheep (360,800) sits on the charge transits of the sky dog
