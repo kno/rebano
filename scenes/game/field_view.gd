@@ -81,8 +81,11 @@ func _draw() -> void:
 	for hi in sim.flock.hedges.size():
 		_draw_hedge(sim.flock.hedges[hi])
 	for i in sim.gate_rects().size():
-		if not sim.gate_open(i):
+		if sim.gate_open(i):
+			_draw_open_field_gate(sim.gate_rects()[i])
+		else:
 			_draw_field_gate(sim.gate_rects()[i])
+			_draw_gate_badge(sim, i)
 	_draw_mud()
 	var shown := shown_dog()
 	var jh := -1
@@ -338,7 +341,8 @@ func _draw_hedge(h: Rect2) -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 # A closed gate: a wooden door segment across its rect — plank door with a post at each end, as the bench gates
-# (GateArt's wood). Opened gates draw nothing.
+# (GateArt's wood), plus a badge cueing its pending trigger. An opened gate draws its posts, a faded
+# threshold and the leaves folded open (_draw_open_field_gate).
 func _draw_field_gate(g: Rect2) -> void:
 	var along_x := g.size.x >= g.size.y
 	var door := StyleBoxFlat.new()
@@ -372,6 +376,64 @@ func _draw_gate_post(r: Rect2) -> void:
 	post.set_border_width_all(2)
 	post.set_corner_radius_all(2)
 	draw_style_box(post, r)
+
+# An opened gate keeps its posts but shows the passage: a faded threshold with dashed seams and the two
+# leaves folded fully open, lying across the posts instead of filling the gate rect.
+func _draw_open_field_gate(g: Rect2) -> void:
+	var along_x := g.size.x >= g.size.y
+	var thr := StyleBoxFlat.new()
+	thr.bg_color = Color(Kit.CREMA, 0.26)
+	thr.set_corner_radius_all(4)
+	draw_style_box(thr, g)
+	var seam := Color(Kit.TINTA, 0.20)
+	var span := (g.size.x if along_x else g.size.y) - 12.0
+	var k := 18.0
+	while k < span:
+		if along_x:
+			draw_rect(Rect2(g.position.x + k, g.position.y + 6.0, 10.0, g.size.y - 12.0), seam)
+		else:
+			draw_rect(Rect2(g.position.x + 6.0, g.position.y + k, g.size.x - 12.0, 10.0), seam)
+		k += 24.0
+	if along_x:
+		_draw_gate_post(Rect2(g.position.x - 7.0, g.position.y - 5.0, 7.0, g.size.y + 10.0))
+		_draw_gate_post(Rect2(g.end.x, g.position.y - 5.0, 7.0, g.size.y + 10.0))
+	else:
+		_draw_gate_post(Rect2(g.position.x - 5.0, g.position.y - 7.0, g.size.x + 10.0, 7.0))
+		_draw_gate_post(Rect2(g.position.x - 5.0, g.end.y, g.size.x + 10.0, 7.0))
+	# Leaves folded open: hinged at the posts, swung a quarter turn out of the gate line.
+	var leaves: Array[Rect2] = []
+	if along_x:
+		var y := g.get_center().y
+		leaves.append(Rect2(g.position.x - 7.5, y - 30.0, 8.0, 30.0))
+		leaves.append(Rect2(g.end.x - 0.5, y - 30.0, 8.0, 30.0))
+	else:
+		var x := g.get_center().x
+		leaves.append(Rect2(x - 30.0, g.position.y - 7.5, 30.0, 8.0))
+		leaves.append(Rect2(x, g.end.y - 0.5, 30.0, 8.0))
+	for r in leaves:
+		var s := StyleBoxFlat.new()
+		s.bg_color = GateArt.WOOD_LIGHT
+		s.border_color = Kit.TINTA
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(3)
+		draw_style_box(s, r)
+
+# Cue for a gate that has not opened yet: a pulsing halo so the pending change is known, plus the
+# trigger itself — the team colour for a release gate, the remaining ticks for a timer gate.
+func _draw_gate_badge(sim: LevelSim, i: int) -> void:
+	var c := sim.gate_rects()[i].get_center()
+	var trig := sim.gate_trigger(i)
+	var pulse := 0.35 + 0.65 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 170.0))
+	draw_circle(c, 19.0, Color(Kit.CREMA, 0.45 * pulse))
+	draw_circle(c, 13.0, Kit.TINTA)
+	if trig.begins_with("release:"):
+		draw_circle(c, 10.0, Kit.TEAMS[trig.get_slice(":", 1)]["main"])
+	else:
+		draw_circle(c, 10.0, Kit.CREMA)
+		var cnt := str(sim.gate_countdown(i))
+		var font := Kit.title_font(700)
+		var w := font.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		draw_string(font, c + Vector2(-w * 0.5, 5.0), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Kit.TINTA)
 
 # Centre of a pen's interior, as the proposal lays it out.
 func pen_centre(p: Pen) -> Vector2:

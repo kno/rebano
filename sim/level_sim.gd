@@ -517,6 +517,21 @@ func gate_rects() -> Array[Rect2]:
 func gate_open(index: int) -> bool:
 	return index >= 0 and index < _gate_opened.size() and _gate_opened[index]
 
+# The trigger that opens gate `index`: "release:<colour>" for a release gate, "ticks:<n>" for a timer
+# gate; "" when the index is out of range. The render cues the pending state change with it.
+func gate_trigger(index: int) -> String:
+	if index < 0 or index >= _gate_rects.size():
+		return ""
+	if _gate_ticks[index] >= 0:
+		return "ticks:%d" % _gate_ticks[index]
+	return "release:" + _gate_release[index]
+
+# Ticks left until gate `index` opens on its timer; -1 for release gates or out-of-range indices.
+func gate_countdown(index: int) -> int:
+	if index < 0 or index >= _gate_rects.size() or _gate_ticks[index] < 0:
+		return -1
+	return maxi(0, _gate_ticks[index] - _ticks)
+
 # Opens gate `i` (once) and records the gate_opened event.
 func _open_gate(i: int, events: Array[Dictionary]) -> void:
 	if not _gate_opened[i]:

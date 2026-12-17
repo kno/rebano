@@ -128,6 +128,24 @@ func test_a_tick_gate_opens_at_the_tick_count_and_not_before() -> void:
 	assert_int(opened[0]["gate"]).is_equal(0)
 	assert_bool(sim.act(0).accepted).is_true()            # now open: the red dog goes out
 
+func test_gate_trigger_and_countdown_cue_the_pending_state_change() -> void:
+	var rel := _door_sim({"rect": DOOR, "on": "release:sky"})
+	assert_str(rel.gate_trigger(0)).is_equal("release:sky")
+	assert_int(rel.gate_countdown(0)).is_equal(-1)
+	assert_str(rel.gate_trigger(9)).is_equal("")
+	assert_int(rel.gate_countdown(9)).is_equal(-1)
+	var tim := _door_sim({"rect": DOOR, "on": "ticks:5"})
+	assert_str(tim.gate_trigger(0)).is_equal("ticks:5")
+	assert_int(tim.gate_countdown(0)).is_equal(5)
+	for _i in 3:
+		tim.tick()
+	assert_int(tim.gate_countdown(0)).is_equal(2)
+	tim.tick()
+	tim.tick()
+	assert_bool(tim.gate_open(0)).is_true()
+	assert_int(tim.gate_countdown(0)).is_equal(0)
+	assert_str(tim.gate_trigger(0)).is_equal("ticks:5")   # the trigger stays readable once opened
+
 func test_a_closed_gate_hides_the_sight_ring_and_an_opened_gate_shows_it() -> void:
 	var v: FieldView = auto_free(FieldView.new())
 	var closed := _door_sim({"rect": DOOR, "on": "ticks:100000"})
