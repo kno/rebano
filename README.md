@@ -36,6 +36,14 @@ Sheep are drawn at 68 px (`SheepArt.FIELD_PX`, simulation untouched) and flip wi
 - Editor: `godot -e --path .` (or open `project.godot` in Godot).
 - Run: `godot --path .`
 
+## iOS build (sideload via AltStore/Sideloadly)
+
+- The `iOS` preset in `export_presets.cfg` exports the Xcode project only (`application/export_project_only=true`, `application/product_name="Rebano"`, `application/bundle_identifier="com.rebano.game"`, `application/app_store_team_id` = the personal team): `mkdir -p build/ios && godot --headless --export-release "iOS" build/ios/`.
+- Godot 4.8 leaves the product name empty in the generated project, so after exporting rename `.xcodeproj` → `Rebano.xcodeproj`, `.xcframework` → `godot.xcframework` and `.pck` → `Rebano.pck` (and the pbxproj refs), then patch: target `name`/`PRODUCT_NAME`/`EXECUTABLE_NAME` = Rebano, `SWIFT_OBJC_BRIDGING_HEADER` and `INFOPLIST_FILE` = `$(SRCROOT)/…`, `path = "/dylibs"` → `dylibs`, drop the empty root-group `path = ""`.
+- Unsigned build: `xcodebuild -project Rebano.xcodeproj -target Rebano -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' SYMROOT=DIR OBJROOT=DIR CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= CODE_SIGN_STYLE=Manual build`.
+- The xcframeworks are static (linked into the executable), so nothing is embedded; pack `Payload/Rebano.app` into `build/rebano-ios.ipa` and delete a stale ipa first (zip updates entries instead of removing them).
+- Install on the iPhone with AltStore or Sideloadly signing with the user's Apple ID; a free account expires after 7 days (AltStore re-signs while it runs) and the profile must be trusted in Settings → General → VPN & Device Management.
+
 ## Audio
 
 The `Audio` autoload (`scenes/audio.gd`) owns two buses, `Music` and `SFX`: a looping CC0 bed
