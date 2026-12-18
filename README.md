@@ -4,6 +4,22 @@ A mobile puzzle game built with Godot 4 (GDScript), portrait 720x1558 (the 390x8
 
 The previous Pixi version is archived at tag `pixi-final`.
 
+## Capturas
+
+![Pantalla de inicio](screenshots/01-inicio.png) — Pantalla de inicio con el título y el botón de jugar.
+
+![Selector de niveles](screenshots/02-niveles.png) — Selector de niveles con las estrellas conseguidas por nivel.
+
+![Campo de juego](screenshots/03-campo.png) — Campo con rediles, ovejas y banzo de perros.
+
+![Perro sostenido](screenshots/04-sombra.png) — Perro sostenido: zona invisible sombreada y anillos de visión.
+
+![Menú de pausa](screenshots/05-pausa.png) — Menú de pausa con los sliders de Música y Efectos.
+
+![Modal de victoria](screenshots/06-victoria.png) — Modal de victoria con las estrellas del nivel.
+
+![Carga web](screenshots/07-web-carga.png) — Pantalla de carga web con fondo crema, logo y barra de progreso.
+
 ## Visual kit and resolution
 
 The look follows the "Juego de ovejas y perros pastores" proposal, kept in `design/propuesta-ovejas/` (HTML sources, `canvas.json`, `shots/`). `scenes/ui/kit.gd` (`Kit`) holds its exact palette (Pradera, Arbusto, Madera, Crema, Acento, Tinta, Rojo, Azul, Verde; `Palette` reads it), the bundled fonts (`assets/fonts/`: Fredoka for titles, Nunito for text, variable TTFs, OFL licences next to them; weights via `Kit.title_font(w)` / `Kit.text_font(w)`) and the art loader. Teams are colour + symbol: coral = red circle, sky = blue square, lime = green triangle. Art is SVG in `assets/art/` (`sheep_*`, `dog_*` with cushion, `pen_*` with gate stick, `hedge_long`, `hedge_round`, `meadow`), imported at 3x (meadow 2x); sheep and dogs face right and flip horizontally instead of rotating.
@@ -63,7 +79,7 @@ recording found is a 33 s take with no silence gaps to cut a bark from.
 
 ## Tests (headless)
 
-```
+```bash
 tools/test.sh                               # whole suite (res://test)
 tools/test.sh -a res://test/smoke_test.gd   # a single file
 ```
@@ -154,7 +170,7 @@ Levels 20 and 22 are charge-required (plain orders block; a sideways stone throw
 
 ## Validator (`sim/level_validator.gd`, `tools/validate.gd`)
 
-```
+```bash
 godot --headless -s tools/validate.gd -- levels/level_01.tres [--seeds N] [--list]
 ```
 
