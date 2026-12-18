@@ -10,7 +10,16 @@ const SFX_PATHS := {
 	"win": "res://assets/audio/sfx/win.ogg",
 	"lose": "res://assets/audio/sfx/lose.ogg",
 }
+# Safari/iOS web cannot decode Ogg Vorbis, so the web build loads MP3 renders of the same CC0 assets.
+const SFX_PATHS_WEB := {
+	"tap": "res://assets/audio/web/sfx/tap.mp3",
+	"release": "res://assets/audio/web/sfx/release.mp3",
+	"pen": "res://assets/audio/web/sfx/pen.mp3",
+	"win": "res://assets/audio/web/sfx/win.mp3",
+	"lose": "res://assets/audio/web/sfx/lose.mp3",
+}
 const MUSIC_PATH := "res://assets/audio/music/fire.ogg"
+const MUSIC_PATH_WEB := "res://assets/audio/web/music/fire.mp3"
 const SAVE_PATH := "user://audio.cfg"
 const DEFAULT_VOLUME := 0.8
 
@@ -30,11 +39,14 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
-		_streams[name] = load(SFX_PATHS[name])
+	var web := OS.has_feature("web")
+	var sfx_paths: Dictionary = SFX_PATHS_WEB if web else SFX_PATHS
+	for name in sfx_paths:
+		_streams[name] = load(sfx_paths[name])
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
 	add_child(_music)
-	var stream := load(MUSIC_PATH) as AudioStreamOggVorbis
+	var stream = load(MUSIC_PATH_WEB if web else MUSIC_PATH)
 	stream.loop = true
 	_music.stream = stream
 	_apply_volumes()

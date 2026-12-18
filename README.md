@@ -44,6 +44,13 @@ Sheep are drawn at 68 px (`SheepArt.FIELD_PX`, simulation untouched) and flip wi
 - The xcframeworks are static (linked into the executable), so nothing is embedded; pack `Payload/Rebano.app` into `build/rebano-ios.ipa` and delete a stale ipa first (zip updates entries instead of removing them).
 - Install on the iPhone with AltStore or Sideloadly signing with the user's Apple ID; a free account expires after 7 days (AltStore re-signs while it runs) and the profile must be trusted in Settings → General → VPN & Device Management.
 
+## Web build (GitHub Pages)
+
+- The `Web` preset exports with the **nothreads** template (`variant/thread_support=false`), so no SharedArrayBuffer and no special headers: any static host works, including GitHub Pages.
+- `mkdir -p build/web && godot --headless --export-release "Web" build/web/index.html`; test locally with `python3 -m http.server` inside `build/web`.
+- Safari/iOS web cannot decode Ogg Vorbis, so the web build loads MP3 renders of the same CC0 assets (`assets/audio/web/`), chosen by `Audio` when `OS.has_feature("web")`; the music keeps its first-touch resume for browser autoplay policies.
+- The Pages branch (`gh-pages`) carries only the exported web files; each release re-exports and force-pushes it.
+
 ## Audio
 
 The `Audio` autoload (`scenes/audio.gd`) owns two buses, `Music` and `SFX`: a looping CC0 bed
