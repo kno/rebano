@@ -14,7 +14,7 @@ COLOURS = {"C": "coral", "S": "sky", "L": "lime"}
 PENS = {"coral": (70, 600), "sky": (650, 600), "lime": (360, 130)}
 
 
-def tres(title, seed, sheep, lanes, hedges=(), jumps=0, gates=(), mud=(), stones=0, whistles=0):
+def tres(title, seed, sheep, lanes, hedges=(), jumps=0, gates=(), mud=(), stones=0, whistles=0, pens=None):
     count = {}
     for colour, _x, _y in sheep:
         count[colour] = count.get(colour, 0) + 1
@@ -25,8 +25,9 @@ def tres(title, seed, sheep, lanes, hedges=(), jumps=0, gates=(), mud=(), stones
     ]
     items = [f'{{\n"colour": "{c}",\n"id": {i},\n"pos": Vector2({x:g}, {y:g})\n}}' for i, (c, x, y) in enumerate(sheep)]
     out.append("sheep = Array[Dictionary]([" + ", ".join(items) + "])")
+    pen_pos = pens or PENS
     items = [
-        f'{{\n"capacity": {n},\n"colour": "{c}",\n"position": Vector2({PENS[c][0]}, {PENS[c][1]})\n}}'
+        f'{{\n"capacity": {n},\n"colour": "{c}",\n"position": Vector2({pen_pos.get(c, PENS[c])[0]}, {pen_pos.get(c, PENS[c])[1]})\n}}'
         for c, n in count.items()
     ]
     out.append("pens = Array[Dictionary]([" + ", ".join(items) + "])")

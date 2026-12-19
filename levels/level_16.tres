@@ -29,11 +29,11 @@ sheep = Array[Dictionary]([{
 }, {
 "colour": "lime",
 "id": 5,
-"pos": Vector2(300, 420)
+"pos": Vector2(120, 250)
 }, {
 "colour": "lime",
 "id": 6,
-"pos": Vector2(334, 420)
+"pos": Vector2(160, 320)
 }])
 pens = Array[Dictionary]([{
 "capacity": 3,
@@ -46,18 +46,14 @@ pens = Array[Dictionary]([{
 }, {
 "capacity": 2,
 "colour": "lime",
-"position": Vector2(360, 130)
+"position": Vector2(70, 300)
 }])
 dogs = Array[Dictionary]([{
-"colour": "coral",
+"colour": "sky",
 "gate": Vector2(142.5, 1070),
 "lane": 0
 }, {
-"colour": "coral",
-"gate": Vector2(142.5, 1070),
-"lane": 0
-}, {
-"colour": "coral",
+"colour": "lime",
 "gate": Vector2(142.5, 1070),
 "lane": 0
 }, {
@@ -65,24 +61,28 @@ dogs = Array[Dictionary]([{
 "gate": Vector2(287.5, 1070),
 "lane": 1
 }, {
-"colour": "sky",
+"colour": "lime",
+"gate": Vector2(287.5, 1070),
+"lane": 1
+}, {
+"colour": "coral",
 "gate": Vector2(432.5, 1070),
 "lane": 2
 }, {
-"colour": "lime",
+"colour": "coral",
 "gate": Vector2(432.5, 1070),
 "lane": 2
 }, {
-"colour": "lime",
+"colour": "coral",
 "gate": Vector2(577.5, 1070),
 "lane": 3
 }])
-hedges = Array[Rect2]([Rect2(230, 600, 260, 24)])
+hedges = Array[Rect2]([Rect2(254, 130, 24, 314), Rect2(70, 444, 208, 24)])
 jumps = 2
 gates = Array[Dictionary]([{
 "on": "release:sky",
-"rect": Rect2(350, 660, 85, 24)
+"rect": Rect2(130, 945, 45, 24)
 }, {
-"on": "ticks:180",
-"rect": Rect2(330, 945, 45, 24)
+"on": "ticks:120",
+"rect": Rect2(100, 1040, 170, 24)
 }])
