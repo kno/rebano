@@ -41,7 +41,11 @@ and runs in the browser.
 (11-13), opening gates (14-16), mud (17-19), stone and whistle power-ups (20-22). Levels are
 authored in `levels/level_specs.py` and written with `python3 levels/gen_levels.py N`; every
 level is validated for solvability with
-`godot --headless -s tools/validate.gd -- levels/level_NN.tres --seeds 3`.
+`godot --headless -s tools/validate.gd -- levels/level_NN.tres --seeds 3`. On levels with jump
+charges the search also explores the armed branch (a blind front dog behind exactly one hedge from
+a sheep of its colour can be released with the power-up armed), so 11, 13 and 16 report
+`solvable: true`; the stone levels 20 and 22 stay plain-only by design (stone aim is continuous)
+and are certified by armed-throw proofs instead.
 
 ## Architecture
 
