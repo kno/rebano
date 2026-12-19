@@ -100,6 +100,19 @@ func _on_tapped(i: int) -> void:
 	else:
 		bench.shake(i)
 		Settings.vibrate_if_enabled()
+		if r["reason"] == "no_target" and sim.jump_level() and sim.jumps_left() > 0 and not sim.jump_armed() and _leap_would_help(i):
+			bench.shake_power("jump")
+
+# True when some sheep of dog `i`'s colour hides behind exactly one hedge from its gate: arming the
+# jump would let that dog out, so a refused tap flashes the jump power-up instead of only shaking.
+func _leap_would_help(i: int) -> bool:
+	var dog: Dog = sim.bench[i]
+	for s in sim.flock.sheep:
+		if s.colour != dog.colour:
+			continue
+		if Flock.segment_hits(dog.gate, s.position, sim.blockers()).size() == 1:
+			return true
+	return false
 
 # Power-up input (T7): the stone button toggles aiming (the next field tap throws the stone at the
 # tapped field coordinate); the whistle button recalls the dog out at once. Tapping a button again
